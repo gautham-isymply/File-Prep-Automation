@@ -9,6 +9,8 @@ columns:
     REGHOURS: [Regular Hours]
     O1HOURS: [OT1 Hours]
     O2HOURS: [OT2 Hours]
+    DEPARTMENT: ['<DEPARTMENT>']
+    JOBCODEDESC: ['<JOBCODEDESC>']
   negative_forbidden: [REGHOURS, O1HOURS, O2HOURS]
 dates:
   - {column: DATEIN, input: DMY, excel_format: yyyymmdd}
@@ -32,4 +34,8 @@ reconciliation:
     filters:
       - {column: DEPARTMENT, in: ['1000','1025','1050','1075','1300','1320','1330','1340','1350']}
       - {column: JOBCODEDESC, not_in: [PTO, PARENTAL LEAVE, UNPAID TIME]}
-output: {format: xlsx, sheet: GBR}
+output:
+  format: xlsx
+  sheet: GBR
+  preserve_source_headers: true
+  number_formats: {REGHOURS: '0.00', O1HOURS: '0.00', O2HOURS: '0.00'}

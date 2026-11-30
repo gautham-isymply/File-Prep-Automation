@@ -1,5 +1,17 @@
 # Current state / agent resume checkpoint
 
+**2026-11-27 GBR output contract:** [EP-0009](../exec-plans/active/EP-0009-gbr-output-contract.md)
+implements source header/order preservation (including angle brackets), numeric
+REG/O1/O2 display `0.00` without stored-value rounding, and bracketed department/job
+diagnostic mappings. DATEIN/DATEOUT remain date cells displayed `yyyymmdd`.
+Nine new synthetic GBR tests cover CSV/XLSX exact cells, weekly totals, retained
+diagnostic exclusions, source hashes, explicit-decimal repeat preparation and failures.
+Full suite **549 passed in 31.77s**; Ruff PASS; docs checker PASS (58 Markdown files /
+10 mirrored profiles). Reproduce the three-row synthetic example with
+`uv run python scripts/example_gbr.py`. No raw GBR export or approved prepared
+workbook was supplied; exact real-output acceptance remains open (TD-001/TD-004).
+Manual image13 contains errors and is not a numeric golden fixture. EXE was not rebuilt.
+
 **2026-11-26 CCB presentation fix:** [EP-0008](../exec-plans/completed/EP-0008-ccb-excel-formatting.md) completed. Four hours columns now use Number `0.00`, static Row Labels fills survive cleanup, and full-table AutoFilter is enabled with no active criteria. Full suite: **540 passed in 21.27s**; Ruff PASS. Local user output regenerated: 2676 data rows unchanged, 11 RGB fills preserved, source hash unchanged. This local check is not destination certification; Excel UI was not exercised.
 
 **2026-11-26 implementation checkpoint:** [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) engineering safeguards are implemented across all ten workflows, with mirrored YAMLs and updated process pages. Added explicit duration units, Reno DMY/comma/status/date guards, audited table boundaries, numeric metric validation, weekly diagnostics, exact Dayforce code matching and required hash-bound refresh attestations, correction revalidation, expected-week Taiwan continuity, approved-cell JZ extraction and combined US/CBG audit command. Real contracts remain open; no actual HC mapping or missing Core department filter is invented.

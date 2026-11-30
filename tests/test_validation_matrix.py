@@ -85,13 +85,17 @@ def test_profile_round_trip_and_source_integrity(
         assert sheet.title == spec["output"]["sheet"]
         assert sheet.freeze_panes == "A2"
         assert list(next(sheet.values)) == report.columns_out
-        assert report.columns_out == spec["output"].get("columns", columns)
+        retained_labels = dict(zip(columns, headers)) if spec['output'].get(
+            'preserve_source_headers', False) else {}
+        assert report.columns_out == (headers if retained_labels else
+                                      spec["output"].get("columns", columns))
         record = dict(zip(report.columns_out, list(sheet.values)[1]))
         for col in spec["columns"].get("numeric", []) + spec.get("time_to_hours", []):
-            assert isinstance(record[col], (int, float))
-            assert record[col] == (24 if col == "Sum of Total Hr" else 8)
+            label = retained_labels.get(col, col)
+            assert isinstance(record[label], (int, float))
+            assert record[label] == (24 if col == "Sum of Total Hr" else 8)
         for rule in spec.get("dates", []):
-            index = report.columns_out.index(rule["column"]) + 1
+            index = report.columns_out.index(retained_labels.get(rule['column'], rule['column'])) + 1
             assert sheet.cell(2, index).value.date() == WEEK_END
             assert sheet.cell(2, index).number_format == rule["excel_format"]
     finally:

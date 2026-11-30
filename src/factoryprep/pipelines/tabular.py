@@ -284,11 +284,19 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
               and index < len(sheet.rows[origin - 1])
               and sheet.rows[origin - 1][index].fill is not None}
              for origin in origins] if fill_columns else []
-    return Prepared(columns, rows, output.get("sheet", sheet.name),
-                    {name: c.get("excel_format", "yyyy-mm-dd") for name, c in dates.items()},
+    date_formats = {name: c.get("excel_format", "yyyy-mm-dd") for name, c in dates.items()}
+    number_formats = output.get("number_formats", {})
+    if output.get("preserve_source_headers", False):
+        labels = {name: raw_headers[index] for index, name in mapping.items()}
+        columns = [labels[name] for name in columns]
+        rows = [{labels[name]: value for name, value in record.items()} for record in rows]
+        date_formats = {labels.get(name, name): fmt for name, fmt in date_formats.items()}
+        number_formats = {labels.get(name, name): fmt for name, fmt in number_formats.items()}
+        fills = [{labels[name]: fill for name, fill in record.items()} for record in fills]
+    return Prepared(columns, rows, output.get("sheet", sheet.name), date_formats,
                     diagnostics=diagnostics,
                     source_rows=origins,
-                    number_formats=output.get("number_formats", {}),
+                    number_formats=number_formats,
                     cell_fills=fills, auto_filter=output.get("auto_filter", False))
 
 

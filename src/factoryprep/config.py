@@ -97,6 +97,8 @@ def _validate_structure(data: dict, location: str) -> None:
         _strings(output["preserve_fill_columns"], f"{location}.output.preserve_fill_columns")
     if "auto_filter" in output and type(output["auto_filter"]) is not bool:
         raise ConfigError(f"{location}.output.auto_filter must be boolean")
+    if "preserve_source_headers" in output and type(output["preserve_source_headers"]) is not bool:
+        raise ConfigError(f"{location}.output.preserve_source_headers must be boolean")
     if output.get("format", "xlsx") not in ("xlsx", "csv"):
         raise ConfigError(f"{location}: output format must be xlsx or csv")
     for key in ("sheet", "date_format"):

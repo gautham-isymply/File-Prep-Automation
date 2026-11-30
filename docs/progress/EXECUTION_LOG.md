@@ -119,3 +119,36 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
 - With workspace-local UV_CACHE_DIR: `uv run --offline pytest -q` — **540 passed in 21.27s**; `uv run --offline ruff check src tests` — **PASS**.
 - Re-ran user CCB command (same explicit sheet/week/source/output/report, offline): exit 0. Compared original versus regenerated output values: all 2676 data rows identical; source SHA256 unchanged. All four hours columns use 0.00; 11 RGB fills retained; filter A1:H2677. Verification script initially compared openpyxl StyleProxy objects directly; copied fill equality passed on follow-up. Metadata inspection, no Excel UI verification or destination certification. Raw files remain local/untracked.
 - `uv run --offline python scripts/check_docs.py` — **PASS**, 57 Markdown files / 10 mirrored profiles. `git diff --check` — **PASS** (line-ending notices only).
+
+## 2026-11-27 — GBR planning and output contract (EP-0009)
+
+- Inspected supplied manual XML P75–125 and embedded screenshots. Confirmed DMY
+  dates displayed `yyyymmdd`, bracketed source headers and Number hours display
+  with two decimals. Image13 includes `#VALUE!`; P111 reverses a formula direction.
+  Neither overrides the stated duration ×24 rule or independently checked arithmetic.
+- Added validated opt-in `output.preserve_source_headers`; remap labels, row keys
+  and date/number/fill formats only after canonical validation/reconciliation.
+  Enabled for GBR and mirrored `0.00` hours formats. Added explicit bracketed
+  department/job-description aliases after new tests exposed missing diagnostics.
+- New nine-case GBR suite checks saved cell values/types/formats/order, CSV and
+  native XLSX durations, weekly boundaries and independent REG/OT totals, retained
+  leave/out-of-department rows, source hashes, errors and multiple matching sheets.
+  Repeat preparation blocks ambiguous decimal fractions until explicit decimal
+  units are supplied, then preserves values without ×24 again.
+- Initial focused failures exposed the bracketed diagnostic mappings and an
+  incorrect test expectation for ambiguous repeat inputs; corrected both.
+  Focused rerun: **9 passed in 1.20s**. First full run: **4 failed, 545 passed in
+  46.08s**, all old GBR alias-label expectations; updated container-matrix labels
+  and numeric/date lookups to the retained-header contract.
+- With workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run --offline pytest -q` —
+  **549 passed in 31.77s**, exit 0; `uv run --offline ruff check src tests scripts/example_gbr.py`
+  — **PASS**, exit 0; `uv run --offline python scripts/check_docs.py` — **PASS**,
+  58 Markdown files / 10 mirrored profiles. `git diff --check` PASS.
+- `uv run --offline python scripts/example_gbr.py`: **PREPARED**, three synthetic
+  rows under ignored `data/gbr-review/synthetic/`. Independently reopened output:
+  headers/order, retained rows, date/numeric types/formats and source hash PASS.
+  Selected REG = 15.316667, O1 = 0.566667, O2 = 0.25 from two selected rows;
+  the PTO row remains in the output. No synthetic values are business approvals.
+- EP-0009 remains active for actual source/approved-output comparison. No raw GBR
+  export was supplied/found, no destination signoff, no Excel UI verification,
+  no EXE rebuild and no integration work. TD-001/TD-004 remain open.
