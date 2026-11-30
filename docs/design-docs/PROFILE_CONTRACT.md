@@ -27,6 +27,7 @@
 | `source_schema_status: provisional` | risk warning for incomplete raw-source specification |
 | `output.format`, `output.sheet`, `output.columns`, `output.date_format` | output destination; explicit fixed columns are used by `reno` and `jz` processors |
 | `output.number_formats`, `output.preserve_fill_columns`, `output.auto_filter` | Tabular XLSX presentation: canonical column-to-format mapping; static fills follow retained source rows; full-table filter dropdowns without active criteria. Date formats take precedence. CSV has no styling. |
+| `output.preserve_source_headers` | Boolean, default false. Tabular output retains trimmed source labels/order after canonical validation and reconciliation; row keys and date/number/fill mappings follow the labels. References must use emitted labels. Enabled for GBR to retain angle brackets. |
 | `defaults`, `category_mapping` | processor-specific Reno/JZ fields |
 | `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens; default DMY/comma/error/no status coercion |
 | `source_mode`, `raw_source` | JZ staging default; raw_cells requires sheet, approval, week_ending_cell, explicit date_input and categories with distinct label_cell/paid_cell/ot_cell addresses |
@@ -64,3 +65,5 @@ This is illustrative; the *entire* actual profile includes aliases, negative-hou
 Explicit profile > `auto` when ambiguity exists. `--sheet` overrides sheet selection. Row-removal rules apply only through `exclude_rows`, not `reconciliation`. `--reference` can re-order output headers if and only if its column set matches; no type checks. Reviewed YAML correction files use `corrections` items with `{profile, match, column, expected_old, new_value}`; a correction must match exactly one row and old value.
 
 **2026-11-26 correction contracts:** replacements are revalidated for numeric/date/nonnegative/non_null constraints. Comma decimals require an explicit local numeric convention; ordinary numeric parsing permits properly grouped thousands but rejects ambiguous `8,75` and nonfinite values. Dayforce exclusion uses exact cost_center_code plus expect_label; bare code or wrong label blocks. Source hashes and external attestations are audit evidence, not source-owner certification. See [operations](../OPERATIONS.md) for configuration examples and [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) for unresolved contracts.
+
+Configured `columns.allow_blank` fields also permit blanks in reconciliation: blank values are omitted from sums, selected `rows` still includes them, and `blank_rows` records their count when present. Output cells remain blank.

@@ -51,6 +51,9 @@ def test_sgp_allows_blank_norm_and_ot(workbook_factory, tmp_path):
     assert rows[2][2] == 8
     assert rows[2][3] is None
     assert result.diagnostics['filtered_reconciliation_metrics']['paid_hours_selected_dayforceuc1']['total'] == 8
+    metrics = result.diagnostics['filtered_reconciliation_metrics']
+    assert metrics['paid_hours_selected_dayforceuc1'] == {'total': 8, 'rows': 2, 'blank_rows': 1}
+    assert metrics['ot_hours_selected_dayforceuc1'] == {'total': 0, 'rows': 2, 'blank_rows': 2}
 
 
 def test_gbr_converts_time_fractions_but_preserves_decimal_hours(workbook_factory, tmp_path):

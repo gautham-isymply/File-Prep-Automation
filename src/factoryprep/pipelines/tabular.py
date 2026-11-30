@@ -285,11 +285,19 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
               and index < len(sheet.rows[origin - 1])
               and sheet.rows[origin - 1][index].fill is not None}
              for origin in origins] if fill_columns else []
-    return Prepared(columns, rows, output.get("sheet", sheet.name),
-                    {name: c.get("excel_format", "yyyy-mm-dd") for name, c in dates.items()},
+    date_formats = {name: c.get("excel_format", "yyyy-mm-dd") for name, c in dates.items()}
+    number_formats = output.get("number_formats", {})
+    if output.get("preserve_source_headers", False):
+        labels = {name: raw_headers[index] for index, name in mapping.items()}
+        columns = [labels[name] for name in columns]
+        rows = [{labels[name]: value for name, value in record.items()} for record in rows]
+        date_formats = {labels.get(name, name): fmt for name, fmt in date_formats.items()}
+        number_formats = {labels.get(name, name): fmt for name, fmt in number_formats.items()}
+        fills = [{labels[name]: fill for name, fill in record.items()} for record in fills]
+    return Prepared(columns, rows, output.get("sheet", sheet.name), date_formats,
                     diagnostics=diagnostics,
                     source_rows=origins,
-                    number_formats=output.get("number_formats", {}),
+                    number_formats=number_formats,
                     cell_fills=fills, auto_filter=output.get("auto_filter", False))
 
 
@@ -426,8 +434,12 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
                 selected = [r for r in selected if _cost_center(r.get(col)) in
                             {_cost_center(s) for s in rule["cost_center_in"]} - {None}]
         valid = []
+        blank_rows = 0
         invalid = False
         for record in selected:
+            if source in profile.get("columns", {}).get("allow_blank", []) and is_blank(record.get(source)):
+                blank_rows += 1
+                continue
             try:
                 valid.append(parse_number(record.get(source)))
             except (ValueError, TypeError):
@@ -437,4 +449,6 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
         if invalid:
             continue
         results[spec["name"]] = {"total": round(sum(valid), 6), "rows": len(selected)}
+        if blank_rows:
+            results[spec["name"]]["blank_rows"] = blank_rows
     return results

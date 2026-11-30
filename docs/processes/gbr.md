@@ -21,6 +21,28 @@ Convert `DATEIN` and `DATEOUT` using DMY source convention, display `YYYYMMDD`; 
 
 **Output:** `xlsx`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
 
+**2026-11-27 output contract:** preserve trimmed source header labels (including
+`<DATEIN>` / `<REGHOURS>`) and incoming column order. Canonical aliases still drive
+transforms and diagnostic filters; bracketed department/job-description fields
+are recognized. Dates remain Excel date cells with `yyyymmdd` display; REG/O1/O2
+remain numeric with `0.00` display, without rounding stored values. Other fields
+and all usable data rows remain; leave/department/week filters only affect totals.
+The sheet is named `GBR` by current configuration; its title and other cosmetic
+details are not confirmed by a destination template. A reference must match the
+emitted source labels, including brackets.
+
+Manual image12 supports two-decimal display (7:19 → 7.32, 0:01 → 0.02).
+Image13 includes `#VALUE!` and cannot define correct expected values. P111 also
+reverses a formula direction; the stated duration ×24 rule governs, not that typo.
+Full real-output acceptance remains open in
+[EP-0009](../exec-plans/active/EP-0009-gbr-output-contract.md).
+
+`tests/test_gbr_output.py` checks saved CSV/XLSX conversions, every fixture cell,
+types/formats/header order, independently derived weekly totals, retained excluded
+rows, source hashes, explicit-decimal reprocessing and blocking failures. Reproduce
+a clearly synthetic example with `uv run python scripts/example_gbr.py`; results
+are under `data/gbr-review/synthetic/` and are not real source certification.
+
 ## Quality risks, unknowns and safeguards
 
 Raw duration versus already-decimal units remain unverified (TD-004). Never apply excel_days to a prepared decimal-hours export. Explicit unit choices are trusted profile contracts; native duration cells and clock text still carry their duration meaning. Destination schema remains uncertified.

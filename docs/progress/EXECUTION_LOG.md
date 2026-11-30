@@ -120,6 +120,39 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
 - Re-ran user CCB command (same explicit sheet/week/source/output/report, offline): exit 0. Compared original versus regenerated output values: all 2676 data rows identical; source SHA256 unchanged. All four hours columns use 0.00; 11 RGB fills retained; filter A1:H2677. Verification script initially compared openpyxl StyleProxy objects directly; copied fill equality passed on follow-up. Metadata inspection, no Excel UI verification or destination certification. Raw files remain local/untracked.
 - `uv run --offline python scripts/check_docs.py` — **PASS**, 57 Markdown files / 10 mirrored profiles. `git diff --check` — **PASS** (line-ending notices only).
 
+## 2026-11-27 — GBR planning and output contract (EP-0009)
+
+- Inspected supplied manual XML P75–125 and embedded screenshots. Confirmed DMY
+  dates displayed `yyyymmdd`, bracketed source headers and Number hours display
+  with two decimals. Image13 includes `#VALUE!`; P111 reverses a formula direction.
+  Neither overrides the stated duration ×24 rule or independently checked arithmetic.
+- Added validated opt-in `output.preserve_source_headers`; remap labels, row keys
+  and date/number/fill formats only after canonical validation/reconciliation.
+  Enabled for GBR and mirrored `0.00` hours formats. Added explicit bracketed
+  department/job-description aliases after new tests exposed missing diagnostics.
+- New nine-case GBR suite checks saved cell values/types/formats/order, CSV and
+  native XLSX durations, weekly boundaries and independent REG/OT totals, retained
+  leave/out-of-department rows, source hashes, errors and multiple matching sheets.
+  Repeat preparation blocks ambiguous decimal fractions until explicit decimal
+  units are supplied, then preserves values without ×24 again.
+- Initial focused failures exposed the bracketed diagnostic mappings and an
+  incorrect test expectation for ambiguous repeat inputs; corrected both.
+  Focused rerun: **9 passed in 1.20s**. First full run: **4 failed, 545 passed in
+  46.08s**, all old GBR alias-label expectations; updated container-matrix labels
+  and numeric/date lookups to the retained-header contract.
+- With workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run --offline pytest -q` —
+  **549 passed in 31.77s**, exit 0; `uv run --offline ruff check src tests scripts/example_gbr.py`
+  — **PASS**, exit 0; `uv run --offline python scripts/check_docs.py` — **PASS**,
+  58 Markdown files / 10 mirrored profiles. `git diff --check` PASS.
+- `uv run --offline python scripts/example_gbr.py`: **PREPARED**, three synthetic
+  rows under ignored `data/gbr-review/synthetic/`. Independently reopened output:
+  headers/order, retained rows, date/numeric types/formats and source hash PASS.
+  Selected REG = 15.316667, O1 = 0.566667, O2 = 0.25 from two selected rows;
+  the PTO row remains in the output. No synthetic values are business approvals.
+- EP-0009 remains active for actual source/approved-output comparison. No raw GBR
+  export was supplied/found, no destination signoff, no Excel UI verification,
+  no EXE rebuild and no integration work. TD-001/TD-004 remain open.
+
 ## 2026-11-26 — SGP attendance blank hours support
 
 - User experienced 314 `NULL_VALUE` errors on real SGP attendance source (`Attendance 9 - 15 Nov 2026.xlsx`) where off-days/unworked normal and overtime hours were blank.
@@ -128,3 +161,9 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
 - Added `test_sgp_allows_blank_norm_and_ot` in `tests/test_profiles.py` and updated `tests/test_validation_matrix.py` and `tests/test_config_failures.py`.
 - Updated `docs/processes/sgp.md`, `docs/design-docs/PROFILE_CONTRACT.md`.
 - Ran `scripts/check_docs.py`: **PASS** (57 docs, 10 profiles, mirror check verified).
+
+## 2026-11-30 — resolve gbr/main merge and verify
+
+- Fetched `origin/main` at `34c1ac4` and merged into `gbr` at `337922c`. Resolved CURRENT_STATE/EXECUTION_LOG conflicts by retaining both histories. Runtime changes merged automatically.
+- Initial full check: **1 failed, 549 passed, 2 skipped**; existing SGP blank-hours test failed because reconciliation rejected permitted blank hours. Fixed metrics to omit explicitly allowed blanks from sums, retain blank cells/selected rows and report `blank_rows`; strengthened existing regression assertions and documented mirrored SGP profiles/process/contract. No source workbook modified.
+- With workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run pytest -q` **550 passed, 2 skipped in 22.21s**; `uv run python scripts/check_docs.py` **PASS** (58 Markdown files / 10 mirrored profiles); `uv run ruff check src tests` **PASS**. Skips are the matrix cases for explicitly permitted blank SGP fields. `git diff --check` PASS. No real-source/destination certification claimed.

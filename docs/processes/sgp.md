@@ -42,3 +42,5 @@ The [test matrix](../quality/TEST_STRATEGY.md) maps shared file/config guards, p
 A real attendance workbook yields exactly expected source rows minus only the two optional scheduled-time columns; DATE display and NORM/OT totals match manually prepared output; wrong/ambiguous headers and negative hours error.
 
 **Tracked debt:** TD-001, TD-015. See [debt tracker](../exec-plans/tech-debt-tracker.md), [test strategy](../quality/TEST_STRATEGY.md), [source evidence](../references/MANUAL_EVIDENCE.md).
+
+**2026-11-30 reconciliation fix:** Configured `allow_blank` hours remain blank in output and are omitted from diagnostic sums. Metrics retain the selected-row count and add `blank_rows` when blanks are present; an all-blank metric sums to 0 without filling source/output cells. Other invalid values still block.
