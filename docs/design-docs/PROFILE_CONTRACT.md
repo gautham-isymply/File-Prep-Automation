@@ -12,6 +12,7 @@
 | `columns.drop` | columns removed from prepared output, if present |
 | `columns.expected` | optional complete schema; extra columns WARN, missing ERROR |
 | `columns.numeric` / `negative_forbidden` | parse floats; block negatives for specified columns |
+| `columns.allow_blank` | optional list of numeric/hours columns permitted to have blank/empty cells on unworked/off days |
 | `columns.non_null` / `duplicate_keys` | optional strict nulls / duplicate-key WARN |
 | `dates` | list of `{column, input: DMY|MDY|YMD|auto, excel_format, split_delimiter?}` |
 | `time_to_hours`, `hours_encoding` | Per-column `cell_format`, `excel_days` or `decimal_hours`; unformatted fractional values block in cell_format mode |
@@ -64,3 +65,5 @@ This is illustrative; the *entire* actual profile includes aliases, negative-hou
 Explicit profile > `auto` when ambiguity exists. `--sheet` overrides sheet selection. Row-removal rules apply only through `exclude_rows`, not `reconciliation`. `--reference` can re-order output headers if and only if its column set matches; no type checks. Reviewed YAML correction files use `corrections` items with `{profile, match, column, expected_old, new_value}`; a correction must match exactly one row and old value.
 
 **2026-11-26 correction contracts:** replacements are revalidated for numeric/date/nonnegative/non_null constraints. Comma decimals require an explicit local numeric convention; ordinary numeric parsing permits properly grouped thousands but rejects ambiguous `8,75` and nonfinite values. Dayforce exclusion uses exact cost_center_code plus expect_label; bare code or wrong label blocks. Source hashes and external attestations are audit evidence, not source-owner certification. See [operations](../OPERATIONS.md) for configuration examples and [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) for unresolved contracts.
+
+Configured `columns.allow_blank` fields also permit blanks in reconciliation: blank values are omitted from sums, selected `rows` still includes them, and `blank_rows` records their count when present. Output cells remain blank.

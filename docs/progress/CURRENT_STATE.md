@@ -1,5 +1,7 @@
 # Current state / agent resume checkpoint
 
+**2026-11-30 merge readiness:** Integrated latest `main` into `gbr`, retaining both GBR output-contract and SGP blank-hours changes. Fixed SGP diagnostic sums to honor `allow_blank`, preserve blank output cells and count `blank_rows`. Required checks: `uv run pytest -q` **550 passed, 2 skipped in 22.21s**; docs checker **PASS** (58 Markdown files / 10 mirrored profiles); Ruff **PASS**. Synthetic verification only.
+
 **2026-11-27 GBR output contract:** [EP-0009](../exec-plans/active/EP-0009-gbr-output-contract.md)
 implements source header/order preservation (including angle brackets), numeric
 REG/O1/O2 display `0.00` without stored-value rounding, and bracketed department/job
@@ -11,6 +13,8 @@ Full suite **549 passed in 31.77s**; Ruff PASS; docs checker PASS (58 Markdown f
 `uv run python scripts/example_gbr.py`. No raw GBR export or approved prepared
 workbook was supplied; exact real-output acceptance remains open (TD-001/TD-004).
 Manual image13 contains errors and is not a numeric golden fixture. EXE was not rebuilt.
+
+**2026-11-26 SGP blank hours support:** Added `columns.allow_blank` configuration support in `config.py` and `tabular.py`. Mirrored `sgp.yaml` profiles configured with `allow_blank: [NORM, OT]` to allow unworked/off days on attendance records to have blank cells without triggering `NULL_VALUE` errors. Test suite updated with `test_sgp_allows_blank_norm_and_ot` and matrix skip guard. Doc check PASS.
 
 **2026-11-26 CCB presentation fix:** [EP-0008](../exec-plans/completed/EP-0008-ccb-excel-formatting.md) completed. Four hours columns now use Number `0.00`, static Row Labels fills survive cleanup, and full-table AutoFilter is enabled with no active criteria. Full suite: **540 passed in 21.27s**; Ruff PASS. Local user output regenerated: 2676 data rows unchanged, 11 RGB fills preserved, source hash unchanged. This local check is not destination certification; Excel UI was not exercised.
 

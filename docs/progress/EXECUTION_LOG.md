@@ -152,3 +152,18 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
 - EP-0009 remains active for actual source/approved-output comparison. No raw GBR
   export was supplied/found, no destination signoff, no Excel UI verification,
   no EXE rebuild and no integration work. TD-001/TD-004 remain open.
+
+## 2026-11-26 — SGP attendance blank hours support
+
+- User experienced 314 `NULL_VALUE` errors on real SGP attendance source (`Attendance 9 - 15 Nov 2026.xlsx`) where off-days/unworked normal and overtime hours were blank.
+- Added `columns.allow_blank` support in `config.py` schema validation and `tabular.py` null check.
+- Added `allow_blank: [NORM, OT]` to both `config/profiles/sgp.yaml` and embedded `src/factoryprep/profiles/sgp.yaml`.
+- Added `test_sgp_allows_blank_norm_and_ot` in `tests/test_profiles.py` and updated `tests/test_validation_matrix.py` and `tests/test_config_failures.py`.
+- Updated `docs/processes/sgp.md`, `docs/design-docs/PROFILE_CONTRACT.md`.
+- Ran `scripts/check_docs.py`: **PASS** (57 docs, 10 profiles, mirror check verified).
+
+## 2026-11-30 — resolve gbr/main merge and verify
+
+- Fetched `origin/main` at `34c1ac4` and merged into `gbr` at `337922c`. Resolved CURRENT_STATE/EXECUTION_LOG conflicts by retaining both histories. Runtime changes merged automatically.
+- Initial full check: **1 failed, 549 passed, 2 skipped**; existing SGP blank-hours test failed because reconciliation rejected permitted blank hours. Fixed metrics to omit explicitly allowed blanks from sums, retain blank cells/selected rows and report `blank_rows`; strengthened existing regression assertions and documented mirrored SGP profiles/process/contract. No source workbook modified.
+- With workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run pytest -q` **550 passed, 2 skipped in 22.21s**; `uv run python scripts/check_docs.py` **PASS** (58 Markdown files / 10 mirrored profiles); `uv run ruff check src tests` **PASS**. Skips are the matrix cases for explicitly permitted blank SGP fields. `git diff --check` PASS. No real-source/destination certification claimed.

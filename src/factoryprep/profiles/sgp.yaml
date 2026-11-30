@@ -11,6 +11,8 @@ columns:
     OT: [Overtime]
   drop: [SCHEDULED START TIME, SCHEDULED END TIME]
   numeric: [NORM, OT]
+  # Preserve blank cells; omit them from diagnostic sums and report blank_rows.
+  allow_blank: [NORM, OT]
   negative_forbidden: [NORM, OT]
 dates:
   - {column: DATE, input: YMD, excel_format: yyyymmdd}
