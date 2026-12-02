@@ -17,7 +17,9 @@ v0.1.0: 10 YAML profiles, `tabular`/`reno`/`jz` pipelines, 19 passing local test
 
 - Generic tabular output generally preserves incoming columns minus configured drops; no definitive SAP column schema in manual.
 - `--reference` validates names/order, **not** cell types or business keys.
-- JZ `jz.py` accepts only normalized `{Category, Paid Hours, OT Hours}`; raw HC invoice-hours workbook not yet supported.
+- JZ now supports staging, approved custom raw cells and the evidenced 2026 weekly
+  source matrix; see [EP-0010](../completed/EP-0010-jz-template.md). Sanitized fixture
+  and operational acceptance remain open.
 - `gbr.yaml` uses DMY date parsing and `excel_hours` fraction conversion.
 - `dayforce_*.yaml` only warn about external refresh; cannot execute it.
 
@@ -42,6 +44,19 @@ For each profile: inspect raw workbook header/sheet/locale/units; create redacte
 `uv run pytest -q`; `uv run python scripts/check_docs.py`; `uv run factoryprep validate --profile <id> --input <fixture> --strict --reference <approved-template>`; `prepare` and independently compare with approved output. Record for every profile tested file hash, schema version, input/output sums, row counts, differences, approval. Completion requires every profile to pass; synthetic-only results do **not** count.
 
 ## Evidence / execution log
+
+2026-12-01: user supplied the designated JZ template and manual. Ten week 8 hours
+match the raw matrix directly; Paid excludes separate OT. Week 8 anchor fixes 2026
+weekly dates. Implemented weekly extraction; generated 48/48 template values/types
+and 40/40 data formats match. Week 46 independently checked; source/template hashes
+unchanged. Full tests 570 passed / 2 skipped; Ruff PASS. See
+[EP-0010](../completed/EP-0010-jz-template.md). M1–M4 remain open across workflows.
+
+2026-11-30: inspected received JZ WK46 workbook read-only; [review evidence](../../quality/JZ_WK46_REVIEW.md)
+records source hash, five direct/OT row pairs, independent totals and current-profile
+header failure. Raw weekly-matrix support remains unimplemented. Source formula
+adds direct and OT but target Paid Hours semantics and exact week dates remain
+unapproved. M1–M4 remain open; no sanitized golden fixture or destination signoff.
 
 2026-11-23: baseline `PYTHONPATH=src pytest -q --disable-warnings --maxfail=1` → `19 passed in 0.63s` on synthetic/current tests. Not a real-data certification.
 

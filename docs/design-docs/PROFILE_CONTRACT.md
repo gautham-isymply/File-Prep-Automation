@@ -31,6 +31,7 @@
 | `defaults`, `category_mapping` | processor-specific Reno/JZ fields |
 | `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens; default DMY/comma/error/no status coercion |
 | `source_mode`, `raw_source` | JZ staging default; raw_cells requires sheet, approval, week_ending_cell, explicit date_input and categories with distinct label_cell/paid_cell/ot_cell addresses |
+| `weekly_source` | Optional JZ exact sheet/year, year_row/week_row, anchor_week/anchor_sunday and category_rows mapping. Requires unique source week and category labels; next row must be OT. Paid is direct alone, OT separate. Bundled anchor supports 2026 only; explicit Saturday required. |
 
 **Structural guard (2026-11-25):** malformed YAML, invalid nested mappings/lists,
 non-string column names, invalid date modes, nonpositive header scan budgets,

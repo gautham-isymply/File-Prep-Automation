@@ -160,11 +160,11 @@ def test_jz_exact_mapping_dates_and_totals(workbook_factory, tmp_path):
     try:
         records = list(wb.active.values)[1:]
         assert [row[:5] for row in records] == [
-            ("BUS", "3618", "Santa Teresa", "BUSWAY", "3600"),
-            ("DAT", "3614", "Santa Teresa", "COP", "3600"),
-            ("DAT", "3614", "Santa Teresa", "FIB", "3600"),
-            ("DAT", "3614", "Santa Teresa", "RAC", "3600"),
-            ("DAT", "3614", "Santa Teresa", "DAT", "3600"),
+            ("BUS", 3618, "Santa Teresa, NM (BUS)", "BUSWAY", 3600),
+            ("DAT", 3614, "Santa Teresa, NM (DAT)", "COP", 3600),
+            ("DAT", 3614, "Santa Teresa, NM (DAT)", "FIB", 3600),
+            ("DAT", 3614, "Santa Teresa, NM (DAT)", "RAC", 3600),
+            ("DAT", 3614, "Santa Teresa, NM (DAT)", "DAT", 3600),
         ]
         assert all(row[5].date() == date(2026, 3, 8) for row in records)
         assert [row[6:] for row in records] == [(8 + i, i) for i in range(5)]

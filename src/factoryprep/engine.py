@@ -9,7 +9,7 @@ from .config import load_overrides, load_profile
 from .detect import detect_profile
 from .io import read_book, read_reference_columns, write_prepared
 from .models import Context, Prepared, RunReport
-from .pipelines.jz import prepare_jz, prepare_raw_jz
+from .pipelines.jz import prepare_jz, prepare_raw_jz, prepare_weekly_jz
 from .pipelines.reno import choose_reno_sheet, prepare_reno
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
 
@@ -38,8 +38,8 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.add("ERROR", "INVALID_WEEK_END", "Global week-ending must be a Saturday")
         if spec.get("source_schema_status") == "provisional":
             result.add("WARNING", "PROVISIONAL_SOURCE_SCHEMA",
-                       "Manual lacks precise input layout; profile assumes declared staging columns. "
-                       "Confirm mappings against an actual source file.")
+                       "Profile retains provisional source certification status; "
+                       "review source/template evidence and configured mappings.")
         import hashlib
         source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
         book = read_book(source)
@@ -58,6 +58,12 @@ def run(profile: str, source: Path, output: Path | None = None,
                        "supply an already refreshed export")
         if spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":
             prepared = prepare_raw_jz(book.sheets, ctx, result)
+        elif spec.get("processor") == "jz" and spec.get("weekly_source") and (
+            not sheet or sheet == spec["weekly_source"]["sheet"]
+        ) and any(
+            s.name == spec["weekly_source"]["sheet"] for s in book.sheets
+        ):
+            prepared = prepare_weekly_jz(book.sheets, ctx, result)
         elif spec.get("processor") == "reno":
             selected, index, dates = choose_reno_sheet(book.sheets, ctx)
             result.source_sheet = selected.name

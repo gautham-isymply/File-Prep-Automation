@@ -1,5 +1,24 @@
 # Current state / agent resume checkpoint
 
+**2026-12-01 JZ template implementation:** user-designated template resolves direct
+hours as Paid and next-row OT separately; its week 8 anchor determines week 46
+as 2026-11-15 through 2026-11-21. Optional 2026 weekly extraction implemented
+with guarded labels/year/week and provenance; staging/raw cells retained.
+JZ output now matches `Profitcenter`, numeric codes, full plant names and date
+formats. Real week 8 comparison: 48/48 values/types and 40/40 data-cell formats
+match; week 46 prepared five rows, Paid 18717.99 / OT 69.00. Sources unchanged.
+Full suite **571 passed, 2 skipped in 18.31s**; Ruff and docs checker PASS
+(60 Markdown files / 10 mirrored profiles). See
+[EP-0010](../exec-plans/completed/EP-0010-jz-template.md). Provisional certification
+warning remains; no downstream operational certification or EXE rebuild.
+
+**2026-11-30 JZ source review:** Received WK46 workbook inspected read-only;
+five direct groups total 18717.99 plus 69.00 OT, matching source direct-total
+formula at 18786.99. Bundled JZ prep fails raw weekly-matrix header selection.
+Paid Hours definition and exact week-calendar dates await confirmation; no profile
+or runtime changes and no prepared output. [Evidence](../quality/JZ_WK46_REVIEW.md).
+TD-003 remains blocked; no production certification.
+
 **2026-11-30 merge readiness:** Integrated latest `main` into `gbr`, retaining both GBR output-contract and SGP blank-hours changes. Fixed SGP diagnostic sums to honor `allow_blank`, preserve blank output cells and count `blank_rows`. Required checks: `uv run pytest -q` **550 passed, 2 skipped in 22.21s**; docs checker **PASS** (58 Markdown files / 10 mirrored profiles); Ruff **PASS**. Synthetic verification only.
 
 **2026-11-27 GBR output contract:** [EP-0009](../exec-plans/active/EP-0009-gbr-output-contract.md)
@@ -42,7 +61,9 @@ Manual image13 contains errors and is not a numeric golden fixture. EXE was not 
 ## Not implemented / unverified
 
 - No BW loading, DTP/ADSO operations, email/PBI or external Excel refresh. Intentionally excluded.
-- Actual JZ HC layout/Paid–OT contract is still missing. Default staging remains; approved custom raw_cells extraction is supported without a shipped HC map.
+- JZ received 2026 weekly layout/template now verified locally; sanitized golden
+  fixture and downstream operational acceptance remain open. Other years require
+  reviewed mapping; no generic HC conversion is shipped.
 - Real destination header/types/templates for most processes; some manual labels and dates ambiguous.
 - `git ls-files uv.lock` confirms a tracked lockfile; updated 2026-11-25 for the optional PyInstaller build dependencies. Windows executable verification is synthetic; no clean receiving-PC or manual Explorer gesture certification is claimed.
 - No input-source/business signoff or operational pipeline history; data quality reports are per-run only.
