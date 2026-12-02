@@ -3,13 +3,31 @@
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 29–31 (preparation pp. 29–30)  
 **Configuration:** [`config/profiles/jz.yaml`](../../config/profiles/jz.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/jz.py`](../../src/factoryprep/pipelines/jz.py)  
-**Status:** provisional staged-input only. **No BW integration.**
+**Status:** received 2026 weekly matrix, normalized staging and approved custom
+raw-cell extraction supported. Local template comparison passed; certification
+remains provisional. **No BW integration.**
+
+**2026-12-01 template verification:** user designated `Invoiced 2024 Wrk Hrs.xlsx`.
+Its `2026 WE(02-28)-2026 wk8` tab matches all ten week 8 source hours exactly:
+Paid Hours is direct hours alone; OT is copied separately. Generated A1:H6 values
+and types match all 48 template cells; all 40 data-cell formats match. See
+[review evidence](../quality/JZ_WK46_REVIEW.md) and
+[EP-0010](../exec-plans/completed/EP-0010-jz-template.md).
 
 ## Input identification
 
 “Labour in Plant Support” workbook; manual explicitly mentions HC column invoice hours and Direct Hours (Starline/Cables/Fibra/Connectors/Servertech).
 
-**Current required shape:** `Category`, `Paid Hours`, `OT Hours`. Select the appropriate workbook tab explicitly with `--sheet` if multiple tabs match. Source is read-only.
+**Weekly source:** exact tab `Markup Calc - Payroll In 2026`; `A6=Invoiced 2026`,
+row 7 week numbers, direct rows 9/13/17/21/25 with their OT rows immediately below.
+Require explicit Saturday `--week-ending`; select the unique matching week column.
+Calendar anchor: week 8 starts Sunday 2026-02-22, as in both manual and template.
+Week 46 is 2026-11-15 through 2026-11-21. Other source years require a reviewed
+profile change; no ISO numbering or latest-week inference. HC is headcount here.
+
+**Staging alternative:** `Category`, `Paid Hours`, `OT Hours`. Use `--sheet` when
+multiple staging tabs match. Sources are read-only; use explicit `--profile jz`
+for the weekly matrix because auto detection remains header-based.
 
 ## Source procedure (manual-derived)
 
@@ -23,12 +41,21 @@ Populate Paid Hours Template with five category rows. Direct Hours (Starline)→
 
 ## Quality risks, unknowns and safeguards
 
-Actual HC positions and Paid/OT derivation remain blocked under TD-003. raw_cells is a configurable extraction capability, not certification of the original workbook. Supply a reviewed contract; normalized staging remains the default. Screenshot week inconsistencies must be resolved against the real source.
+The optional `weekly_source` configuration validates exact sheet/year/week/category
+labels and rejects missing/duplicate weeks, duplicate categories, wrong OT labels,
+blank, error and negative hours. Paid and OT remain separate. Provenance records
+source cells, selected week, anchor and source hash. The template determines numeric
+plant/company codes, full segment-specific plant names and `Profitcenter` spelling.
+Output dates are real Excel dates displayed `yyyy\-mm\-dd;@`.
+TD-003 remains in progress for sanitized fixtures and operational acceptance.
+Provisional warning remains; `--strict` therefore blocks output. `--reference`
+requires a single-sheet workbook; the supplied multi-tab template was compared
+programmatically against its explicit JZ tab instead.
 
 ## Operator command
 
 ```bash
-uv run factoryprep prepare --profile jz --input SOURCE.xlsx --week-ending 2026-03-07 --output jz_prepared.xlsx --report jz_quality.json
+uv run factoryprep prepare --profile jz --input "data/Labor  In Plant Support 2026 WK 46.xlsx" --week-ending 2026-11-21 --output data/jz-review/jz_week46_prepared.xlsx --report data/jz-review/jz_week46_quality.json
 ```
 
 Inspect `jz_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
@@ -39,6 +66,10 @@ The [test matrix](../quality/TEST_STRATEGY.md) maps shared file/config guards, p
 
 ## Certification test (not yet evidenced)
 
-Receive sanitized raw “Labour in Plant Support” and business-approved paid-vs-OT mapping; transform it directly and reproduce the exact five-row template. Until then only accept staged category-level input as provisional.
+Local raw week 8 reproduction passed against the user-designated template;
+week 46 prepared five rows with Paid 18717.99 and OT 69.00 dated 2026-11-15.
+This does not certify receiving-system behavior. A sanitized regression fixture
+and operational acceptance remain open. Automated matrix guards are in
+`tests/test_jz_weekly.py`; no private source is committed.
 
 **Tracked debt:** TD-001, TD-003. See [debt tracker](../exec-plans/tech-debt-tracker.md), [test strategy](../quality/TEST_STRATEGY.md), [source evidence](../references/MANUAL_EVIDENCE.md).

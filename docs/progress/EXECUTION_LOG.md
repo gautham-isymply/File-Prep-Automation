@@ -167,3 +167,68 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
 - Fetched `origin/main` at `34c1ac4` and merged into `gbr` at `337922c`. Resolved CURRENT_STATE/EXECUTION_LOG conflicts by retaining both histories. Runtime changes merged automatically.
 - Initial full check: **1 failed, 549 passed, 2 skipped**; existing SGP blank-hours test failed because reconciliation rejected permitted blank hours. Fixed metrics to omit explicitly allowed blanks from sums, retain blank cells/selected rows and report `blank_rows`; strengthened existing regression assertions and documented mirrored SGP profiles/process/contract. No source workbook modified.
 - With workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run pytest -q` **550 passed, 2 skipped in 22.21s**; `uv run python scripts/check_docs.py` **PASS** (58 Markdown files / 10 mirrored profiles); `uv run ruff check src tests` **PASS**. Skips are the matrix cases for explicitly permitted blank SGP fields. `git diff --check` PASS. No real-source/destination certification claimed.
+
+## 2026-11-30 - received JZ WK46 source audit
+
+- Inspected `Labor  In Plant Support 2026 WK 46.xlsx` read-only with formula
+  and cached-value views. [Review](../quality/JZ_WK46_REVIEW.md) records the
+  SHA-256, five direct/OT pairs, decimal reconciliation and unresolved rules.
+  Source hash unchanged; no prepared output or runtime/profile changes.
+- Bundled `jz` validation: **FAILED** at header selection, with
+  `PROVISIONAL_SOURCE_SCHEMA` and `PREPARATION_FAILURE`. Local JSON:
+  `data/jz-review/current_profile_validation.json`. Synthetic tests do not
+  certify this received source. Updated runbook, EP-0001, TD-003 and state.
+- Await target Paid Hours definition and exact week dates before implementing
+  weekly-matrix extraction. No production or destination certification.
+- Initial uv invocation failed to write its default cache; reran with
+  workspace-local `UV_CACHE_DIR=.uv-cache`. Verbose inspection was corrected
+  for empty/merged cells; completed targeted inspection supplied the evidence.
+- `uv run pytest -q`: **550 passed, 2 skipped in 21.50s**, exit 0.
+  `uv run ruff check src tests`: **PASS**, exit 0.
+  `uv run python scripts/check_docs.py`: **PASS**, 59 Markdown files / 10
+  mirrored profiles. `git diff --check`: **PASS**.
+
+## 2026-12-01 - JZ supplied template and weekly preparation
+
+- User designated Downloads `Invoiced 2024 Wrk Hrs.xlsx` as the manual's template.
+  Inspected its named `2026 WE(02-28)-2026 wk8` tab and manual JZ paragraphs
+  400-409. All ten Paid/OT cells equal source week 8 direct/OT separately.
+  Sunday 2026-02-22 anchors week 8; week 46 starts 2026-11-15, ends 2026-11-21.
+- Added validated optional 2026 weekly matrix mapping, guarded sheet/year/week,
+  unique categories and exact OT labels, numeric failure gates and provenance.
+  Explicit staging-sheet selection and approved custom raw cells remain supported.
+  Updated both JZ YAMLs identically and matched template header `Profitcenter`,
+  numeric plant/company codes, segment-specific names and date-cell display.
+- Source/template hashes unchanged. Programmatic week 8 comparison: **48/48
+  values/types and 40/40 data-cell formats match**. The text Date header retains
+  General display format; styling/sheet name are not cloned. Prepared week 46:
+  five rows, Paid **18717.99**, OT **69.00**, date **2026-11-15**. Independent
+  exact-row comparison passed. Local artifacts and comparison JSON are under
+  `data/jz-review/`; original workbooks remain read-only.
+- Commands: `uv run factoryprep prepare --profile jz --input "data/Labor  In Plant Support 2026 WK 46.xlsx" --week-ending 2026-11-21 --output data/jz-review/jz_week46_prepared.xlsx --report data/jz-review/jz_week46_quality.json`:
+  **PREPARED**, five rows, zero errors / one retained provisional warning.
+  Same command with 2026-02-28 and template_week8 paths reproduced template values.
+- Initial prep failed from comparing a normalized header to unnormalized constant;
+  fixed the comparison. Twenty new guards passed on first focused test run; two
+  legacy assertions expected old text codes/names, updated for template contract.
+  Fixed two lint findings. First full suite: 570 passed / 2 skipped in 17.30s.
+  Added explicit mixed-workbook staging-selection regression and repeated checks.
+- Final checks with `UV_CACHE_DIR=.uv-cache`: `uv run pytest -q` **571 passed,
+  2 skipped in 18.31s**; `uv run ruff check src tests` **PASS**;
+  `uv run python scripts/check_docs.py` **PASS**, 60 Markdown files / 10 mirrored
+  profiles; `git diff --check` **PASS**. Existing skips cover allowed SGP blanks.
+- EP-0010 local implementation/acceptance completed. TD-003 remains in progress
+  for sanitized fixture and operational acceptance under EP-0001. No receiving
+  system certification or executable rebuild. Manual BW actions were not executed.
+
+## 2026-12-02 - JZ commit and PR verification
+
+- User confirmed the prepared 2026-11-15 date and existing separator are correct;
+  no date-value or format change was made. Prepared the JZ work for a dedicated
+  `codex/jz-template-prep` branch and a concise PR with the usage command.
+- Required checks rerun with workspace-local `UV_CACHE_DIR=.uv-cache`:
+  `uv run pytest -q`: **571 passed, 2 skipped in 31.42s**;
+  `uv run python scripts/check_docs.py`: **PASS**, 60 Markdown files / 10
+  mirrored profiles; `uv run ruff check src tests`: **PASS**;
+  `git diff --check`: **PASS**. Source workbooks and generated outputs remain
+  excluded from Git. No executable rebuild or production certification claimed.

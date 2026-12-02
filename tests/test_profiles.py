@@ -135,8 +135,8 @@ def test_jz_maps_five_category_rows(workbook_factory,tmp_path):
     assert r.status == 'PREPARED', r.as_dict()
     records = output_rows(output)
     assert len(records) == 6
-    assert records[1][0:2] == ('BUS','3618')
-    assert records[2][0:2] == ('DAT','3614')
+    assert records[1][0:2] == ('BUS',3618)
+    assert records[2][0:2] == ('DAT',3614)
     assert records[1][5].date() == date(2026,2,22)
     assert any(i.code == 'PROVISIONAL_SOURCE_SCHEMA' for i in r.issues)
 

@@ -1,8 +1,22 @@
 id: jz
-description: JZ-BUS/DAT - five profit centers from normalized group, paid and overtime columns
+description: JZ-BUS/DAT - 2026 weekly matrix or normalized staging, supplied template contract
 processor: jz
 source_mode: staging
 source_schema_status: provisional
+# User-designated template: 2026 WE(02-28)-2026 wk8, confirmed against source week 8.
+weekly_source:
+  sheet: Markup Calc - Payroll In 2026
+  year: 2026
+  year_row: 6
+  week_row: 7
+  anchor_week: 8
+  anchor_sunday: '2026-02-22'
+  category_rows:
+    'Direct Hours (Starline)': 9
+    'Direct Hours (Cables)': 13
+    'Direct Hours (Fibra)': 17
+    'Direct Hours (Connectors)': 21
+    'Direct Hours (Servertech)': 25
 columns:
   required: [Category, Paid Hours, OT Hours]
   aliases:
@@ -12,13 +26,13 @@ columns:
   numeric: [Paid Hours, OT Hours]
   negative_forbidden: [Paid Hours, OT Hours]
 category_mapping:
-  'Direct Hours (Starline)': {segment: BUS, plant: '3618', plant_name: 'Santa Teresa', profit_center: BUSWAY, company_code: '3600'}
-  'Direct Hours (Cables)': {segment: DAT, plant: '3614', plant_name: 'Santa Teresa', profit_center: COP, company_code: '3600'}
-  'Direct Hours (Fibra)': {segment: DAT, plant: '3614', plant_name: 'Santa Teresa', profit_center: FIB, company_code: '3600'}
-  'Direct Hours (Connectors)': {segment: DAT, plant: '3614', plant_name: 'Santa Teresa', profit_center: RAC, company_code: '3600'}
-  'Direct Hours (Servertech)': {segment: DAT, plant: '3614', plant_name: 'Santa Teresa', profit_center: DAT, company_code: '3600'}
+  'Direct Hours (Starline)': {segment: BUS, plant: 3618, plant_name: 'Santa Teresa, NM (BUS)', profit_center: BUSWAY, company_code: 3600}
+  'Direct Hours (Cables)': {segment: DAT, plant: 3614, plant_name: 'Santa Teresa, NM (DAT)', profit_center: COP, company_code: 3600}
+  'Direct Hours (Fibra)': {segment: DAT, plant: 3614, plant_name: 'Santa Teresa, NM (DAT)', profit_center: FIB, company_code: 3600}
+  'Direct Hours (Connectors)': {segment: DAT, plant: 3614, plant_name: 'Santa Teresa, NM (DAT)', profit_center: RAC, company_code: 3600}
+  'Direct Hours (Servertech)': {segment: DAT, plant: 3614, plant_name: 'Santa Teresa, NM (DAT)', profit_center: DAT, company_code: 3600}
 output:
   format: xlsx
   sheet: JZ
-  date_format: m/d/yyyy
-  columns: [Segment, Plant, Plant name, Profitcent, Companycode, Date, Paid Hours, OT Hours]
+  date_format: 'yyyy\-mm\-dd;@'
+  columns: [Segment, Plant, Plant name, Profitcenter, Companycode, Date, Paid Hours, OT Hours]

@@ -1,16 +1,75 @@
 """JZ business units from a structured source extraction, configurable label map.
 
-The manual does not specify the incoming workbook cell locations for Paid/OT values;
-we explicitly require a staging source with Category, Paid Hours and OT Hours.
-Never guess that HC invoice hours are equivalent to paid/OT hours.
+The received 2026 weekly matrix is bound to the user-designated week 8 template.
+Other sources require staging or explicitly approved raw-cell mappings.
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from ..models import CellValue, Context, Prepared, RawSheet, RunReport
 from ..transform import norm, parse_date
 from .tabular import prepare_tabular
+
+
+def prepare_weekly_jz(sheets: list[RawSheet], ctx: Context, report: RunReport) -> Prepared:
+    """Read the evidenced 2026 matrix; never infer hours or an unconfigured calendar."""
+    from openpyxl.utils.cell import get_column_letter
+
+    spec = ctx.profile["weekly_source"]
+    options = [s for s in sheets if s.name == spec["sheet"]]
+    if len(options) != 1 or (ctx.sheet_override and ctx.sheet_override != spec["sheet"]):
+        raise ValueError("Weekly JZ requires the exact configured source sheet")
+    sheet = options[0]
+    report.source_sheet = sheet.name
+    if ctx.week_ending is None or ctx.week_ending.weekday() != 5:
+        raise ValueError("Weekly JZ requires an explicit Saturday --week-ending")
+    anchor = date.fromisoformat(spec["anchor_sunday"])
+    sunday = ctx.week_ending - timedelta(days=6)
+    if sunday.year != spec["year"]:
+        raise ValueError("Weekly JZ calendar is approved only for the configured year")
+    week = spec["anchor_week"] + (sunday - anchor).days // 7
+    if not 1 <= week <= 53:
+        raise ValueError("Weekly JZ selected week is outside 1..53")
+
+    def cell(row, col):
+        if row > len(sheet.rows) or col > len(sheet.rows[row - 1]):
+            raise ValueError("Weekly JZ source cell is missing")
+        item = sheet.rows[row - 1][col - 1]
+        if item.excel_type == "e":
+            raise ValueError("Weekly JZ source cell contains an Excel error")
+        return item
+
+    if cell(spec["year_row"], 1).value != f"Invoiced {spec['year']}":
+        raise ValueError("Weekly JZ source year label mismatch")
+    if norm(cell(spec["week_row"], 1).value) != norm("week hrs"):
+        raise ValueError("Weekly JZ week header label mismatch")
+    header = sheet.rows[spec["week_row"] - 1]
+    columns = [i for i, c in enumerate(header, 1)
+               if type(c.value) in (int, float) and c.value == week]
+    if len(columns) != 1:
+        raise ValueError("Weekly JZ requires one unique matching source week column")
+    col = columns[0]
+    staging = [[CellValue(v) for v in ("Category", "Paid Hours", "OT Hours")]]
+    provenance = []
+    for category, row in spec["category_rows"].items():
+        if norm(cell(row, 1).value) != norm(category):
+            raise ValueError(f"Weekly JZ direct category label mismatch at A{row}")
+        if sum(norm(r[0].value) == norm(category) for r in sheet.rows if r) != 1:
+            raise ValueError("Weekly JZ requires unique direct category labels")
+        if norm(cell(row + 1, 1).value) != "ot":
+            raise ValueError(f"Weekly JZ OT label mismatch at A{row + 1}")
+        staging.append([CellValue(category), cell(row, col), cell(row + 1, col)])
+        provenance.append({"category": category, "sheet": sheet.name,
+                           "paid_cell": f"{get_column_letter(col)}{row}",
+                           "ot_cell": f"{get_column_letter(col)}{row + 1}"})
+    report.rows_in = len(staging) - 1
+    prepared = prepare_jz(RawSheet(sheet.name, staging), 0, ctx, report)
+    prepared.diagnostics.update({"raw_cell_provenance": provenance, "source_week": week,
+                                 "calendar_anchor": spec["anchor_sunday"],
+                                 "anchor_week": spec["anchor_week"],
+                                 "paid_rule": "direct_hours_excluding_separate_ot"})
+    return prepared
 
 
 def prepare_raw_jz(sheets: list[RawSheet], ctx: Context, report: RunReport) -> Prepared:
@@ -78,9 +137,9 @@ def prepare_jz(sheet: RawSheet, header_index: int, ctx: Context,
             continue
         matched.add(key)
         spec = mappings[key]
-        output.append({"Segment": spec["segment"], "Plant": str(spec["plant"]),
-                       "Plant name": spec["plant_name"], "Profitcent": spec["profit_center"],
-                       "Companycode": str(spec["company_code"]), "Date": sunday,
+        output.append({"Segment": spec["segment"], "Plant": spec["plant"],
+                       "Plant name": spec["plant_name"], "Profitcenter": spec["profit_center"],
+                       "Companycode": spec["company_code"], "Date": sunday,
                        "Paid Hours": record["Paid Hours"], "OT Hours": record["OT Hours"]})
     for category in mappings:
         if category not in matched:

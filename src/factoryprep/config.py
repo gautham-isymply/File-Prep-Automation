@@ -183,6 +183,30 @@ def _validate_structure(data: dict, location: str) -> None:
             for key in ("segment", "plant", "plant_name", "profit_center", "company_code"):
                 if not isinstance(spec.get(key), (str, int)) or isinstance(spec.get(key), bool):
                     raise ConfigError(f"{location}.category_mapping.{category}.{key} is required")
+        if "weekly_source" in data:
+            from datetime import date
+
+            weekly = _mapping(data["weekly_source"], f"{location}.weekly_source")
+            _text(weekly.get("sheet"), f"{location}.weekly_source.sheet")
+            for key in ("year", "anchor_week", "year_row", "week_row"):
+                if type(weekly.get(key)) is not int or weekly[key] < 1:
+                    raise ConfigError(f"{location}.weekly_source.{key} must be positive integer")
+            if weekly["anchor_week"] > 53:
+                raise ConfigError("weekly_source.anchor_week must be within 1..53")
+            try:
+                anchor = date.fromisoformat(weekly["anchor_sunday"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ConfigError("weekly_source.anchor_sunday needs ISO date text") from exc
+            if anchor.weekday() != 6 or anchor.year != weekly["year"]:
+                raise ConfigError("weekly_source anchor must be Sunday in the configured year")
+            rows = _mapping(weekly.get("category_rows"), "weekly_source.category_rows")
+            if rows.keys() != mappings.keys() or any(
+                type(r) is not int or r < 1 for r in rows.values()
+            ):
+                raise ConfigError("weekly_source must map all categories to positive row integers")
+            used = [r + offset for r in rows.values() for offset in (0, 1)]
+            if len(set(used)) != len(used) or {weekly["year_row"], weekly["week_row"]} & set(used):
+                raise ConfigError("weekly_source category/OT/header rows must be distinct")
         if data.get("source_mode") == "raw_cells":
             import re
             raw = _mapping(data.get("raw_source"), f"{location}.raw_source")
