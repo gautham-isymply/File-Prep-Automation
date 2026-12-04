@@ -23,9 +23,20 @@ Remove rows above header and below last data; convert `W/E Date` using Text to C
 
 ## Quality risks, unknowns and safeguards
 
+**2026-12-03 received-source evidence:** [CBG review](../quality/CBG_WE20261107_REVIEW.md)
+finds nine already-tabular SSI rows with native 2026-11-07 dates and no Shift.
+The source Charge Code header does not match the current CHARGECODE diagnostic
+rule, so validation warns and produces no filtered metrics. Independent sums
+under the existing code list are 62.65 straight / 0 OT. This sample resolves its
+own dates, not text-date locale for other exports; no runtime changes made.
+
 YMD wizard versus MDY-looking screenshot remains unresolved (TD-009). Auto mode is a blocking safeguard, not locale certification. Exact table boundaries and destination schema remain unverified. Numeric source errors must be resolved, never silently omitted from sums.
 
 ## Operator command
+
+For the inspected 2026-11-21 workbook, use the explicit sheet and file-specific
+profile commands in the [review usage](../quality/CBG_WE20261107_REVIEW.md#reproduce-the-reviewed-run).
+These exclude its invoice footer and supplementary table, not arbitrary rows.
 
 ```bash
 uv run factoryprep prepare --profile cbg_starline --input SOURCE.xlsx --week-ending 2026-03-14 --output cbg_starline_prepared.xlsx --report cbg_starline_quality.json

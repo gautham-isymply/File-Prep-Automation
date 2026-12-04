@@ -1,5 +1,29 @@
 # Current state / agent resume checkpoint
 
+**2026-12-03 CBG requested prep run:** `cbg.xlsx` prepared with inspected
+file-specific `--config-dir` settings after bundled profiles failed on footers/
+supplementary SSI rows. Core 272 rows / 14 columns, SSI 8 rows / 22 columns;
+0 errors, one provisional Core-filter warning. Independent 3984-cell comparison
+and weekly totals PASS: Core 2617.47 / 67.15, SSI 112.82 / 0.31; combined
+provisional 2730.29 / 67.46. Prior-week Core row retained. Source hash unchanged;
+runtime/bundled YAML unchanged. Outputs/evidence in ignored
+`data/cbg_20261121_run/`; [review](../quality/CBG_WE20261107_REVIEW.md) details
+limitations and sample-specific boundaries. No production certification.
+Checks: 571 passed / 2 skipped in 35.02s; docs PASS (61 Markdown files /
+10 mirrored profiles); Ruff PASS. Workspace-local uv cache, offline runs.
+
+**2026-12-03 CBG source review:** Received invoice has raw Core2, a prepared Core
+copy, SSI and a saved pivot. Raw Core detail is A13:N270 (258 rows); pivot reveals
+four selected departments and REG/OT, independently matching 1466.10 / 27.92.
+Filtered SSI adds 62.65 / 0.00, matching saved combined 1528.75 / 27.92 for
+2026-11-07. Current raw Core validation fails ambiguous sheet selection without
+override and a monetary footer with override; SSI validates with missing
+CHARGECODE metric warnings because its header is Charge Code. Copied Core
+invoice formulas resolve to REG instead of 074504. No source/runtime/YAML edits
+or prepared output; no certification. See [review](../quality/CBG_WE20261107_REVIEW.md).
+Checks: 571 passed / 2 skipped in 18.46s; docs PASS (61 Markdown files /
+10 mirrored profiles); Ruff PASS. Workspace-local uv cache, offline runs.
+
 **2026-12-01 JZ template implementation:** user-designated template resolves direct
 hours as Paid and next-row OT separately; its week 8 anchor determines week 46
 as 2026-11-15 through 2026-11-21. Optional 2026 weekly extraction implemented
