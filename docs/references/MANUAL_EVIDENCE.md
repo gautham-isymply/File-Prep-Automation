@@ -1,5 +1,19 @@
 # Original manual evidence map / ambiguity register
 
+## Additional inventory manual (2026-12-04)
+
+User-supplied `Help Document - Load Inventory - ECC Extract.docx`, heading
+**Extract and Load FAGL_MM_RECON data**, Steps 1–7: three company exports,
+two yellow total/subtotal classes, seven retained fields, company tabs with
+Year Month/Company Code, stock format `0.00`. DOCX paragraph indices 135–174
+and screenshots image34/image35 locate this evidence; no page numbers inferred.
+Step 8 and subsequent loading/database instructions are context only, outside
+FactoryPrep's scope. The prepared sample's stock data uses General, unlike the
+manual; the output follows the manual display without changing amounts.
+See [FAGL runbook](../processes/fagl.md) and
+[EP-0011 evidence](../exec-plans/active/EP-0011-fagl-workbook-preparation.md).
+The existing weekly manual evidence below remains a separate source.
+
 **2026-11-26 direct-source review:** [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) records the supplied DOCX hash, reproducible XML paragraph pointers, all ten workflow corrections and newly inspected screenshot discrepancies. Reno source shows DMY/decimal-comma/status cells and a different date window from its output template; three Core image relationships target missing files. These findings supplement the older page-based summary below; they do not certify raw-source parsing.
 
 **Source:** uploaded `FactoryInsights_MANUAL_LOAD_Process.docx`, 39 pages, heading “Factory Insights Manual Load/Process.” This source is **not included in this public-ready code ZIP** because it may contain internal screenshots/data. Page numbers refer to the user-provided document; process summaries below are compact paraphrases. Do not invent source filenames, business keys or destination columns not visible there.

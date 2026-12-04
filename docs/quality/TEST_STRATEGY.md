@@ -16,11 +16,18 @@ certify real source layouts or destination schemas.
 ## Layers of assurance
 
 1. *Unit/functional synthetic*: header detection, date fraction handling, number parsing, exclusions, corrupt cells, override safety, destination headers. See the current test count and command evidence in [current state](../progress/CURRENT_STATE.md).
-2. *Integrity*: `scripts/check_docs.py` verifies Markdown local links, ten profile runbooks and mirrored YAML equality; tests also compare profile bytes.
+2. *Integrity*: `scripts/check_docs.py` verifies Markdown local links, profile runbooks and mirrored YAML equality; tests also compare profile bytes.
 3. *Golden real-world sanitized fixtures* (**not yet done**): each profile's approved raw layout, expected output schema/types/totals, manual parity and negative cases.
 4. *Operational signoff* (**not yet done**): business approval of numeric precision, time unit semantics, date/week semantics, file naming and retention policy; no BW tests in scope.
 
 ## Minimum matrix per process
+
+FAGL consolidation has its own [synthetic suite](../../tests/test_fagl.py), separate
+from the single-source hours matrix: custom/RGB summary colors, retained negatives,
+zeroes/duplicates/identifier types, per-GL/grand controls, manifest/period/path
+failures, reference value/type/order/format checks, changed-source/write/concurrent
+publication failure and all-tab rebuilds. Real November 2026 comparison evidence
+is local and recorded in the execution log; no confidential fixture is committed.
 
 Required positive: input variant works, output headers/order/types and totals correct, report `PREPARED` with expected checks. Negative: missing column, duplicate semantic header, wrong date locale, negative/null hours, unknown label, extra/missing rows, stale reference, unauthorized correction (when applicable). Batch: partial failures and unique report paths. Source workbook hash must remain unchanged. At least one test must show reconciliation filters **do not** remove source rows.
 
@@ -41,7 +48,8 @@ steps. The shared implemented sequence and its regression evidence are:
 
 File parsing retries delimiter detection on the first nonblank header line when
 whole-sample sniffing fails. Invalid Excel ZIP containers become audited preparation
-failures. Bundled profile YAML and business transformations are unchanged.
+failures. Profile/transformation changes are recorded with tests, runbooks and
+execution evidence; this documentation refresh changes neither.
 
 ## Explicit assurance limits
 
@@ -60,10 +68,12 @@ Updated code, both YAML copies, runbook, tests, actual check results in executio
 `tests/test_executable.py` covers safe repeat drops, source preservation, mixed
 failures, ambiguous detection, explicit profiles, strict mode, launcher dispatch
 and one-file bootloader console ownership. `scripts/smoke_exe.py` copies a built EXE
-outside the checkout, removes Python path overrides and checks help, all ten
-embedded profiles after rebuilding, prepare/validate, bare multi-file paths, repeated drops and JSON
+outside the checkout, removes Python path overrides and checks help, the ten
+legacy hours profiles, prepare/validate, bare multi-file paths, repeated drops and JSON
 failure reports. Fixtures are synthetic. This does not certify the Explorer gesture,
-console lifetime on a clean PC, or real source/destination contracts.
+console lifetime on a clean PC, or real source/destination contracts. The script
+does not yet cover FAGL or the newer JZ weekly route; current source has eleven
+profiles and has not been rebuilt. TD-025 records release-smoke acceptance.
 
 ## 2026-11-26 manual correction evidence
 

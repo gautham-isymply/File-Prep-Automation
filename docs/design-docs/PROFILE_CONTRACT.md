@@ -1,12 +1,12 @@
 # YAML profile contract — v0.1.0 (implemented subset)
 
-**Canonical reviewed copies:** `config/profiles/*.yaml` plus deployed copies `src/factoryprep/profiles/*.yaml`. Both must be byte-identical. By default `load_profile()` loads the embedded copy; pass `--config-dir config/profiles` to explicitly use development copies.
+**Canonical reviewed copies:** `config/profiles/*.yaml` plus deployed copies `src/factoryprep/profiles/*.yaml`. Both must be byte-identical. By default `load_profile()` loads the embedded copy; generic single-source commands accept `--config-dir config/profiles` to use development copies. FAGL uses its bundled profile via the dedicated command.
 
 ## Structure
 
 | Key | Meaning / implementation |
 |---|---|
-| `id`, `description`, `processor` | required identity; `processor` ∈ `tabular`, `reno`, `jz` |
+| `id`, `description`, `processor` | required identity; `processor` ∈ `tabular`, `reno`, `jz`, `fagl` |
 | `columns.required` | canonical exact semantic headers, alias-aware for input |
 | `columns.aliases` | canonical → equivalent labels; normalized by stripping punctuation/case |
 | `columns.drop` | columns removed from prepared output, if present |
@@ -32,6 +32,14 @@
 | `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens; default DMY/comma/error/no status coercion |
 | `source_mode`, `raw_source` | JZ staging default; raw_cells requires sheet, approval, week_ending_cell, explicit date_input and categories with distinct label_cell/paid_cell/ot_cell addresses |
 | `weekly_source` | Optional JZ exact sheet/year, year_row/week_row, anchor_week/anchor_sunday and category_rows mapping. Requires unique source week and category labels; next row must be OT. Paid is direct alone, OT separate. Bundled anchor supports 2026 only; explicit Saturday required. |
+| `companies`, `source_headers` | FAGL ordered company set and exact raw 17-column contract; requires dedicated manifest command, not generic single-file prepare |
+
+FAGL's `exclude_rows` rule uses `match: resolved_fill_rgb`, `in: [FFFF99, FFFF00]`
+and `require_summary_structure: true`, explicitly declaring summary deletions.
+Its processor checks resolved column-A fill and blank detail identifiers together.
+The profile's output prepends Year Month/Company Code and applies stock `0.00`.
+See the [FAGL runbook](../processes/fagl.md) for supported inputs and failure gates.
+The FAGL CLI uses the bundled profile and does not accept `--config-dir`.
 
 **Structural guard (2026-11-25):** malformed YAML, invalid nested mappings/lists,
 non-string column names, invalid date modes, nonpositive header scan budgets,

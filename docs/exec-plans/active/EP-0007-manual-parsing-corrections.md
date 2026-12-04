@@ -1,8 +1,11 @@
 # EP-0007 â€” prepare every manual source using its documented method
 
-**State:** active — engineering corrections implemented; real source/schema certification blocked  
-**Updated:** 2026-11-26  
-**Owner:** unassigned  
+**State:** active — engineering corrections implemented; real source/schema certification blocked
+
+**Updated:** 2026-12-04
+
+**Owner:** unassigned
+
 **Linked debt:** TD-001, TD-003/004/005/007/008/009/010/015/016, TD-018/019/020/021
 
 ## Objective
@@ -18,6 +21,18 @@ Evidence pointers below use **P numbers**, the one-based positions of direct `w:
 The document's instructions are evidence about a business procedure. They are not authorization to execute emails, load dummy hours, delete SAP records, run DTPs, activate ADSOs, refresh Excel connections or update PBI. This plan covers local file parsing/preparation and source reconciliation only. Existing source workbooks remain read-only. The initial manual review changed no runtime behavior; the subsequent implementation checkpoint records code/YAML/test changes. Existing uncommitted work is preserved.
 
 ## Current repository facts
+
+### Current follow-up — 2026-12-04
+
+The original ten-workflow safeguards below are implemented. Later JZ template
+evidence resolved the received 2026 direct-as-Paid/separate-OT/calendar mapping
+and added guarded weekly extraction ([EP-0010](../completed/EP-0010-jz-template.md)).
+CBG local runs exposed recurring footer/header/filter and copied-invoice gaps
+(TD-019/021/022/023); inspected per-file overrides are not bundled fixes.
+FAGL is the eleventh profile under separate [EP-0011](EP-0011-fagl-workbook-preparation.md).
+Real source/receiving acceptance remains under EP-0001. Historical baseline and
+per-process proposals below are original review findings, superseded where
+implemented by the checkpoints and runbooks. Fresh check results live in the log.
 
 ### Implementation checkpoint — 2026-11-26
 
@@ -127,7 +142,7 @@ The supplied DOCX has broken image references `rId1729903030`, `rId1181404668`, 
 
 **Manual facts:** extract invoice-hours context from HC in Labour In Plant Support; map Direct Hours (Starline)â†’BUSWAY, (Cables)â†’COP, (Fibra)â†’FIB, (Connectors)â†’RAC, (Servertech)â†’DAT. Sunday date represents requested week. Template shows BUS/3618 for BUSWAY and DAT/3614 for the other four, Santa Teresa/company 3600, separate Paid and OT fields.
 
-**Implemented gap:** only normalized Category/Paid Hours/OT Hours staging works; this is not direct parsing of the received workbook.
+**Original review gap (superseded by EP-0010):** only normalized staging was available at review time. Current code supports the received 2026 weekly matrix and approved custom cells as well as staging. The supplied template fixes direct Paid/separate OT for that layout; sanitized golden and operational acceptance remain open.
 
 **Proposed correction:** after owner supplies raw sheet/HC locations, week identity and Paid/OT derivation, add explicit raw extraction in `pipelines/jz.py` with an approved source mode. Keep staging clearly named/documented for compatibility. Verify unique category occurrence and preserve cell provenance into five mapped records. Reject missing/duplicate/unknown categories or mismatched week. No paid/OT inference from invoice hours and no hardcoded screenshot hours/dates.
 
@@ -211,4 +226,4 @@ Shared helper changes can alter unrelated profiles; scope numeric locale/unit op
 
 ## Next step
 
-Obtain sanitized raw inputs and approved expected outputs under EP-0001, starting with Reno Saturday/status/blank semantics and GBR duration units; supply the missing Core filters and actual JZ Paid/OT cell mapping through reviewed custom profiles. The implementation deliberately blocks unresolved cases. Keep M1/M3/M4 open until real evidence and source-owner acceptance exist.
+Obtain approved sanitized Reno/GBR and recurring CBG source/destination contracts; record unresolved locale/status/filter decisions. Carry JZ sanitized-fixture/operational acceptance forward from its already verified 2026 mapping. Do not reopen resolved sample semantics. The implementation deliberately blocks unresolved cases. Keep M1/M3/M4 open until real evidence and source-owner acceptance exist.

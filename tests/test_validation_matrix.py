@@ -14,7 +14,7 @@ from factoryprep.engine import run
 # Reno has date-column timecards rather than a named-column tabular contract;
 # its aggregation is exercised by the restored dedicated profile test.
 PROFILES = [name for name in available_profiles()
-            if load_profile(name).get("processor") != "reno"]
+            if load_profile(name).get("processor") not in ("reno", "fagl")]
 WEEK_END = date(2026, 3, 14)
 
 

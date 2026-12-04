@@ -245,10 +245,71 @@ def load_profile(name: str, config_dir: Path | None = None) -> dict[str, Any]:
     data = _read_yaml(path)
     if not isinstance(data, dict) or data.get("id") != name:
         raise ConfigError(f"{path}: profile must be a mapping with id: {name}")
-    if data.get("processor", "tabular") not in ("tabular", "reno", "jz"):
+    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl"):
         raise ConfigError(f"{path}: unknown processor '{data.get('processor')}'")
     _validate_structure(data, str(path))
+    if data.get("processor") == "fagl":
+        if data.get("companies") != ["3600", "5600", "7600"]:
+            raise ConfigError("FAGL requires ordered companies 3600, 5600, 7600")
+        _strings(data.get("source_headers"), "fagl.source_headers")
+        headers = data["source_headers"]
+        required = data.get("columns", {}).get("required", [])
+        if len(headers) != 17 or len(set(headers)) != 17 or not set(required) <= set(headers):
+            raise ConfigError("FAGL requires 17 distinct source headers including retained fields")
+        if data.get("output", {}).get("columns") != ["Year Month", "Company Code", *required]:
+            raise ConfigError("FAGL output must prepend Year Month and Company Code")
+        rules = data.get("exclude_rows", [])
+        if rules != [{"column": "G/L Account", "in": ["FFFF99", "FFFF00"],
+                      "match": "resolved_fill_rgb", "require_summary_structure": True}]:
+            raise ConfigError("FAGL requires guarded yellow summary exclusion rules")
     return data
+
+
+def load_fagl_manifest(path: Path) -> dict[str, tuple[Path, str]]:
+    """Explicit company mapping; relative inputs resolve beside the manifest."""
+    class UniqueLoader(yaml.SafeLoader):
+        pass
+
+    def unique_mapping(loader, node):
+        result = {}
+        for key_node, value_node in node.value:
+            key = loader.construct_object(key_node)
+            if not isinstance(key, str) or key in result:
+                raise ConfigError("Manifest keys must be unique strings")
+            result[key] = loader.construct_object(value_node)
+        return result
+
+    UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, unique_mapping)
+    try:
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueLoader)
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"Invalid FAGL manifest: {exc}") from exc
+    if not isinstance(data, dict) or set(data) != {"sources"}:
+        raise ConfigError("FAGL manifest requires only a sources list")
+    if not isinstance(data["sources"], list):
+        raise ConfigError("FAGL sources must be a list")
+    sources = {}
+    for item in data["sources"]:
+        if not isinstance(item, dict) or set(item) != {"company", "input", "sheet"}:
+            raise ConfigError("Each FAGL source requires company, input and sheet only")
+        code = str(item["company"])
+        if code not in ("3600", "5600", "7600") or code in sources:
+            raise ConfigError("FAGL company must be unique and one of 3600, 5600, 7600")
+        _text(item["input"], "FAGL input")
+        _text(item["sheet"], "FAGL sheet")
+        source = (path.resolve().parent / item["input"]).resolve()
+        if source.suffix.lower() != ".xlsx":
+            raise ConfigError("FAGL sources must be .xlsx exports")
+        sources[code] = (source, item["sheet"])
+    if set(sources) != {"3600", "5600", "7600"}:
+        raise ConfigError("FAGL requires exactly all three companies")
+    paths = [source for source, _ in sources.values()]
+    if len({str(p).casefold() for p in paths}) != 3 or any(
+        a.exists() and b.exists() and a.samefile(b)
+        for i, a in enumerate(paths) for b in paths[i + 1:]
+    ):
+        raise ConfigError("Each FAGL company requires a different source file")
+    return sources
 
 
 def available_profiles(root: Path | None = None) -> list[str]:

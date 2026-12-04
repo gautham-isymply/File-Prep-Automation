@@ -19,7 +19,7 @@ def output_rows(path):
 def test_inventory():
     assert set(available_profiles()) == {
         'sgp','gbr','cbg_core','cbg_starline','ccb','reno','jz',
-        'dayforce_ccb','dayforce_non_ccb','taiwan'
+        'dayforce_ccb','dayforce_non_ccb','taiwan','fagl'
     }
 
 

@@ -23,6 +23,8 @@ def run(profile: str, source: Path, output: Path | None = None,
     if profile == "auto":
         profile = detect_profile(source, config_dir, sheet)
     spec = load_profile(profile, config_dir)
+    if spec.get("processor") == "fagl":
+        raise ValueError("FAGL requires prepare-fagl with a three-company manifest")
     fmt = spec.get("output", {}).get("format", "xlsx")
     target = output or source.with_name(f"{source.stem}_{profile}_prepared.{fmt}")
     report_file = report_path or target.with_name(target.stem + "_quality.json")

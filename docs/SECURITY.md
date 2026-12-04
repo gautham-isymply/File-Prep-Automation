@@ -13,4 +13,11 @@ The manual identifies internal factory/employee-hour processing. Source files ca
 
 ## Gaps
 
-No sandboxing of malformed Excel/CSV beyond library parsing; no encrypted artifact storage; no audit signature/hash; no built-in report redaction or permission setting. These are tracked as operational limitations in [debt](exec-plans/tech-debt-tracker.md) and [reliability](RELIABILITY.md).
+Source SHA-256 hashes and source/exclusion provenance are implemented; these are
+not audit signatures, authorization checks or proof of source-owner assertions.
+There is no sandboxing of malformed Excel/CSV beyond library parsing, encrypted
+artifact storage, signed audit, built-in report redaction or permission setting.
+FAGL manifests explicitly declare company/file/sheet assignments and protect known
+input/reference paths from output/report aliases. Treat inventory values and
+absolute paths in those reports as confidential business data. Remaining gaps are
+tracked in [debt](exec-plans/tech-debt-tracker.md) and [reliability](RELIABILITY.md).
