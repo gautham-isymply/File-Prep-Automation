@@ -23,9 +23,24 @@ Copy data only (excluding headings and totals) to a new worksheet named `Core`; 
 
 ## Quality risks, unknowns and safeguards
 
-Core screenshots/department filters are missing in the supplied DOCX (TD-021). A real approved layout, summary-label column and department list remain required. Use a custom profile with approved filters, date parsing/reconciliation_date_column and confirmed contract before combined CBG reconciliation. Do not invent departments or call provisional totals certified.
+**2026-12-03 received-source evidence:** [CBG review](../quality/CBG_WE20261107_REVIEW.md)
+identifies raw A13:N270, the invoice footer, Pay Period End Date and saved pivot
+department selections. The existing Core copy has incorrect invoice-number
+formula references, so it is not a complete golden output. Current raw validation
+still fails on its footer; no runtime contract changed or certification claimed.
+
+Core screenshots/department filters are missing in the supplied DOCX (TD-021).
+The received workbook now supplies layout and pivot-selection evidence; approval
+as a recurring contract and reusable footer handling remain required. Use a custom
+profile with approved filters, date parsing/reconciliation_date_column and confirmed
+contract before combined CBG reconciliation. Do not invent departments or call
+provisional totals certified.
 
 ## Operator command
+
+For the inspected 2026-11-21 workbook, use the explicit sheet and file-specific
+profile commands in the [review usage](../quality/CBG_WE20261107_REVIEW.md#reproduce-the-reviewed-run).
+Its fixed detail bounds are not a general-purpose replacement for this profile.
 
 ```bash
 uv run factoryprep prepare --profile cbg_core --input SOURCE.xlsx --output cbg_core_prepared.xlsx --report cbg_core_quality.json

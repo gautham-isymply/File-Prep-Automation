@@ -232,3 +232,80 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
   mirrored profiles; `uv run ruff check src tests`: **PASS**;
   `git diff --check`: **PASS**. Source workbooks and generated outputs remain
   excluded from Git. No executable rebuild or production certification claimed.
+
+## 2026-12-03 - CBG invoice read-only flow review
+
+- User supplied `Legrand Starline Invoice 1408 WE 11072026 (1).xlsx` to
+  understand preparation. Bundled Python/openpyxl read formula and cached-value
+  views plus pivot XML/cache; no workbook save, recalculation or source edits.
+  SHA-256 before/after:
+  `1b536bb2b7f3f4078ca80f9750458bd8e30191c7dda9c12e280aaff213510d09`.
+- [Evidence and proposed flow](../quality/CBG_WE20261107_REVIEW.md): raw Core
+  A13:N270 has 258 detail records; saved Core preserves all detail but copied
+  invoice formulas resolve to REG instead of 074504. Pivot selects four
+  departments and REG/OT; independent Decimal totals 1466.10 / 27.92 match.
+  SSI native dates establish 2026-11-07; code-filtered 62.65 / 0 produces
+  combined 1528.75 / 27.92, matching saved constants.
+- Validation-only `factoryprep.engine.run` calls for week ending 2026-11-07:
+  Core automatic selection FAILED (two matching tabs); explicit Starline Core2
+  FAILED (N273 monetary footer); explicit Core VALIDATED with provisional
+  warning; explicit SSI VALIDATED with two missing-CHARGECODE metric warnings.
+  Reports remain ignored in `data/cbg_review_20261203/`; no prepared output.
+- Updated process/state/EP-0001 evidence, TD-009/021 and new TD-022/023.
+  Runtime and both YAML sets unchanged; source is not a sanitized fixture and
+  no destination approval/production certification is claimed.
+- Workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run --offline pytest -q`
+  **571 passed, 2 skipped in 18.46s**; `uv run --offline python scripts/check_docs.py`
+  **PASS**, 61 Markdown files / 10 mirrored profiles;
+  `uv run --offline ruff check src tests` **PASS**; `git diff --check` **PASS**.
+
+## 2026-12-03 - Requested cbg.xlsx preparation and validation
+
+- User requested running the prep tool on Downloads `cbg.xlsx` and validating
+  results. Source hash before/after:
+  `8fe792a9ea760fcde4fa972fc4ab9a794d5a25c625c7aac5da6ba822a013226f`.
+- Bundled CLI prepare failed: Core N287 footer (2 errors/1 warning); SSI
+  invoice/supplementary rows plus header mismatch (36 errors/2 warnings).
+  Baseline reports retained in ignored `data/cbg_20261121_run/baseline/`.
+- Used existing per-file `--config-dir` support, inspected Core rows 13–284
+  and SSI rows 18–25, actual Charge Code diagnostic spelling, date formats,
+  Pay Rate/BRD `0.00` display and provisional four-department Core weekly
+  diagnostics. No runtime or bundled profile changes. Core contract remains
+  unconfirmed; no accepted combined reconciliation artifact was generated.
+- CLI commands `uv run --offline factoryprep prepare` with explicit profile,
+  sheet, source, custom config directory, outputs/reports and week ending
+  2026-11-21 produced Core **272 rows/14 columns, 0 errors/1 warning** and
+  SSI **8 rows/22 columns, 0 errors/0 warnings**. Shift removed; prior-week
+  Core detail row 142 retained. See [review](../quality/CBG_WE20261107_REVIEW.md).
+- Independent `data/cbg_20261121_run/review_run.py validate`: **PASS**, all
+  3984 data cells checked, exact counts/order, dates/types/displays, invoice
+  values, no output formulas, source hash and independently calculated totals.
+  Numeric serialization differences at most 2.28e-13 (tolerance 1e-10).
+  Core REG/OT **2617.47/67.15**, SSI **112.82/0.31**; provisional combined
+  **2730.29/67.46**. Evidence in local `validation.json`.
+- Artifact Tool rendered representative numeric ranges on both outputs:
+  correct Number displays, some clipped headers due to tool default widths.
+  Junction creation was denied by filesystem permissions; rendering succeeded
+  using Node createRequire against the bundled dependency path. Source/output
+  workbooks were not changed by rendering. No Excel recalculation/UI verification.
+- Required checks with workspace-local UV_CACHE_DIR: `uv run --offline pytest -q`
+  **571 passed, 2 skipped in 35.02s**; docs **PASS**, 61 Markdown files/10
+  mirrored profiles; Ruff **PASS**; `git diff --check` **PASS**. No production
+  certification, approved destination comparison or executable rebuild claimed.
+
+## 2026-12-04 - CBG commit and PR preparation
+
+- User requested committing the CBG work and opening a PR with usage. Created
+  `codex/cbg-prep-validation` from current origin/main after confirming JZ PR #4
+  was merged. Added reviewed, file-specific example profiles under
+  `examples/cbg_20261121/profiles/` and explicit prepare/validate usage in the
+  CBG review, linked from both process runbooks. Bundled profiles/runtime unchanged.
+- Example bounds apply only to the inspected workbook; Core contract remains
+  unconfirmed. Source workbooks, outputs, reports and local analysis scripts
+  remain ignored and are not part of the commit.
+- Revalidated the source using both tracked example profiles: Core 272 rows,
+  0 errors/1 expected warning; SSI 8 rows, 0 errors/0 warnings. Reran the local
+  independent 3984-cell comparison: PASS, source hash unchanged.
+- Required checks with workspace-local UV_CACHE_DIR: `uv run --offline pytest -q`
+  **571 passed, 2 skipped in 26.09s**; documentation checker **PASS** (61 Markdown
+  files/10 mirrored profiles); Ruff **PASS**; `git diff --check` **PASS**.

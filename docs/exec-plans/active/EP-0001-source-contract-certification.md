@@ -45,6 +45,20 @@ For each profile: inspect raw workbook header/sheet/locale/units; create redacte
 
 ## Evidence / execution log
 
+2026-12-03 follow-up: requested CLI preparation of new `cbg.xlsx` used inspected
+per-file configuration after bundled footer/SSI-header failures. Core 272 rows,
+SSI 8; independent 3984-cell checks and Decimal weekly totals PASS. Combined
+review totals 2730.29 regular/straight / 67.46 OT remain provisional. Raw
+source unchanged; no runtime/bundled profile edits. See updated
+[CBG review](../../quality/CBG_WE20261107_REVIEW.md). M1–M4 remain open.
+
+2026-12-03: user supplied CBG invoice reviewed read-only. Raw/prepared Core
+comparison, native weekly dates, saved pivot filters and independent Core+SSI
+totals are recorded in [CBG review](../../quality/CBG_WE20261107_REVIEW.md).
+Raw validation exposes footer/sheet-selection gaps; SSI lacks metrics due to
+Charge Code versus CHARGECODE. Copied Core invoice formulas are wrong. No
+runtime changes or complete approved golden fixture; acceptance remains open.
+
 2026-12-01: user supplied the designated JZ template and manual. Ten week 8 hours
 match the raw matrix directly; Paid excludes separate OT. Week 8 anchor fixes 2026
 weekly dates. Implemented weekly extraction; generated 48/48 template values/types

@@ -1,0 +1,63 @@
+id: cbg_core
+description: CBG Starline Core2 - strip preamble/totals, write Core tab and numeric
+  Pay Rate
+processor: tabular
+skip_summary_rows: true
+header_scan_rows: 45
+reconciliation_contract_confirmed: false
+columns:
+  required:
+  - Pay Rate
+  - Pay Code
+  - Hours/Units
+  aliases:
+    Pay Rate:
+    - PayRate
+    - PAY RATE
+  numeric:
+  - Pay Rate
+  - Hours/Units
+  negative_forbidden:
+  - Pay Rate
+  - Hours/Units
+reconciliation:
+- name: core_reg_hours
+  column: Hours/Units
+  filters:
+  - column: Pay Code
+    in:
+    - REG
+  - column: Department
+    in:
+    - BUSWAY FITTINGS
+    - BUSWAY STRAIGHTS
+    - BWP
+    - SMALL PARTS ASSEMBLY
+- name: core_ot_hours
+  column: Hours/Units
+  filters:
+  - column: Pay Code
+    in:
+    - OT
+  - column: Department
+    in:
+    - BUSWAY FITTINGS
+    - BUSWAY STRAIGHTS
+    - BWP
+    - SMALL PARTS ASSEMBLY
+output:
+  format: xlsx
+  sheet: Core
+  number_formats:
+    Pay Rate: '0.00'
+table:
+  first_data_row: 13
+  last_data_row: 284
+reconciliation_date_column: Pay Period End Date
+dates:
+- column: Pay Date
+  input: auto
+  excel_format: mm-dd-yy
+- column: Pay Period End Date
+  input: auto
+  excel_format: mm-dd-yy
