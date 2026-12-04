@@ -26,6 +26,9 @@ def detect_profile(path: Path, config_dir: Path | None = None,
     possible: list[tuple[str, int]] = []
     for name in available_profiles(config_dir):
         spec = load_profile(name, config_dir)
+        if spec.get("processor") == "fagl":
+            # Consolidation requires an explicit manifest, never a single-file guess.
+            continue
         if spec.get("processor") == "reno":
             if _has_weekly_dates(sheets, spec.get("timecard", {}).get("date_input", "DMY")):
                 possible.append((name, 7))

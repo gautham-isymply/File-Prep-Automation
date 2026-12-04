@@ -1,5 +1,20 @@
 # Operations runbook — source preparation only
 
+## Monthly FAGL workbook
+
+```powershell
+uv run factoryprep prepare-fagl --manifest config/fagl-run.yaml --year-month 202611 --output data/fagl_output/FAGL_MM_RECON.XLSX
+```
+
+Edit manifest input paths/sheet names for the next exports; supply the reporting
+month explicitly. All three companies rebuild together. Choose a fresh output or
+add `--overwrite` to replace an existing output only after validation passes.
+`--validate-only` writes the report without creating XLSX. See the
+[FAGL runbook](processes/fagl.md) for exact supported headers, summary-color
+checks, optional same-period reference comparison and failure handling.
+Existing EXEs require a rebuild to expose the new command; this change does not
+rebuild or certify an executable.
+
 ## Windows executable and drag-and-drop
 
 On a Windows build PC with Python 3.11+ and uv, run from the repository:
@@ -13,8 +28,11 @@ checkout, using only synthetic CSV inputs, and fails if the smoke check fails.
 
 Copy `dist\factoryprep.exe` to the receiving Windows PC; Python and uv are not
 required there. Build on the Windows architecture you intend to distribute.
-The console build includes the ten default YAML profiles using
+The spec bundles the entire embedded profile directory (currently eleven YAMLs) using
 [PyInstaller's data-file support](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
+The latest logged build/smoke from 2026-11-26 covered ten profiles; no current
+JZ/FAGL build was run. The smoke script still enumerates ten hours profiles and
+needs new-route coverage before a release claim (TD-025).
 
 ```powershell
 .\factoryprep.exe --help

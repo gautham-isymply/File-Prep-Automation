@@ -17,21 +17,25 @@ class SourceError(ValueError):
     pass
 
 
-def read_book(path: Path) -> SourceBook:
+def read_book(path: Path, *, data_only: bool = True,
+              sheet: str | None = None) -> SourceBook:
     if not path.is_file():
         raise SourceError(f"Input does not exist: {path}")
     extension = path.suffix.lower()
     if extension in {".xlsx", ".xlsm"}:
-        # Cached formula values only. No Excel refresh, macros or external links execution.
+        # Cached values by default; FAGL exposes formulas for rejection. Never execute Excel.
         try:
-            workbook = load_workbook(path, data_only=True, read_only=True, keep_links=False)
+            workbook = load_workbook(path, data_only=data_only, read_only=True, keep_links=False)
         except BadZipFile as exc:
             raise SourceError(f"Invalid or damaged Excel workbook: {path}") from exc
         sheets: list[RawSheet] = []
         try:
             for sh in workbook.worksheets:
+                if sheet is not None and sh.title != sheet:
+                    continue
                 rows = [[CellValue(c.value, c.number_format, c.data_type,
-                                   copy(c.fill) if c.fill and c.fill.patternType else None)
+                                   copy(c.fill) if c.fill and c.fill.patternType else None,
+                                   _fill_rgb(c, workbook))
                          for c in row]
                         for row in sh.iter_rows()]
                 sheets.append(RawSheet(sh.title, rows))
@@ -57,6 +61,54 @@ def read_book(path: Path) -> SourceBook:
                     for row in csv.reader(f, delimiter=delimiter)]
         return SourceBook(path, [RawSheet("CSV", rows)])
     raise SourceError(f"Unsupported input {extension}. Export .xls to .xlsx first.")
+
+
+def _fill_rgb(cell, workbook) -> str | None:
+    """Resolve solid RGB/indexed fills, honoring custom workbook palettes."""
+    fill = cell.fill
+    if not fill or fill.patternType != "solid":
+        return None
+    color = fill.fgColor
+    if color.tint:
+        return None
+    if color.type == "rgb":
+        return color.rgb[-6:].upper()
+    if color.type == "indexed" and 0 <= color.indexed < len(workbook._colors):
+        return workbook._colors[color.indexed][-6:].upper()
+    return None
+
+
+def write_prepared_sheets(sheets: list[Prepared], path: Path) -> None:
+    """Write an explicitly ordered workbook; callers own the publication gate."""
+    if not sheets or len({s.sheet_name for s in sheets}) != len(sheets):
+        raise SourceError("Prepared sheets must be nonempty and uniquely named")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb = Workbook()
+    wb.remove(wb.active)
+    try:
+        for prepared in sheets:
+            sh = wb.create_sheet(prepared.sheet_name)
+            sh.append(prepared.columns)
+            sh.freeze_panes = "A2"
+            for row_number, record in enumerate(prepared.rows, 2):
+                sh.append([_excel_value(record.get(c)) for c in prepared.columns])
+                for column_number, name in enumerate(prepared.columns, 1):
+                    cell = sh.cell(row_number, column_number)
+                    # Identifiers beginning with '=' must remain literal strings.
+                    if isinstance(record.get(name), str):
+                        cell.data_type = "s"
+                    fmt = prepared.number_formats.get(name)
+                    if fmt:
+                        cell.number_format = fmt
+            if prepared.auto_filter:
+                sh.auto_filter.ref = sh.dimensions
+            from openpyxl.utils import get_column_letter
+
+            for index, name in enumerate(prepared.columns, 1):
+                sh.column_dimensions[get_column_letter(index)].width = max(16, len(name) + 2)
+        wb.save(path)
+    finally:
+        wb.close()
 
 
 def read_reference_columns(path: Path, sheet: str | None = None) -> list[str]:

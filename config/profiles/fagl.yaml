@@ -1,0 +1,17 @@
+id: fagl
+description: Monthly inventory FAGL reconciliation workbook (use prepare-fagl)
+processor: fagl
+companies: ['3600', '5600', '7600']
+source_headers: [G/L Account, Valuation Grpg Code, Plant, Valuation Class, Valuation Type, Material, Division, Crcy type/val.view, Currency, Material Stock, Value of Material Stock, Value of Sales Order Balance, Value of Project Balance, Value of Subcontracting Balance, Business Area, Profit Center, Segment]
+columns:
+  required: [G/L Account, Plant, Valuation Class, Material, Currency, Material Stock, Profit Center]
+exclude_rows:
+  - column: G/L Account
+    in: [FFFF99, FFFF00]
+    match: resolved_fill_rgb
+    require_summary_structure: true
+output:
+  format: xlsx
+  columns: [Year Month, Company Code, G/L Account, Plant, Valuation Class, Material, Currency, Material Stock, Profit Center]
+  number_formats:
+    Material Stock: '0.00'

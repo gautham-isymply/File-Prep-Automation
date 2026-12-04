@@ -1,8 +1,11 @@
 # EP-0001 — certify real input and destination contracts
 
-**State:** active / blocked on real sanitized workbooks and destination templates  
-**Updated:** 2026-11-23  
-**Linked debt:** TD-001, TD-003, TD-004, TD-005, TD-007, TD-008, TD-009, TD-010  
+**State:** active; partial local sample evidence, cross-profile acceptance open
+
+**Updated:** 2026-12-04
+
+**Linked debt:** TD-001, TD-003, TD-004, TD-005, TD-007, TD-008, TD-009, TD-010, TD-022, TD-023, TD-024
+
 **Owner:** unassigned
 
 ## Objective
@@ -11,21 +14,23 @@ An operator can run every workflow on a sanitized representative source and obta
 
 ## Baseline and scope
 
-v0.1.0: 10 YAML profiles, `tabular`/`reno`/`jz` pipelines, 19 passing local tests (synthetic fixtures). Code and sample inputs examined 2026-11-23. Source-derived process details: `docs/processes/` and `docs/references/MANUAL_EVIDENCE.md`.
+Original 2026-11-23 baseline: ten profiles, three pipelines, 19 synthetic tests. Current v0.1.0 source has eleven profiles and four strategies including FAGL; current checks are recorded in [state](../../progress/CURRENT_STATE.md). Source-derived process details: `docs/processes/` and `docs/references/MANUAL_EVIDENCE.md`.
 
 ## Current repository facts
 
 - Generic tabular output generally preserves incoming columns minus configured drops; no definitive SAP column schema in manual.
-- `--reference` validates names/order, **not** cell types or business keys.
+- Generic `--reference` validates names/order only. FAGL performs a complete same-period sheet/row/value/type comparison; this is still not receiving-schema certification.
 - JZ now supports staging, approved custom raw cells and the evidenced 2026 weekly
   source matrix; see [EP-0010](../completed/EP-0010-jz-template.md). Sanitized fixture
   and operational acceptance remain open.
-- `gbr.yaml` uses DMY date parsing and `excel_hours` fraction conversion.
-- `dayforce_*.yaml` only warn about external refresh; cannot execute it.
+- GBR uses DMY parsing, declared cell-format duration units and preserved source headers/number formats; ambiguous unformatted fractions block.
+- Dayforce requires a matching hash-bound refresh attestation and blocks absent/mismatched evidence; Python never executes refresh or proves freshness.
+- FAGL M1–M4 are implemented and locally compared against the November 2026 prepared file. Approved sanitized fixture and operational acceptance remain under [EP-0011](EP-0011-fagl-workbook-preparation.md).
+- CBG local preparation required file-specific overrides; shipped footer/header/filter gaps and copied invoice defects remain open (TD-019/021/022/023).
 
 ## Unknowns and human decisions
 
-Need sanitized raw input (all ten profiles, including both CBG and Dayforce variants), approved final template per profile, sample exact paid/OT totals, GBR time units, JZ raw HC invoice/OT mapping, CCB row-key approval for the 65.8→75.8 example, Taiwan destination date/CSV conventions, week-date policy confirmation. Cannot manufacture these artifacts or business decisions.
+Need approved sanitized raw/expected fixtures for all eleven profiles, receiving schema and operational signoff per profile, independent hours or stock totals, GBR units, JZ other-year/layout mappings, FAGL extraction-period/company assertions, CCB row-key approval for the 65.8→75.8 example, Taiwan destination date/CSV conventions, week-date policy confirmation. Cannot manufacture these artifacts or business decisions.
 
 ## Milestones / Progress
 
@@ -37,13 +42,18 @@ Need sanitized raw input (all ten profiles, including both CBG and Dayforce vari
 
 ## Step-by-step design
 
-For each profile: inspect raw workbook header/sheet/locale/units; create redacted fixture and approved expected output; pin profile mappings; add regression test reading actual structure; compare row count, date cells, column names/order/types and totals. Make changes within corresponding pipeline or helpers. For JZ add raw-source extraction only after receiving HC cell locations and paid-vs-OT logic; never use invoice hours as paid/OT without authorization. Keep staged JZ as current supported input until then.
+For each profile: inspect raw workbook header/sheet/locale/units; create redacted fixture and approved expected output; pin profile mappings; add regression test reading actual structure; compare row count, date cells, column names/order/types and totals. Make changes within corresponding pipeline or helpers. For JZ retain the evidenced 2026 weekly mapping and staging/approved-cell routes; extend other layouts/years only after reviewed source/category/calendar evidence. Do not reopen the resolved direct-as-Paid sample rule or infer a generic HC split. For FAGL use explicit three-company manifests and YYYYMM rather than a single-source prepare call.
 
 ## Verification and acceptance
 
 `uv run pytest -q`; `uv run python scripts/check_docs.py`; `uv run factoryprep validate --profile <id> --input <fixture> --strict --reference <approved-template>`; `prepare` and independently compare with approved output. Record for every profile tested file hash, schema version, input/output sums, row counts, differences, approval. Completion requires every profile to pass; synthetic-only results do **not** count.
 
 ## Evidence / execution log
+
+2026-12-04: FAGL all 231498 data-cell values/types match the supplied November
+reference; 25722 stock cells intentionally use manual-required 0.00. Sources and
+reference unchanged. Engineering is complete; M1–M4 here remain cross-profile
+acceptance milestones. See EP-0011 for its separate completed engineering milestones.
 
 2026-12-03 follow-up: requested CLI preparation of new `cbg.xlsx` used inspected
 per-file configuration after bundled footer/SSI-header failures. Core 272 rows,
@@ -84,4 +94,4 @@ Original source never overwritten; compare prepared artifacts in an isolated dir
 
 ## Next step
 
-Obtain sanitized SGP/GBR/CBG Core/Starline/CCB/Reno/JZ/Dayforce CCB/Dayforce non-CCB/Taiwan samples and approved template headers; begin with `jz` and `gbr` because their numeric semantics are most uncertain.
+Obtain approved sanitized JZ/FAGL fixtures from the already compared local examples; obtain raw GBR plus approved output; resolve recurring CBG footer/header/filter and invoice contracts. Continue collecting receiving schemas and source-owner acceptance across all eleven profiles. Do not repeat already resolved sample mappings.

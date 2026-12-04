@@ -2,6 +2,13 @@
 
 ## Order of checks
 
+**Reviewed:** 2026-12-04. The sequence below describes the generic single-source
+route. FAGL uses explicit three-source manifest validation, exact raw headers,
+formula/type checks, guarded palette/summary exclusions, Decimal subtotal/grand
+controls and optional complete prepared-reference comparison before an all-company
+gate. It then rechecks source/reference/manifest hashes and publishes one workbook.
+See the [FAGL runbook](../processes/fagl.md).
+
 Profile selection → config parsing → source reading → sheet/header detection → expected columns/duplicates → value transforms (date/number/time) → negative/null checks → exclusion by explicit rule → manual review/overrides → cross-field totals/continuity → advisory reconciliation metrics → optional reference header comparison → output gate → JSON report.
 
 **Reality check:** helper order inside `tabular.py` is: build/parse rows, apply overrides, flag remaining manual-review values, then cross-field totals, continuity and metrics. The table above is a conceptual pipeline; use code for exact exception paths.
@@ -20,9 +27,10 @@ The report includes first-class `issues` and generic `diagnostics.filtered_recon
 ## Invariants that need reinforcement
 
 - Preserve prior candidate file on failed run but never regard it as current; see `PREVIOUS_OUTPUT_REMAINS` warning.
-- `--reference` uses the first nonempty row of a single-sheet template; header sets/order only.
+- Generic `--reference` uses the first nonempty row of a single-sheet template; header sets/order only. FAGL compares ordered company tabs, headers, row values and numeric/text types against a same-period prepared file; stock formats are audited separately.
 - Validate source before writing; writing occurs via temporary filename next to target then rename. Report writing happens separately, not in a cross-file transaction.
 - Source row number in `Issue.row` is an Excel-sheet row for tabular inputs, not always a stable record key.
+- FAGL errors identify the component source and include row context where available; exclusion audits and retained source rows live under per-company diagnostics. No partial company workbook is published.
 
 See [report contract](../quality/REPORT_CONTRACT.md), [operations](../OPERATIONS.md), and [reliability limitations](../RELIABILITY.md).
 

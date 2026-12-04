@@ -1,5 +1,23 @@
 # JSON report contract and issue taxonomy
 
+## FAGL consolidation extension (2026-12-04)
+
+`prepare-fagl` retains `RunReport` fields; `input_path` is the explicit manifest,
+`source_sheet` is null for the multi-source run, and counts aggregate successfully
+parsed companies (a failed run may therefore have partial diagnostic counts).
+`diagnostics.companies[code]` identifies actual input path/hash/sheet, raw/detail/
+excluded counts, source row numbers, per-row exclusion reasons/resolved colors,
+currency, Decimal stock total and G/L totals. No cross-currency sum is reported.
+Component issues carry actual source paths. `year_month` is an operator assertion.
+`manifest_sha256` and optional `reference_comparison` supply provenance.
+The reference compares all rows/values/numeric-text types, unlike existing header
+checks; stock format differences are separately counted INFO. `FAGL_SOURCE_INVALID`
+or `FAGL_PREPARATION_FAILURE` block the whole workbook. Startup mapping/unsafe-path
+failures exit before a report can safely be written. A failed run may retain an
+earlier workbook, reported as `PREVIOUS_OUTPUT_REMAINS`.
+
+## Existing single-source contract
+
 **Implementation:** `models.RunReport`, `engine.run`, `pipelines/*.py`. Default path: `<prepared_stem>_quality.json` beside target file, or `--report` override. This is an observed v0.1.0 shape, not a versioned external API.
 
 ```json

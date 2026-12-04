@@ -1,8 +1,11 @@
 # EP-0009 — reproduce and verify GBR preparation
 
-**State:** active; real-file acceptance blocked on source and approved output  
-**Updated:** 2026-11-27  
-**Linked debt:** TD-001, TD-004  
+**State:** active; real-file acceptance blocked on source and approved output
+
+**Updated:** 2026-12-04
+
+**Linked debt:** TD-001, TD-004
+
 **Owner:** unassigned
 
 ## Objective
@@ -23,7 +26,7 @@ to execute its load steps. Existing shared date/unit guards remain authoritative
 `config/profiles/gbr.yaml` and its embedded mirror use `cell_format` hours encoding.
 `prepare_tabular` normalizes known headers, preserves other columns and computes
 diagnostic totals before output. `write_prepared` supports numeric display formats.
-Existing tests exercise units but do not pin the complete GBR output contract.
+Nine dedicated GBR tests now pin source headers/order, dates, numeric display and stored-value preservation, diagnostic retention and failure paths. M1–M3 are complete; M4 remains open without a raw export and approved prepared workbook.
 
 Manual XML direct body paragraphs P75–125 identify the GBR section. P90/P97–99
 specify DMY and `yyyymmdd`; P106–115 specify duration ×24, Number display and
@@ -71,6 +74,10 @@ every retained cell and format with an approved workbook, confirm totals/units a
 source hash, then record owner approval. XLSX ZIP byte equality is not required.
 
 ## Evidence / execution log
+
+2026-12-04 status review: no new GBR raw/approved output evidence introduced.
+Synthetic implementation remains verified by the current regression suite;
+real M4 acceptance stays open. Earlier results below remain historical.
 
 2026-11-27: inspected supplied DOCX XML and images 6/10/12/13; found format gaps
 and contradictory screenshot values. No production or destination acceptance claimed.

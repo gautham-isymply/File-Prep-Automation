@@ -13,6 +13,7 @@ class CellValue:
     excel_format: str = "General"
     excel_type: str = "n"
     fill: Any = None
+    fill_rgb: str | None = None  # Resolved workbook palette; None if absent/unsupported.
 
 
 @dataclass

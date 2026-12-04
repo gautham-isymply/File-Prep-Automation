@@ -12,10 +12,34 @@ from .config import available_profiles, load_profile
 from .detect import detect_profile
 from .drop import prepare_dropped
 from .engine import format_report, run
+from .fagl import run_fagl
 from .reconcile import combine_reports
 
 app = typer.Typer(help="Factory Insights preparation and source-data quality checks (no BW integration)",
                   no_args_is_help=True)
+
+
+@app.command("prepare-fagl")
+def prepare_fagl_command(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Three-company source mapping YAML")],
+    year_month: Annotated[str, typer.Option("--year-month", help="Explicit reporting month YYYYMM")],
+    output: Annotated[Path, typer.Option("--output", "-o", help="New three-tab XLSX workbook")],
+    report: Annotated[Path | None, typer.Option("--report")] = None,
+    reference: Annotated[Path | None, typer.Option("--reference", help="Exact prepared comparison workbook")] = None,
+    overwrite: Annotated[bool, typer.Option("--overwrite", help="Replace an existing output on success")] = False,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    validate_only: Annotated[bool, typer.Option("--validate-only")] = False,
+):
+    """Rebuild all FAGL company tabs; no SAP extraction or loading."""
+    try:
+        result = run_fagl(manifest, year_month, output, report, reference,
+                          overwrite, strict, validate_only)
+    except (ValueError, OSError) as exc:
+        typer.echo(f"Could not start: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(format_report(result))
+    if result.status == "FAILED":
+        raise typer.Exit(2)
 
 
 @app.command("profiles")
