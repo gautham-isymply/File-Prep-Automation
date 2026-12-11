@@ -1,5 +1,7 @@
 # Execution plans and technical debt
 
+- **Active / synthetic implementation; real acceptance open:** [EP-0011 — Farmingdale open-orders load](active/EP-0011-farmingdale-load.md).
+
 - **Completed / local source-template comparison:** [EP-0010 — JZ template and 2026 weekly preparation](completed/EP-0010-jz-template.md). Operational certification remains open under EP-0001.
 
 - **Active / synthetic implementation; real acceptance open:** [EP-0009 — GBR output contract](active/EP-0009-gbr-output-contract.md).

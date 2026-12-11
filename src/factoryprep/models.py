@@ -51,6 +51,7 @@ class Prepared:
     number_formats: dict[str, str] = field(default_factory=dict)
     cell_fills: list[dict[str, Any]] = field(default_factory=list)
     auto_filter: bool = False
+    positional_rows: list[list[Any]] | None = None
 
 
 @dataclass

@@ -5,12 +5,52 @@ from datetime import date
 from typing import Any
 
 from ..models import CellValue, Context, Prepared, RawSheet, RunReport
-from ..transform import excel_hours, is_blank, norm, parse_date, parse_number, suggest_header
+from ..transform import (
+    excel_hours,
+    fix_three_digit_year,
+    is_blank,
+    norm,
+    parse_date,
+    parse_number,
+    suggest_header,
+)
 
 
-def _header_mapping(raw_headers: list[str], profile: dict[str, Any], report: RunReport) -> dict[int, str]:
+def _protected_columns(profile: dict[str, Any]) -> set[str]:
+    cfg = profile.get("columns", {})
+    names: list[str] = []
+    for key in ("required", "drop", "expected", "numeric", "numeric_if_present",
+                "non_null", "allow_blank", "negative_forbidden", "duplicate_keys"):
+        names.extend(cfg.get(key, []))
+    names.extend(profile.get("time_to_hours", []))
+    names.extend(profile.get("table", {}).get("summary_columns", []))
+    for key in ("reconciliation_date_column", "date_continuity_column"):
+        if profile.get(key):
+            names.append(profile[key])
+    names.extend(profile.get("output", {}).get("preserve_fill_columns", []))
+    for rule_key in ("dates", "exclude_rows", "manual_review"):
+        for item in profile.get(rule_key, []):
+            names.append(item["column"])
+    for item in profile.get("cross_field_sums", []):
+        names.extend(item["parts"])
+        names.append(item["total"])
+    for item in profile.get("reconciliation", []):
+        names.append(item["column"])
+        for filt in item.get("filters", []):
+            names.append(filt["column"])
+    return {norm(name) for name in names}
+
+
+def _header_mapping(
+    raw_headers: list[str],
+    profile: dict[str, Any],
+    report: RunReport,
+    duplicate_labels: dict[str, str] | None = None,
+) -> dict[int, str]:
     cfg = profile.get("columns", {})
     aliases = cfg.get("aliases", {})
+    allow_dups = bool(cfg.get("allow_duplicate_headers", False))
+    protected = _protected_columns(profile) if allow_dups else set()
     lookup: dict[str, str] = {}
     for required in cfg.get("required", []):
         lookup[norm(required)] = required
@@ -23,15 +63,30 @@ def _header_mapping(raw_headers: list[str], profile: dict[str, Any], report: Run
             lookup[key] = canonical
     mapping: dict[int, str] = {}
     existing: dict[str, int] = {}
+    seen_norms: set[str] = set()
     for index, raw in enumerate(raw_headers):
         if not raw:
             continue
         canonical = lookup.get(norm(raw), raw.strip())
-        if canonical in existing or norm(canonical) in {norm(v) for v in mapping.values()}:
-            report.add("ERROR", "DUPLICATE_HEADER", f"Repeated/alias-colliding column {raw!r}",
-                       column=raw)
+        canonical_norm = norm(canonical)
+        if canonical in existing or canonical_norm in seen_norms:
+            if not allow_dups or canonical_norm in protected:
+                report.add("ERROR", "DUPLICATE_HEADER", f"Repeated/alias-colliding column {raw!r}",
+                           column=raw)
+                continue
+            unique_key = f"{canonical}__col{index}"
+            while unique_key in existing:
+                unique_key = f"{unique_key}_"
+            existing[unique_key] = index
+            mapping[index] = unique_key
+            if duplicate_labels is not None:
+                duplicate_labels[unique_key] = raw.strip()
+            report.add("INFO", "DUPLICATE_PASSTHROUGH_HEADER",
+                       f"Preserved positional passthrough column {raw!r} at index {index + 1}",
+                       column=raw.strip())
         else:
             existing[canonical] = index
+            seen_norms.add(canonical_norm)
             mapping[index] = canonical
             if canonical != raw:
                 report.add("INFO", "HEADER_NORMALIZED",
@@ -130,7 +185,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
     cfg = profile.get("columns", {})
     raw_headers = [str(c.value).strip() if not is_blank(c.value) else "" for c in sheet.rows[header_index]]
     errors_before_header = report.errors
-    mapping = _header_mapping(raw_headers, profile, report)
+    duplicate_labels: dict[str, str] = {}
+    mapping = _header_mapping(raw_headers, profile, report, duplicate_labels)
     missing = [c for c in cfg.get("required", []) if c not in mapping.values()]
     if missing or report.errors > errors_before_header:
         return Prepared([], [], sheet.name)
@@ -238,7 +294,15 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                         val = chunks[0].strip()
                         report.add("INFO", "EMPTY_DATE_DELIMITER_REMOVED",
                                    f"Removed trailing {delim!r} delimiter", row_index, name)
-                    val = parse_date(val, dates[name].get("input", "auto"))
+                    typo_source = None
+                    corrected_text = val
+                    if dates[name].get("fix_3digit_year_2xx"):
+                        corrected_text, typo_source = fix_three_digit_year(val)
+                    val = parse_date(corrected_text, dates[name].get("input", "auto"))
+                    if typo_source is not None:
+                        report.add("WARNING", "DATE_TYPO_CORRECTED",
+                                   f"Auto-corrected 3-digit year {typo_source!r} to {corrected_text!r}",
+                                   row_index, name)
                 elif name in hours:
                     val = excel_hours(cell, report, row_index, name,
                                       profile.get("hours_encoding", {}).get(name, "cell_format"))
@@ -287,9 +351,17 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
              for origin in origins] if fill_columns else []
     date_formats = {name: c.get("excel_format", "yyyy-mm-dd") for name, c in dates.items()}
     number_formats = output.get("number_formats", {})
-    if output.get("preserve_source_headers", False):
-        labels = {name: raw_headers[index] for index, name in mapping.items()}
-        columns = [labels[name] for name in columns]
+    positional_rows: list[list[Any]] | None = None
+    if output.get("preserve_source_headers", False) or duplicate_labels:
+        preserve_headers = output.get("preserve_source_headers", False)
+        labels = {
+            name: (raw_headers[index] if preserve_headers else duplicate_labels.get(name, name))
+            for index, name in mapping.items()
+        }
+        out_columns = [labels[name] for name in columns]
+        if len(out_columns) != len(set(out_columns)):
+            positional_rows = [[record[name] for name in columns] for record in rows]
+        columns = out_columns
         rows = [{labels[name]: value for name, value in record.items()} for record in rows]
         date_formats = {labels.get(name, name): fmt for name, fmt in date_formats.items()}
         number_formats = {labels.get(name, name): fmt for name, fmt in number_formats.items()}
@@ -298,7 +370,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                     diagnostics=diagnostics,
                     source_rows=origins,
                     number_formats=number_formats,
-                    cell_fills=fills, auto_filter=output.get("auto_filter", False))
+                    cell_fills=fills, auto_filter=output.get("auto_filter", False),
+                    positional_rows=positional_rows)
 
 
 def _apply_overrides(rows: list[dict], origins: list[int], ctx: Context, report: RunReport) -> None:

@@ -33,7 +33,7 @@ def smoke(executable: Path) -> None:
         assert "prepare" in command("--help")
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
-                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan")
+                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "farmingdale")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -93,7 +93,7 @@ def smoke(executable: Path) -> None:
         assert "RECONCILED" in command("reconcile", "--group", "us", "--component", str(components[0]),
                                      "--component", str(components[1]), "--output", str(combined))
         assert json.loads(combined.read_text())["paid_hours"] == 16
-        print("PASS standalone EXE: help, 10 embedded profiles, prepare, validate, repeated "
+        print("PASS standalone EXE: help, 11 embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
               "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit")
 

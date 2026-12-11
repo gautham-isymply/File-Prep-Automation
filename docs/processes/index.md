@@ -14,5 +14,6 @@
 | `dayforce_ccb` | Dayforce CCB | tabular | 32–35 | [Dayforce CCB](dayforce_ccb.md) |
 | `dayforce_non_ccb` | Dayforce non-CCB | tabular | 32–35 | [Dayforce non-CCB](dayforce_non_ccb.md) |
 | `taiwan` | Taiwan | tabular | 36–39 | [Taiwan](taiwan.md) |
+| `farmingdale` | Farmingdale open orders | tabular | user screenshots | [Farmingdale](farmingdale.md) |
 
 **Date convention:** Sunday start → Saturday end per manual introduction. SQL example discrepancies are documented in [evidence map](../references/MANUAL_EVIDENCE.md). No BW execution. Run a profile with `uv run factoryprep prepare --profile <id> --input SOURCE.xlsx`; use `.csv` output for Taiwan. Weekly metrics require --week-ending; Dayforce requires source-bound refresh evidence. JZ defaults to normalized staging, with optional explicitly mapped raw extraction. See [operations](../OPERATIONS.md) for all correction contracts.

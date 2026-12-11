@@ -1,5 +1,7 @@
 # Current state / agent resume checkpoint
 
+**2026-12-03 Farmingdale workflow addition:** Added `farmingdale` profile (`config/profiles/farmingdale.yaml` and mirrored `src/factoryprep/profiles/farmingdale.yaml`) per user-provided manual step screenshots and 48-column SAP open-orders reference CSV. Implemented opt-in `columns.allow_duplicate_headers` (`Prepared.positional_rows`) to preserve non-rule positional duplicates (`Description` twice, `Status` and `STATUS`) while still blocking duplicate rule/date/drop columns, plus opt-in `dates[].fix_3digit_year_2xx` to auto-correct `M/D/2xx` typos (e.g., `5/13/226` → `5/13/2026`) with `WARNING: DATE_TYPO_CORRECTED`. Outputs normalized `.csv` with `Profit Center` removed (47 columns). See [EP-0011](../exec-plans/active/EP-0011-farmingdale-load.md) and [Farmingdale runbook](../processes/farmingdale.md). Downstream destination schema acceptance remains open (TD-001); Windows EXE has not been rebuilt yet.
+
 **2026-12-01 JZ template implementation:** user-designated template resolves direct
 hours as Paid and next-row OT separately; its week 8 anchor determines week 46
 as 2026-11-15 through 2026-11-21. Optional 2026 weekly extraction implemented
@@ -47,7 +49,7 @@ Manual image13 contains errors and is not a numeric golden fixture. EXE was not 
 
 - Python package with uv-compatible `pyproject.toml`; Typer CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`, `reconcile`.
 - Windows one-file console build: `scripts/build_exe.ps1`, `factoryprep.spec`; embedded YAMLs and shared launcher. Bare file paths route to sequential file drops with fresh result folders. See [Windows operations](../OPERATIONS.md#windows-executable-and-drag-and-drop).
-- 10 YAML profiles: `sgp`, `gbr`, `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`, `dayforce_non_ccb`, `taiwan`.
+- 11 YAML profiles: `sgp`, `gbr`, `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`, `dayforce_non_ccb`, `taiwan`, `farmingdale`.
 - Three processors (`tabular` for 8, `reno`, `jz`); report severity and output gate; optional header reference and reviewed corrections.
 - Repository `.gitignore` excludes Python bytecode caches (`__pycache__/`, `*.py[cod]`); verified with `git check-ignore` on 2026-11-24.
 - `uv run pytest -q` after restoring Reno/Taiwan on 2026-11-25: **487 passed in 37.29 seconds**, including restored profile tests, Taiwan CSV round trips and per-field failures, and the newer executable/drop tests. The named-column matrix covers nine profiles; Reno has a dedicated timecard test. See [test matrix](../quality/TEST_STRATEGY.md).

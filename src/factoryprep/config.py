@@ -57,6 +57,8 @@ def _validate_structure(data: dict, location: str) -> None:
     for key in ("numeric_if_present",):
         if key in columns:
             _strings(columns[key], f"{location}.columns.{key}")
+    if "allow_duplicate_headers" in columns and type(columns["allow_duplicate_headers"]) is not bool:
+        raise ConfigError(f"{location}.columns.allow_duplicate_headers must be boolean")
     encodings = _mapping(data.get("hours_encoding", {}), f"{location}.hours_encoding")
     for column, encoding in encodings.items():
         if column not in data.get("time_to_hours", []) or encoding not in (
@@ -125,6 +127,8 @@ def _validate_structure(data: dict, location: str) -> None:
         for key in ("excel_format", "split_delimiter"):
             if key in rule:
                 _text(rule[key], f"{location}.dates.{key}")
+        if "fix_3digit_year_2xx" in rule and type(rule["fix_3digit_year_2xx"]) is not bool:
+            raise ConfigError(f"{location}.dates.fix_3digit_year_2xx must be boolean")
     for rule in _rules(data, "exclude_rows", location):
         _text(rule.get("column"), f"{location}.exclude_rows.column")
         if not any(key in rule for key in ("equals", "contains", "in", "cost_center_code")):

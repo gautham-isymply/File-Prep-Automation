@@ -74,21 +74,26 @@ def read_reference_columns(path: Path, sheet: str | None = None) -> list[str]:
 
 def write_prepared(prepared: Prepared, path: Path, output_format: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    row_iter = (
+        prepared.positional_rows
+        if prepared.positional_rows is not None
+        else [[row.get(c) for c in prepared.columns] for row in prepared.rows]
+    )
     if output_format == "csv":
         with path.open("w", encoding="utf-8-sig", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(prepared.columns)
-            for row in prepared.rows:
-                writer.writerow([_csv_value(row.get(c), prepared.date_formats.get(c))
-                                 for c in prepared.columns])
+            for values in row_iter:
+                writer.writerow([_csv_value(val, prepared.date_formats.get(col))
+                                 for col, val in zip(prepared.columns, values)])
     else:
         wb = Workbook()
         sh = wb.active
         sh.title = prepared.sheet_name[:31]
         sh.append(prepared.columns)
         sh.freeze_panes = "A2"
-        for record in prepared.rows:
-            sh.append([_excel_value(record.get(c)) for c in prepared.columns])
+        for values in row_iter:
+            sh.append([_excel_value(val) for val in values])
         if prepared.auto_filter:
             sh.auto_filter.ref = sh.dimensions
         for index, name in enumerate(prepared.columns, 1):

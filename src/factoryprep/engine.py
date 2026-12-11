@@ -85,7 +85,12 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.add("ERROR", "EMPTY_OUTPUT", "No usable rows in prepared output")
         if reference and prepared.columns:
             expected = read_reference_columns(reference)
-            _validate_reference(prepared, expected, result)
+            _validate_reference(
+                prepared,
+                expected,
+                result,
+                allow_duplicates=bool(spec.get("columns", {}).get("allow_duplicate_headers", False)),
+            )
         blocked = bool(result.errors or (strict and result.warnings))
         if blocked and target.exists() and source.resolve() != target.resolve():
             result.add("WARNING", "PREVIOUS_OUTPUT_REMAINS",
@@ -113,17 +118,30 @@ def run(profile: str, source: Path, output: Path | None = None,
     return result
 
 
-def _validate_reference(prepared: Prepared, expected: list[str], report: RunReport) -> None:
-    if len(expected) != len(set(expected)):
+def _validate_reference(
+    prepared: Prepared,
+    expected: list[str],
+    report: RunReport,
+    allow_duplicates: bool = False,
+) -> None:
+    from collections import Counter
+
+    if not allow_duplicates and len(expected) != len(set(expected)):
         report.add("ERROR", "INVALID_REFERENCE", "Destination reference contains duplicate columns")
         return
-    missing = [x for x in expected if x not in prepared.columns]
-    unexpected = [x for x in prepared.columns if x not in expected]
+    expected_counts = Counter(expected)
+    actual_counts = Counter(prepared.columns)
+    missing = [x for x in expected_counts if expected_counts[x] > actual_counts[x]]
+    unexpected = [x for x in actual_counts if actual_counts[x] > expected_counts[x]]
     if missing:
         report.add("ERROR", "DESTINATION_COLUMNS_MISSING", f"Template requires {missing}")
     if unexpected:
         report.add("ERROR", "DESTINATION_COLUMNS_EXTRA", f"Not expected by template: {unexpected}")
     if not missing and not unexpected and prepared.columns != expected:
+        if len(prepared.columns) != len(set(prepared.columns)):
+            report.add("ERROR", "DESTINATION_COLUMN_ORDER",
+                       "Cannot safely reorder duplicate columns; template order must match")
+            return
         report.add("INFO", "DESTINATION_COLUMN_ORDER", "Reordered output to reference template")
         prepared.columns = expected
 

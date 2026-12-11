@@ -14,7 +14,8 @@
 | `columns.numeric` / `negative_forbidden` | parse floats; block negatives for specified columns |
 | `columns.allow_blank` | optional list of numeric/hours columns permitted to have blank/empty cells on unworked/off days |
 | `columns.non_null` / `duplicate_keys` | optional strict nulls / duplicate-key WARN |
-| `dates` | list of `{column, input: DMY|MDY|YMD|auto, excel_format, split_delimiter?}` |
+| `columns.allow_duplicate_headers` | boolean, default false; allows non-rule passthrough columns with repeated or `norm()`-colliding headers to be retained positionally (`Prepared.positional_rows`); rule columns still block on duplicates |
+| `dates` | list of `{column, input: DMY|MDY|YMD|auto, excel_format, split_delimiter?, fix_3digit_year_2xx?}`; `fix_3digit_year_2xx` (default false) expands `M/D/2xx` typos to `20xx` with `DATE_TYPO_CORRECTED` warning |
 | `time_to_hours`, `hours_encoding` | Per-column `cell_format`, `excel_days` or `decimal_hours`; unformatted fractional values block in cell_format mode |
 | `header_scan_rows`, `skip_summary_rows`, `table` | Detection budget; summary labels in first mapped column by default, or declared summary_columns; explicit first_data_row/last_data_row and summary_labels; row-removal audit |
 | `exclude_rows` | *actual source row exclusion*, with optional expected label safeguard |

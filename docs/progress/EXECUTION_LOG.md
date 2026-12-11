@@ -232,3 +232,11 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
   mirrored profiles; `uv run ruff check src tests`: **PASS**;
   `git diff --check`: **PASS**. Source workbooks and generated outputs remain
   excluded from Git. No executable rebuild or production certification claimed.
+
+## 2026-12-03 - Farmingdale open-orders load (`farmingdale`)
+
+- Added `farmingdale` profile (mirrored in `config/profiles/farmingdale.yaml` and `src/factoryprep/profiles/farmingdale.yaml`), runbook (`docs/processes/farmingdale.md`), and ExecPlan (`docs/exec-plans/active/EP-0011-farmingdale-load.md`) based on user-uploaded step screenshots and 48-column SAP open-orders reference CSV.
+- Extended `models.py` (`Prepared.positional_rows`), `config.py`, `transform.py` (`fix_three_digit_year`), `pipelines/tabular.py`, `io.py`, and `engine.py` with opt-in `columns.allow_duplicate_headers` (retaining non-rule positional passthrough duplicates like `Description` x2 and `Status`/`STATUS` while keeping rule columns strict) and opt-in `dates[].fix_3digit_year_2xx` (auto-correcting `M/D/2xx` typos with `WARNING: DATE_TYPO_CORRECTED`; impossible dates still fail `FORMAT_MISMATCH`).
+- Added `tests/test_farmingdale.py` and updated `tests/test_profiles.py`, `tests/test_validation_matrix.py`, `tests/test_config_failures.py`, and `scripts/smoke_exe.py`.
+- Verified sample 8-row reference CSV via `uv run --offline factoryprep prepare --profile auto`: `PREPARED`, 47 output columns (`Profit Center` dropped), 4 MDY date columns normalized to `MM/DD/YYYY`, positional duplicates preserved.
+- Required checks: `uv run --offline pytest -q` (**607 passed, 3 skipped in 18.56s**; skips cover `allow_blank` null checks for SGP and Farmingdale), `uv run --offline ruff check src tests scripts/smoke_exe.py` (**PASS**), `uv run --offline python scripts/check_docs.py` (**PASS**, 62 Markdown files / 11 profiles). Windows EXE not rebuilt; formal destination template acceptance remains open under TD-001.

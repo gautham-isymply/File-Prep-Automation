@@ -1,0 +1,17 @@
+id: farmingdale
+description: Farmingdale open orders - remove Profit Center, normalize 4 MDY date columns and fix 3-digit 2xx year typos
+processor: tabular
+columns:
+  required: [Sales Order, Doc Date, Goods Issue Date, Profit Center, Original Promise Date, New Target Ship Date]
+  drop: [Profit Center]
+  allow_blank: [New Target Ship Date]
+  allow_duplicate_headers: true
+dates:
+  - {column: Doc Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: Goods Issue Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: Original Promise Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: New Target Ship Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+output:
+  format: csv
+  sheet: Farmingdale
+  preserve_source_headers: true

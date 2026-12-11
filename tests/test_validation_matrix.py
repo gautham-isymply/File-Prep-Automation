@@ -26,6 +26,9 @@ def source_rows(spec):
         "Pay_Date": "03/14/2026", "Date": "03/14/2026", "Dept": "3600171000",
         "Cost_Center": "1000 > Direct Labor", "Location": "DPC CCB",
         "Pay_Category": "Reg", "Sum of Total Hr": 24,
+        "Doc Date": "03/14/2026", "Goods Issue Date": "03/14/2026",
+        "Original Promise Date": "03/14/2026", "New Target Ship Date": "03/14/2026",
+        "Profit Center": "CAB",
     }
     categories = list(spec.get("category_mapping", {"unused": {}}))
     return [[category if col == "Category" else values.get(col, 8)
@@ -70,12 +73,19 @@ def test_profile_round_trip_and_source_integrity(
     assert saved["status"] == report.status
     assert saved["rows_out"] == report.rows_out
     if spec["output"]["format"] == "csv":
+        drops = set(spec["columns"].get("drop", []))
+        expected_csv_cols = [
+            (h if spec["output"].get("preserve_source_headers", False) else c)
+            for h, c in zip(headers, columns)
+            if c not in drops
+        ]
         with target.open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream)
             records = list(reader)
-            assert reader.fieldnames == report.columns_out == columns
+            assert reader.fieldnames == report.columns_out == expected_csv_cols
         assert len(records) == len(rows)
-        assert records[0]["Date"] == "03/14/2026"
+        for rule in spec.get("dates", []):
+            assert records[0][rule["column"]] == "03/14/2026"
         for col in spec["columns"].get("numeric", []):
             assert float(records[0][col]) == 8
         return
@@ -167,6 +177,8 @@ def test_every_date_field_blocks_null_or_impossible_dates(
     profile, column, value, issue, workbook_factory, tmp_path,
 ):
     spec = load_profile(profile)
+    if value is None and column in spec["columns"].get("allow_blank", []):
+        pytest.skip(f"{column} permits blank values in profile {profile}")
     rows = source_rows(spec)
     rows[0][spec["columns"]["required"].index(column)] = value
     src = workbook_factory("bad_date", spec["columns"]["required"], rows)
