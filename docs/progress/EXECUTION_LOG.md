@@ -735,3 +735,66 @@ adjacent config/explicit overrides, native XLS, JZ/FAGL and fail-fast ordering).
 Release inventory contains only18082754-byte factoryprep.exe; SHA-256 unchanged
 from actual harness. Optional PyInstaller hidden tzdata warning remains nonblocking;
 tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
+
+## 2026-12-14 — weekly manual saved-output audit
+
+- Read the supplied weekly DOCX and ran `python main.py drop` with closed stdin on
+  isolated copies of the seven applicable source files from `data/file`. Prepared
+  seven files since Core and SSI share an input. Default CCB returned exit 2 after
+  auditing the authorized correction and the separate 0.54-hour mismatch. Source
+  and staged input hashes matched before and after. Outputs, report paths, source
+  hashes and CLI outcomes are under `data/reports/manual_20261214/run02/`.
+- Compared saved cells, row order, formats and independently derived weekly sums.
+  Recorded two manual discrepancies as strict expected failures, SGP labeled-code
+  reconciliation (TD-029) and Core Pay Rate Number display (TD-030). Added a
+  synthetic saved-file and combined-report test for the unavailable Dayforce pair.
+  See the [per-flow audit](../quality/MANUAL_OUTPUT_AUDIT.md).
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline pytest -q -rx
+  tests/test_manual_output_samples.py` gave 10 passed and 2 expected failures in
+  25.53s. `uv run --offline pytest -q` gave 955 passed and 14 skipped in 78.75s
+  (11 opt-in sample checks and the three existing skips).
+- `uv run --offline python scripts/check_docs.py` passed (81 Markdown documents,
+  11 mirrored profiles). `uv run --offline ruff check src tests` passed. The
+  audit did not change pipeline code, configured transformations, or source files.
+
+### 2026-12-14 — SGP reconciliation and Core Pay Rate fixes
+
+- Added `code_in` for SGP's weekly diagnostic filters. It matches the complete
+  number in a bare or `code - label` value. Both hour metrics use the same filter,
+  retain blanks in the selected-row counts and preserve detail rows. Core's
+  mirrored output profiles now display Pay Rate as Number (`0.00`).
+- Reran `python main.py drop` through the specialized suite on isolated copies
+  of the same seven weekly inputs. The SGP report now counts 209 rows, 1,272 paid
+  hours and 355 OT hours. All 415 Core Pay Rate cells use `0.00`. The 6,631 SGP and
+  5,824 Core saved values/types match the first run. Original and staged source
+  hashes match the first run. CCB failed on the existing 0.54-hour imbalance with
+  no candidate. Evidence is in `data/reports/manual_20261214/after_fixes/`.
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline pytest -q -ra
+  tests/test_manual_output_samples.py --basetemp data/reports/manual_20261214/after_fixes`
+  gave 12 passed in 29.80s, including the two former expected failures. The default
+  `uv run --offline pytest -q` gave 960 passed and 14 skipped in 115.37s. Ruff and
+  documentation/profile mirror checks passed. Closed TD-029/030. Evidence is from
+  the current CLI source, with the distribution build still dated 2026-12-11.
+
+### 2026-12-14 — standalone release and saved-output verification
+
+- Built with `scripts/build_exe.ps1 -OutputDirectory dist/manual-20261214-stage`
+  using the offline uv cache. PyInstaller completed and the standard standalone
+  smoke suite passed. The optional `tzdata` hidden-import warning remained
+  nonblocking in the tested routes.
+- Ran `scripts/test_actual_exe.py --include-ccb` on isolated copies of the seven
+  weekly sources from the manual audit. The standalone copy had closed stdin
+  and no external config. Seven outputs published without quality warnings.
+  CCB returned exit 2 on the existing row-2244 mismatch with no workbook.
+  No prompts. All seven original and staged source hashes matched the CLI run.
+- Compared 21,617 detail/header cells and 130 Validation cells against the
+  verified CLI, including numeric types and Excel formats. Taiwan CSV matched
+  byte for byte. Verified SGP 209 rows / 1,272 paid / 355 OT independently from
+  the source. Verified all 415 Core Pay Rate cells at `0.00` and CBG combined
+  1,949.28 paid / 42.36 OT. See `data/reports/manual_20261214/exe/verification.json`
+  and `saved_output_verification.json` in the same folder.
+- Published the tested binary alone to `dist/singlefile/factoryprep.exe`.
+  Size 18,083,239 bytes, SHA-256
+  `bd0957e01b94294f02a3c86d51f8765c09081fdd52149e8dcd56e696199fd098`.
+  `uv run --offline --no-sync pytest -q` gave 960 passed and 14 skipped in
+  96.61s. Documentation/profile-mirror checks and Ruff passed.

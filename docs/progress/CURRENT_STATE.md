@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-11. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-14. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -49,8 +49,8 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Verified release: `dist/singlefile/factoryprep.exe`, 18082754 bytes, built
-  2026-12-11. Standard build produces only this EXE with all eleven profiles and
+- Verified release: `dist/singlefile/factoryprep.exe`, 18,083,239 bytes, built
+  2026-12-14 with the SGP and Core fixes. Standard build produces only this EXE with all eleven profiles and
   approved corrections embedded, exporting no config folder. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Copied-EXE smoke passes embedded corrections, ignored adjacent config,
@@ -83,6 +83,25 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-14 [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md): after the fixes,
+reran the current CLI on the same seven inputs from `data/file`. Original and
+staged source hashes match the first run. SGP's exact code matching reports 209
+rows with 1,272 paid / 355 OT hours. All 415 Core Pay Rate cells now use Excel
+Number display (`0.00`). Saved SGP and Core detail values and types match the
+prior run. Both former expected failures now pass and TD-029/030 are closed.
+Seven outputs published. CCB still blocks on the 0.54-hour mismatch. Dayforce
+coverage uses synthetic files because the actual pair was unavailable.
+Specialized suite **12 passed**. Default suite **960 passed, 14 skipped**.
+Documentation and Ruff passed, including all 11 mirrored profile pairs.
+
+The rebuilt standalone EXE passed the standard smoke suite and processed the
+same seven source copies with closed stdin. Seven outputs matched the verified
+CLI across 21,617 detail/header cells and the 130 supporting cells checked;
+SGP totals and all 415 Core Pay Rate formats passed. The CCB report again
+blocked publication on row 2244. All original and staged source hashes matched.
+Release SHA-256 `bd0957e01b94294f02a3c86d51f8765c09081fdd52149e8dcd56e696199fd098`.
+Evidence is in `data/reports/manual_20261214/exe/`.
 
 2026-12-11 Reno/Taiwan follow-up ([EP-0019](../exec-plans/completed/EP-0019-reno-taiwan-calendar.md)): **954 passed,3 skipped in120.70s**, Ruff/docs
 **PASS** (80 Markdown/11 mirrored profiles/assets). New single EXE18082754 bytes,

@@ -62,6 +62,15 @@ All owners below are **unassigned**. Evidence and per-process acceptance are det
 |---|---|---|---|
 | TD-028 | P1 blocked | Owner: unassigned. [Ten-file read-only audit](../quality/DROP_READINESS.md): CCB row-2244 total 73.0534 vs parts 73.5934 remains after its approved correction; GBR DATEOUT is blank at rows 122/332; SGP spans two reporting windows; Taiwan has conflicting filename/source periods and incomplete windows; Reno lacks Saturday evidence. Existing CBG, JZ and Dayforce business limits retain their prior debt. No raw sources changed or gates waived. | Owner supplies corrected/complete inputs or approved case-specific correction/period rules; sanitized fixtures prove exact retention, approved totals and required date evidence without fabricated hours. Applicable default strict gates pass with unchanged source hashes. |
 
+## 2026-12-14 weekly manual output audit
+
+| ID | Priority/status | Scope / evidence | Closure test |
+|---|---|---|---|
+| TD-029 | P1 closed | Owner: unassigned. The original SGP audit showed zero rows/hours for `code - label` entries. Exact `code_in` matching now reports 209 rows, 1,272 paid and 355 OT on the same source. | The former expected failure now passes. Synthetic coverage proves bare codes, label case/spacing, near-match rejection and row retention. All 6,631 saved sample cells match the first run. |
+| TD-030 | P2 closed | Owner: unassigned. The original Core audit showed General on 415 numeric Pay Rate cells. The mirrored profiles now use Number (`0.00`). | The former expected failure now passes for all 415 cells. All 5,824 saved values and types match the first run, and a synthetic Pay Rate with four decimals retains precision. |
+
+See the [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md) for the comparison and the existing CCB and Dayforce blockers.
+
 ## Plan ownership
 
 2026-12-10 — EP-0016 encodes unattended defaults and audits all eleven flows.

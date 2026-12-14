@@ -19,7 +19,7 @@
 | `time_to_hours`, `hours_encoding` | Per-column `cell_format`, `excel_days` or `decimal_hours`; unformatted fractional values block in cell_format mode |
 | `header_scan_rows`, `skip_summary_rows`, `table` | Detection budget; summary labels in first mapped column by default, or declared summary_columns; explicit first_data_row/last_data_row and summary_labels; row-removal audit |
 | `exclude_rows` | *actual source row exclusion*, with optional expected label safeguard |
-| `reconciliation` | `{name, column, filters}` diagnostics; optional nonblank `label` names the workbook summary row without changing JSON metric names. `in`, `not_in`, `contains_any`, exact `cost_center_in` (code > label pairs); selected nonnumeric cells error rather than disappear |
+| `reconciliation` | `{name, column, filters}` diagnostics. Optional nonblank `label` names the workbook summary row. Operators are `in`, `not_in`, `contains_any`, `cost_center_in` (exact `code > label` pairs), and `code_in` (exact numeric codes). Selected nonnumeric cells error. |
 | `reconciliation_date_column` | Requested-week diagnostic date predicate; resolved week from automation or --week-ending supplies metrics; never trims output rows |
 | `reconciliation_contract_confirmed` | False for incomplete Core filters; blocks combined reconciliation; setting true requires owner-reviewed filters/schema |
 | `columns.numeric_if_present` | Validate optional metric fields when present; not a required header |
@@ -40,6 +40,10 @@
 Exclusion rules require exactly one of `equals`, `contains`, `in`, or
 `cost_center_code`; filter choice lists must be nonempty scalar choices.
 Multiple supported operators in one reconciliation filter are combined with AND.
+`code_in` takes a nonempty list of digit-only strings. It matches bare numeric
+codes or the numeric token in `code - label` text with whitespace on both sides
+of the dash and a nonblank label. The comparison uses the full code and leaves
+the saved detail intact. SGP uses this operator for `DAYFORCEUC1`.
 Fields unsupported by the selected processor fail instead of being ignored.
 Reno/JZ output schemas are exact; tabular dates use `dates[].excel_format`.
 Invalid/overlong configured sheet names fail instead of being truncated.

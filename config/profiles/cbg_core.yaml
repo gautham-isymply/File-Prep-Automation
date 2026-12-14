@@ -39,7 +39,7 @@ reconciliation:
     label: Core overtime hours
     column: Hours/Units
     filters: [{column: Pay Code, in: [OT]}, {column: Department, in: [BUSWAY FITTINGS, BUSWAY STRAIGHTS, BWP, SMALL PARTS ASSEMBLY]}]
-output: {format: xlsx, sheet: Core, validation_sheet: true}
+output: {format: xlsx, sheet: Core, validation_sheet: true, number_formats: {Pay Rate: '0.00'}}
 
 table:
   end_before:

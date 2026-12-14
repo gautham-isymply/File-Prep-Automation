@@ -56,6 +56,32 @@ def test_sgp_allows_blank_norm_and_ot(workbook_factory, tmp_path):
     assert metrics['ot_hours_selected_dayforceuc1'] == {'total': 0, 'rows': 2, 'blank_rows': 2}
 
 
+def test_sgp_filters_exact_bare_and_labeled_codes_without_dropping_rows(workbook_factory, tmp_path):
+    rows = [
+        [1000, 20260503, 8, None],
+        ['1025 - plugs', 20260509, 7, 2],
+        [' 1050  -  FITTINGS ', 20260504, None, 3],
+        ['11025 - Plugs', 20260504, 100, 100],
+        ['10250 - Plugs', 20260504, 100, 100],
+        ['1025X - Plugs', 20260504, 100, 100],
+        ['1025 - ', 20260504, 100, 100],
+        ['1025 > Plugs', 20260504, 100, 100],
+        ['1025-1300', 20260504, 100, 100],
+        ['1025 - Plugs', 20260510, 100, 100],
+    ]
+    src = workbook_factory('sgp_labeled', ['DAYFORCEUC1', 'DATE', 'NORM', 'OT'], rows)
+    target = tmp_path / 'sgp_labeled_prepared.xlsx'
+    result = run('sgp', src, target, week_ending=date(2026, 5, 9))
+    assert result.status == 'PREPARED', result.as_dict()
+    assert result.rows_out == len(rows)
+    metrics = result.diagnostics['filtered_reconciliation_metrics']
+    assert metrics['paid_hours_selected_dayforceuc1'] == {'total': 15, 'rows': 3, 'blank_rows': 1}
+    assert metrics['ot_hours_selected_dayforceuc1'] == {'total': 5, 'rows': 3, 'blank_rows': 1}
+    assert [(code, paid, ot) for code, _, paid, ot in output_rows(target)[1:]] == [
+        (code, paid, ot) for code, _, paid, ot in rows
+    ]
+
+
 def test_gbr_converts_time_fractions_but_preserves_decimal_hours(workbook_factory, tmp_path):
     src = workbook_factory('gbr', ['DATEIN','DATEOUT','REGHOURS','O1HOURS','O2HOURS','DEPARTMENT','JOBCODEDESC'],
         [['02/03/2026','02/03/2026',0.5,0.125,0,'1000','WORK'],
@@ -78,13 +104,18 @@ def test_gbr_converts_time_fractions_but_preserves_decimal_hours(workbook_factor
 
 def test_cbg_core_preamble_and_total_removed(workbook_factory, tmp_path):
     src = workbook_factory('core', ['Pay Rate','Pay Code','Hours/Units'],
-        [['$12.50','REG',8],['Total','',8]], preamble=[['A report'],['Extra headings']])
+        [['$12.5375','REG',8],['Total','',8]], preamble=[['A report'],['Extra headings']])
     target = tmp_path/'core_clean.xlsx'
     result = run('cbg_core', src, target, strict=False)
     assert result.status == 'PREPARED', result.as_dict()
     assert result.rows_out == 1
-    assert output_rows(target)[1][0] == 12.5
-    assert load_workbook(target).active.title == 'Core'
+    book = load_workbook(target)
+    try:
+        assert book.active.title == 'Core'
+        rate = book.active['A2']
+        assert (rate.value, rate.data_type, rate.number_format) == (12.5375, 'n', '0.00')
+    finally:
+        book.close()
 
 
 def test_cbg_starline_removes_shift(workbook_factory,tmp_path):

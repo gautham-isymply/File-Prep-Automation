@@ -32,6 +32,9 @@ Copy data only (excluding headings and totals) to a new worksheet named `Core`; 
 
 **Output:** `xlsx`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
 
+**2026-12-14 Pay Rate display fix:** `output.number_formats` sets Pay Rate to
+Excel Number (`0.00`). The writer preserves underlying numeric precision.
+
 **2026-12-07 validation summary:** `output.validation_sheet: true` adds a
 `Validation` tab after `Core`. It records the existing REG/OT metric values,
 contributing row counts, exact configured filters, requested period, actual date
@@ -51,6 +54,10 @@ single-sheet only). Source selection and all error/strict/validate-only gates
 remain in effect. See [EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md).
 
 ## Quality risks, unknowns and safeguards
+
+The [2026-12-14 local audit](../quality/MANUAL_OUTPUT_AUDIT.md) checked all 415
+published detail rows and the weekly REG/OT totals. The corrected output gives
+all 415 numeric Pay Rate cells the manual's Number display, closing TD-030.
 
 **2026-12-03 received-source evidence:** [CBG review](../quality/CBG_WE20261107_REVIEW.md)
 identifies raw A13:N270, the invoice footer, Pay Period End Date and saved pivot

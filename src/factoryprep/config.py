@@ -299,6 +299,7 @@ def _validate_structure(data: dict, location: str) -> None:
         if (type(tolerance) not in (int, float) or not math.isfinite(tolerance)
                 or tolerance < 0):
             raise ConfigError(f"{location}.cross_field_sums.tolerance must be finite and nonnegative")
+    filter_operators = ("in", "not_in", "contains_any", "cost_center_in", "code_in")
     for rule in _rules(data, "reconciliation", location):
         _keys(rule, "name label column filters", f"{location}.reconciliation")
         _text(rule.get("name"), f"{location}.reconciliation.name")
@@ -306,11 +307,11 @@ def _validate_structure(data: dict, location: str) -> None:
             _text(rule["label"], f"{location}.reconciliation.label")
         _text(rule.get("column"), f"{location}.reconciliation.column")
         for filt in _rules(rule, "filters", f"{location}.reconciliation"):
-            _keys(filt, "column in not_in contains_any cost_center_in", f"{location}.filters")
+            _keys(filt, " ".join(("column", *filter_operators)), f"{location}.filters")
             _text(filt.get("column"), f"{location}.reconciliation.filters.column")
-            if not any(key in filt for key in ("in", "not_in", "contains_any", "cost_center_in")):
+            if not any(key in filt for key in filter_operators):
                 raise ConfigError(f"{location}.reconciliation.filters needs a supported operator")
-            for key in ("in", "not_in", "contains_any", "cost_center_in"):
+            for key in filter_operators:
                 if key in filt:
                     _choices(filt[key], f"{location}.reconciliation.filters.{key}")
             if "contains_any" in filt:
@@ -319,6 +320,11 @@ def _validate_structure(data: dict, location: str) -> None:
                 _strings(filt["cost_center_in"], f"{location}.cost_center_in")
                 if any(not re.fullmatch(r"\s*\d+\s*>\s*\S.*", s) for s in filt["cost_center_in"]):
                     raise ConfigError(f"{location}.cost_center_in needs code > label entries")
+            if "code_in" in filt and any(
+                not isinstance(code, str) or not re.fullmatch(r"[0-9]+", code)
+                for code in filt["code_in"]
+            ):
+                raise ConfigError(f"{location}.code_in needs digit-only strings")
     if data.get("reconciliation_date_column") and data["reconciliation_date_column"] not in {
         rule["column"] for rule in data.get("dates", [])
     }:

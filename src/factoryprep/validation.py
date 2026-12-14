@@ -35,7 +35,7 @@ def build_validation_sheet(ctx: Context, report: RunReport) -> Prepared:
         metric = metrics.get(rule["name"])
         filters = []
         operators = {"in": "in", "not_in": "not in", "contains_any": "contains any",
-                     "cost_center_in": "cost center in"}
+                     "cost_center_in": "cost center in", "code_in": "numeric code in"}
         for condition in rule.get("filters", []):
             for operator, label in operators.items():
                 if operator in condition:

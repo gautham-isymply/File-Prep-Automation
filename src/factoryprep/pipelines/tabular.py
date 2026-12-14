@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import date
 from typing import Any
 
@@ -108,14 +109,20 @@ def _row_is_summary(cells: list[CellValue], profile: dict[str, Any],
 
 def _cost_center(value: Any) -> tuple[str, str] | None:
     """Only the documented code > label shape; never substring-match a code."""
-    import re
     match = re.fullmatch(r"\s*(\d+)\s*>\s*(\S.*?)\s*", str(value))
     return (match[1], " ".join(match[2].casefold().split())) if match else None
 
 
+def _numeric_code(value: Any) -> str | None:
+    """Read a bare code or the code in a whitespace-delimited `code - label`."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    match = re.fullmatch(r"([0-9]+)(?:\s+-\s+\S[^\r\n]*)?", str(value).strip())
+    return match[1] if match else None
+
+
 def _matches(value: Any, rule: dict[str, Any]) -> bool:
     if "cost_center_code" in rule:
-        import re
         parsed = _cost_center(value)
         token = re.match(r"\s*(\d+)", str(value))
         # Exact numeric tokens with malformed labels reach the blocking label guard.
@@ -474,6 +481,9 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
             if "cost_center_in" in rule:
                 selected = [r for r in selected if _cost_center(r.get(col)) in
                             {_cost_center(s) for s in rule["cost_center_in"]} - {None}]
+            if "code_in" in rule:
+                allowed_codes = set(rule["code_in"])
+                selected = [r for r in selected if _numeric_code(r.get(col)) in allowed_codes]
         valid = []
         blank_rows = 0
         invalid = False

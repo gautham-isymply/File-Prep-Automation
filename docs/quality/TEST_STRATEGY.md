@@ -10,8 +10,10 @@ uv run ruff check src tests
 ```
 
 **Current evidence:** see [current state](../progress/CURRENT_STATE.md) for exact
-test/check counts and limitations. Tests use synthetic temporary files; they do not
-certify real source layouts or destination schemas.
+test/check counts and limitations. The default suite uses synthetic temporary
+files. The [weekly manual audit](MANUAL_OUTPUT_AUDIT.md) describes optional
+source-to-output tests on local `data/file` copies and the open discrepancies.
+Receiving-schema approval is tracked in EP-0001.
 
 ## Fail-closed boundary coverage
 

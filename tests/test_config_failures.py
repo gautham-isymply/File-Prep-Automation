@@ -68,7 +68,9 @@ BAD_FIELDS += [(f"columns.{key}", [None]) for key in (
     "required", "drop", "expected", "numeric", "negative_forbidden", "non_null", "duplicate_keys", "allow_blank"
 )]
 BAD_FIELDS += [("reconciliation", [{"name": "sum", "column": "NORM", "filters": [
-    {"column": "CC", key: "1000"}]}]) for key in ("in", "not_in", "contains_any")]
+    {"column": "CC", key: "1000"}]}]) for key in ("in", "not_in", "contains_any", "code_in")]
+BAD_FIELDS += [("reconciliation", [{"name": "sum", "column": "NORM", "filters": [
+    {"column": "DAYFORCEUC1", "code_in": codes}]}]) for codes in ([], [1000], ["1000 - Straights"])]
 
 
 @pytest.mark.parametrize("field,value", BAD_FIELDS)

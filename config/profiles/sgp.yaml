@@ -31,9 +31,9 @@ reconciliation:
   - name: paid_hours_selected_dayforceuc1
     column: NORM
     filters:
-      - {column: DAYFORCEUC1, in: ['1000','1025','1050','1075','1300','1320','1330','1340','1350']}
+      - {column: DAYFORCEUC1, code_in: ['1000','1025','1050','1075','1300','1320','1330','1340','1350']}
   - name: ot_hours_selected_dayforceuc1
     column: OT
     filters:
-      - {column: DAYFORCEUC1, in: ['1000','1025','1050','1075','1300','1320','1330','1340','1350']}
+      - {column: DAYFORCEUC1, code_in: ['1000','1025','1050','1075','1300','1320','1330','1340','1350']}
 output: {format: xlsx, sheet: SGP}
