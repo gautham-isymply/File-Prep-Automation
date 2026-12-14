@@ -1,9 +1,19 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: reno
+
+automation:
+  sheet_selection: calendar_week
+  period: {strategy: reno_calendar}
+detection:
+  filename_patterns:
+    - 'reno(?: .+)?'
+    - 'temps timecards \d{6}'
 description: Reno (3601) - sum weekly employee timecard rows into seven daily template records
 processor: reno
 timecard:
-  date_input: DMY
-  decimal_separator: ","
+  date_input: contiguous_week
+  combine_sheets: true
+  decimal_separator: unique
   blank_hours: error
   zero_tokens: []
 defaults:
@@ -17,3 +27,9 @@ output:
   sheet: Reno
   date_format: yyyy-mm-dd
   columns: [Segment, Plant, Plant name, Profitcent, Companycode, Date, Paid Hours, OT Hours]
+
+# Truncated daily cells and ambiguous Total columns block; employee prefixes are retained.
+
+# Unique contiguous native/text date headers; latest complete Sunday-Saturday
+# may span adjacent sheets. Native dates are never swapped or repaired.
+# Decimal dot/comma text must have exactly one numeric interpretation.

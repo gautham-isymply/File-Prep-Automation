@@ -32,6 +32,11 @@ def check() -> list[str]:
     embedded = {p.stem: p for p in embedded_root.glob("*.yaml")}
     if originals.keys() != embedded.keys():
         errors.append(f"PROFILE_SET_MISMATCH original={sorted(originals)} embedded={sorted(embedded)}")
+    for name in ("approved_corrections.yaml", "fagl-period.yaml"):
+        source = ROOT / "config/examples" / name
+        asset = ROOT / "src/factoryprep/assets" / name
+        if not asset.is_file() or source.read_bytes() != asset.read_bytes():
+            errors.append(f"AUTOMATION_ASSET_MIRROR_DRIFT {name}")
     process_index = (ROOT / "docs" / "processes" / "index.md")
     index_text = process_index.read_text(encoding="utf-8") if process_index.exists() else ""
     for profile, source in originals.items():

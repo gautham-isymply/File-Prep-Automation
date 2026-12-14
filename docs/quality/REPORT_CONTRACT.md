@@ -16,7 +16,33 @@ or `FAGL_PREPARATION_FAILURE` block the whole workbook. Startup mapping/unsafe-p
 failures exit before a report can safely be written. A failed run may retain an
 earlier workbook, reported as `PREVIOUS_OUTPUT_REMAINS`.
 
+Automatic FAGL drops also record `automation_inputs` (config/period/source paths
+and expected hashes). `period_source` is `profile_config` or
+`source_sidecar_config`; the explicit manifest command remains `operator_assertion`.
+These describe operator-configured month/company assignments, not independently
+verified raw-export periods. Config/period changes block publication too.
+
 ## Existing single-source contract
+
+### Automatic/guided preparation input provenance (2026-12-10)
+
+Drops and default/guided prepare add `diagnostics.input_resolution`: selected `profile`, `sheet`, optional
+`week_ending`/`overrides` path, `origins`, matched `filename_rules`, source/profile
+SHA-256 and optional overrides SHA-256. Origins distinguish CLI, filename plus
+layout, layout, operator, a single complete Reno source date header and absent
+optional values. `config` records a profile's `source_sheet` selection;
+`operator_none` records an explicit decision to use no corrections.
+Automatic origins also include config_sheet_pattern, config_latest_date_header,
+source_unique_week, config_latest_source_week, source_week_ending,
+filename_date_verified_source, filename_week_config_calendar,
+source_mapped_week_cell, config_fixed/config_none, config_asset and source_sidecar.
+Source/profile/evidence changes after resolution block preparation.
+The report contains resolved inputs, not a raw terminal transcript. Detection,
+missing-input, skip and cancellation before engine execution have terminal outcomes
+but no quality report. Existing successful/failed engine runs keep normal reporting.
+CLI-only prepare (--no-interactive), validate/batch/detect do not add this diagnostic.
+Automatic console logs prioritize ERROR/WARNING causes and important audited
+corrections/exceptions, with other INFO events counted and retained in full JSON.
 
 **Implementation:** `models.RunReport`, `engine.run`, `pipelines/*.py`. Default path: `<prepared_stem>_quality.json` beside target file, or `--report` override. This is an observed v0.1.0 shape, not a versioned external API.
 
@@ -50,7 +76,7 @@ Illustrative values above; do not assume real row counts or diagnostics. `status
 | Destination | `DESTINATION_COLUMNS_MISSING`, `DESTINATION_COLUMNS_EXTRA`, `DESTINATION_COLUMN_ORDER` |
 | Environment/limits | `EXTERNAL_REFRESH_NOT_PERFORMED`, `PROVISIONAL_SOURCE_SCHEMA`, `PREVIOUS_OUTPUT_REMAINS`, `PREPARATION_FAILURE` |
 
-Actual codes should be enumerated from source when extending this document (`rg -o '"[A-Z][A-Z_]+"' src/factoryprep`). Not every warning proves a bad source; they identify risks requiring review. Some reconciliation warnings do not block normal output; use `--strict` when requiring zero-warning acceptance.
+Actual codes should be enumerated from source when extending this document (`rg -o '"[A-Z][A-Z_]+"' src/factoryprep`). Not every warning proves a bad source; they identify risks requiring review. WARNINGs block by default. Explicit `--allow-warnings` records `WARNINGS_ALLOWED`; successful generic/FAGL processing records `diagnostics.quality_policy.warnings_block`. ERRORs always block.
 
 ## 2026-11-26 source audit extensions
 
@@ -58,4 +84,19 @@ Successful parsing adds `diagnostics.source_sha256`, tabular `row_audit` (worksh
 
 New blocking conditions include `SOURCE_EVIDENCE_MISMATCH`, missing `EXTERNAL_REFRESH_NOT_PERFORMED` evidence, `UNRESOLVED_BLANK_HOURS`, `NO_DAILY_EVIDENCE`, `INVALID_CORRECTION_VALUE`, `INVALID_RECONCILIATION_VALUE`, and `AMBIGUOUS_TIME_FRACTION`. `RECONCILIATION_WEEK_REQUIRED` omits unscoped weekly metrics; `RECONCILIATION_CONTRACT_UNCONFIRMED` flags provisional Core totals. `DUPLICATE_DATE` warns without row deletion.
 
-`reconcile --group us|cbg --component A.json --component B.json --output COMBINED.json` produces a separate `{group, status: RECONCILED, period, components, paid_hours, ot_hours}` source audit. Each component includes its source hash, report path, paid and OT totals. Exactly the two expected successful profiles, identical Sunday–Saturday windows, confirmed/scoped filters and (for US) refresh attestations are required. The command refuses to overwrite any declared source, candidate or component report. It validates report evidence and adds totals; it does not compare a destination or independently verify the truth of an owner attestation.
+`reconcile --group us|cbg --component A.json --component B.json --output COMBINED.json` produces a separate `{group, status: RECONCILED, period, components, paid_hours, ot_hours}` source audit. Each component includes its source hash, report path, paid and OT totals. Exactly the two expected successful, warning-free profiles, explicit issues/summary with consistent counts, identical Sunday–Saturday windows, literal boolean confirmed/scoped flags, finite nonnegative totals and metric row counts, valid hashes and (for US) complete source-bound refresh attestations are required. Duplicate JSON keys and changing component files are rejected. The command refuses to overwrite any declared source, candidate or component report. It validates report evidence and adds totals; it does not compare a destination or independently verify the truth of an owner attestation.
+
+
+## 2026-12-11 calendar diagnostics
+
+Reno multi-sheet source_sheet joins selected sheet names; input_resolution.sheet
+is null for combined selection, with sheets listing actual selected names. Each
+source_days entry records date, sheet, header_row, column and observations. Reports
+also record later_unselected_dates, omitted_sheet_layouts, sheet-qualified row_audit
+and weekly_paid_hours. Selected cell failures include sheet in their cause text.
+No observation is synthesized and repeated selected source columns fail.
+
+Tabular date_continuity records scope (source_span/requested_week), start/end,
+excluded_weekdays, observed_excluded_dates and missing_dates. Exclusion is only a
+required-calendar rule; observed rows remain in output. Other flows retain their
+existing every-day continuity unless explicitly configured otherwise.

@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .config import load_fagl_manifest, load_profile
+from .config import load_fagl_manifest, load_profile, profiles_directory
 from .io import read_book, write_prepared_sheets
 from .models import Prepared, RunReport
 from .pipelines.fagl import prepare_fagl
+from .safety import write_json
 
 
 def _hash(path: Path) -> str:
@@ -52,9 +52,13 @@ def _compare_reference(sheets: list[Prepared], reference: Path) -> dict:
 
 def run_fagl(manifest: Path, year_month: str, output: Path,
              report_path: Path | None = None, reference: Path | None = None,
-             overwrite: bool = False, strict: bool = False,
-             validate_only: bool = False) -> RunReport:
+             overwrite: bool = False, strict: bool = True,
+             validate_only: bool = False, config_dir: Path | None = None,
+             expected_hashes: dict[Path, str] | None = None,
+             period_source: str = "operator_assertion") -> RunReport:
     """Validate every company before publishing; unsafe report paths fail before writes."""
+    if any(type(flag) is not bool for flag in (strict, validate_only, overwrite)):
+        raise ValueError("strict, validate_only and overwrite must be booleans")
     manifest, output = Path(manifest).resolve(), Path(output).resolve()
     reference = Path(reference).resolve() if reference else None
     report_path = (Path(report_path).resolve() if report_path else
@@ -63,7 +67,9 @@ def run_fagl(manifest: Path, year_month: str, output: Path,
     # to enumerate protected sources. Startup failures are surfaced by the CLI.
     manifest_hash = _hash(manifest)
     sources = load_fagl_manifest(manifest)
-    protected = [manifest, *(p for p, _ in sources.values())]
+    profile_path = (config_dir or profiles_directory()) / "fagl.yaml"
+    protected = [manifest, profile_path, *(p for p, _ in sources.values())]
+    protected.extend((expected_hashes or {}).keys())
     if reference:
         protected.append(reference)
     if any(_same(report_path, p) for p in [*protected, output]):
@@ -73,18 +79,29 @@ def run_fagl(manifest: Path, year_month: str, output: Path,
     if output.suffix.lower() != ".xlsx":
         raise ValueError("FAGL output must end in .xlsx")
     result = RunReport("fagl", str(manifest))
-    result.diagnostics = {"year_month": year_month, "period_source": "operator_assertion",
-                          "manifest_sha256": manifest_hash, "companies": {}}
+    if period_source not in {"operator_assertion", "source_sidecar_config", "profile_config", "config_source_fingerprints"}:
+        raise ValueError("Unsupported FAGL period provenance")
+    result.diagnostics = {"year_month": year_month, "period_source": period_source,
+                          "manifest_sha256": manifest_hash, "companies": {},
+                          "quality_policy": {"warnings_block": strict}}
+    if not strict:
+        result.add("INFO", "WARNINGS_ALLOWED", "Operator explicitly allowed warnings for this candidate")
+    if expected_hashes:
+        result.diagnostics["automation_inputs"] = {str(p): digest for p, digest in expected_hashes.items()}
     temporary = None
-    hashes = {}
+    hashes = dict(expected_hashes or {})
     try:
+        for path, digest in hashes.items():
+            if _hash(path) != digest:
+                raise ValueError(f"Configuration/source changed after drop resolution: {path}")
         if not re.fullmatch(r"[0-9]{6}", year_month) or not (
             1 <= int(year_month[:4]) <= 9999 and 1 <= int(year_month[4:]) <= 12
         ):
             raise ValueError("Reporting month must be YYYYMM with a valid year/month")
         if output.exists() and not overwrite and not validate_only:
             raise ValueError("Output already exists; choose a fresh path or use --overwrite")
-        spec = load_profile("fagl")
+        hashes[profile_path] = _hash(profile_path)
+        spec = load_profile("fagl", config_dir)
         sheets = []
         for code in spec["companies"]:
             source, sheet_name = sources[code]
@@ -92,7 +109,10 @@ def run_fagl(manifest: Path, year_month: str, output: Path,
             info = {"input_path": str(source), "source_sheet": sheet_name}
             result.diagnostics["companies"][code] = info
             try:
-                hashes[source] = _hash(source)
+                digest = _hash(source)
+                if source in hashes and hashes[source] != digest:
+                    raise ValueError(f"Source changed after drop resolution: {source}")
+                hashes[source] = digest
                 info["source_sha256"] = hashes[source]
                 book = read_book(source, data_only=False, sheet=sheet_name)
                 if len(book.sheets) != 1:
@@ -148,6 +168,5 @@ def run_fagl(manifest: Path, year_month: str, output: Path,
         if result.status == "FAILED" and output.exists():
             result.add("WARNING", "PREVIOUS_OUTPUT_REMAINS",
                        "Existing output was not replaced; do not treat it as this run's result")
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(json.dumps(result.as_dict(), indent=2), encoding="utf-8")
+        write_json(report_path, result.as_dict())
     return result

@@ -1,5 +1,29 @@
 # Completed execution plans
 
+- [EP-0017 — single EXE build](EP-0017-single-exe-build.md): completed
+  2026-12-11; embedded-only defaults and no exported config folder. Release
+  inventory is one EXE; 900 passed / 3 skipped, current build and standalone pass.
+
+- [EP-0016 — prompt-free drops](EP-0016-prompt-free-drops.md): completed
+  2026-12-10; explicit all-profile automation, portable corrections/config,
+  read-only XLS, fail-fast logs and grouped monthly drops. 900 passed / 3 skipped;
+  isolated updated/ release and copied-EXE smoke pass. Source-owner/calendar
+  evidence remains external, with all actual sample blockers documented.
+
+- [EP-0015 — guided preparation and corrections](EP-0015-guided-preparation.md):
+  completed 2026-12-10; Rich terminal prepare/drop, reviewed CCB YAML and exact
+  configured sheet selection. 840 passed / 3 skipped; rebuilt EXE/standalone pass.
+  Real correction keys and receiving-desktop acceptance remain external.
+
+- [EP-0013 — fail-closed operations](EP-0013-fail-closed-operations.md): completed
+  2026-12-07; default blocking warnings, explicit candidate exceptions, config/batch
+  preflight, protected staging and stricter corrections/Reno/reconciliation checks.
+  766 passed / 3 skipped; business acceptance and host hard-link evidence remain open.
+
+- [EP-0012 — CBG validation sheet](EP-0012-cbg-validation-sheet.md): completed
+  2026-12-07; generated source summaries and 4020 unchanged detail/header cells
+  verified, with synthetic/gate coverage and visual review. CBG business contracts
+  remain under EP-0001.
 - [EP-0010 — JZ supplied template and weekly source](EP-0010-jz-template.md):
   completed 2026-12-01; actual template cell/type/data-format comparison and week
   46 preparation verified. Operational certification remains under EP-0001.
@@ -12,3 +36,14 @@ This repository's v0.1.0 implementation pre-dates the formal plan ledger; do not
 - **Completed:** [EP-0006 — restore Reno and Taiwan](EP-0006-restore-workflows.md); reverted removal and merged ongoing work (2026-11-25).
 
 - [EP-0008 — CCB Excel formatting](EP-0008-ccb-excel-formatting.md): Number display, retained static Row Labels fills and complete filter range; synthetic checks and local value/source preservation verified.
+
+
+2026-12-11: [EP-0018 - actual-file unattended completion](EP-0018-actual-file-drop-completion.md)
+records config primitives, user-approved Core scope,924-pass regression, single EXE
+rebuild, actual no-input drops and252943-cell verification. Remaining source and
+business acceptance stays in the debt ledger.
+
+
+2026-12-11: [EP-0019 - Reno/Taiwan calendar completion](EP-0019-reno-taiwan-calendar.md)
+records confirmed Taiwan rolling calendar and guarded Reno source-column/decimal
+rules;954-pass suite, rebuilt EXE/smoke and actual positive output checks PASS.

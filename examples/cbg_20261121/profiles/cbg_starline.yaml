@@ -32,6 +32,7 @@ dates:
   split_delimiter: ;
 reconciliation:
 - name: starline_straight_hours_filtered
+  label: SSI straight hours
   column: Straight Hrs
   filters:
   - column: Charge Code
@@ -43,6 +44,7 @@ reconciliation:
     - '1300'
     - '1330'
 - name: starline_overtime_hours_filtered
+  label: SSI overtime hours
   column: Overtime Hrs
   filters:
   - column: Charge Code
@@ -55,6 +57,7 @@ reconciliation:
     - '1330'
 output:
   format: xlsx
+  validation_sheet: true
   sheet: Starline SSI
   number_formats:
     BRD: '0.00'

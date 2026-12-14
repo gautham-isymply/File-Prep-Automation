@@ -7,16 +7,87 @@ from ..models import Context, Prepared, RawSheet, RunReport
 from ..transform import is_blank, norm, parse_date, parse_number
 
 
+class MissingWeekDates(ValueError):
+    """The requested calendar has no actual source-column coverage."""
+
+
 def _dates_in_row(row: list, mode: str = "DMY") -> dict[int, date]:
+    if mode == "contiguous_week":
+        options = []
+        repeated = False
+        for locale in ("DMY", "MDY", "YMD"):
+            values = _dates_in_row(row, locale)
+            ordered = list(values.values())
+            repeated |= len(ordered) >= 7 and len(set(ordered)) != len(ordered)
+            if (len(ordered) == 7 and ordered == [ordered[0] + timedelta(days=n) for n in range(7)]
+                    and values not in options):
+                options.append(values)
+        if len(options) > 1:
+            raise ValueError("Ambiguous Reno contiguous date header; declare a reviewed locale")
+        if not options and repeated:
+            raise ValueError("Repeated Reno date columns; no source mapping was selected")
+        return options[0] if options else {}
     dates: dict[int, date] = {}
     for index, cell in enumerate(row):
         try:
             val = parse_date(cell.value, mode)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             continue
         if date(2020, 1, 1) <= val <= date(2100, 12, 31):
             dates[index] = val
     return dates
+
+
+def _hours(value, decimal: str) -> float:
+    if decimal != "unique":
+        return parse_number(value, decimal)
+    if isinstance(value, str) and "." in value and "," in value:
+        raise ValueError("Reno hours must not mix decimal and grouping separators")
+    values = set()
+    for separator in (".", ","):
+        try:
+            values.add(parse_number(value, separator))
+        except (ValueError, TypeError):
+            pass
+    if len(values) != 1:
+        raise ValueError("Reno hours require one numeric interpretation; invalid or ambiguous decimal/grouping")
+    return values.pop()
+
+
+def calendar_week(sheets: list[RawSheet], profile: dict, week: date | None = None):
+    """Select actual dated columns; never repair native dates or create observations."""
+    sources = {}
+    omitted = []
+    for sheet in sheets:
+        headers = [(i, _dates_in_row(row, profile["timecard"]["date_input"]))
+                   for i, row in enumerate(sheet.rows[:15])]
+        headers = [(i, dates) for i, dates in headers if len(dates) == 7]
+        if not headers:
+            omitted.append({"sheet": sheet.name, "reason": "no_unique_contiguous_date_header"})
+            continue
+        if len(headers) != 1:
+            raise ValueError(f"{sheet.name}: multiple Reno date headers")
+        index, dates = headers[0]
+        for col, day in dates.items():
+            sources.setdefault(day, []).append((sheet, index, col, dates))
+    complete = [day for day in sources if day.weekday() == 5
+                and all(day - timedelta(days=n) in sources for n in range(7))]
+    if week is None:
+        if not complete:
+            raise MissingWeekDates("MISSING_WEEK_DATES: Reno has no complete Sunday-Saturday source coverage")
+        week = max(complete)
+    if week.weekday() != 5:
+        raise ValueError("Reno week-ending must be Saturday")
+    days = [week - timedelta(days=n) for n in range(6, -1, -1)]
+    missing = [str(day) for day in days if day not in sources]
+    if missing:
+        raise MissingWeekDates(f"MISSING_WEEK_DATES: missing actual Reno source date columns: {missing}")
+    duplicates = [str(day) for day in days if len(sources[day]) != 1]
+    if duplicates:
+        raise ValueError(f"Ambiguous Reno source columns for dates {duplicates}; no duplicate observations were summed")
+    selected = {day: sources[day][0] for day in days}
+    return week, selected, {"omitted_sheet_layouts": omitted,
+                            "later_unselected_dates": [str(day) for day in sorted(sources) if day > week]}
 
 
 def choose_reno_sheet(sheets: list[RawSheet], ctx: Context) -> tuple[RawSheet, int, dict[int, date]]:
@@ -36,13 +107,13 @@ def choose_reno_sheet(sheets: list[RawSheet], ctx: Context) -> tuple[RawSheet, i
 
 
 def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, date],
-                 ctx: Context, report: RunReport) -> Prepared:
+                 ctx: Context, report: RunReport, selected_days: list[date] | None = None) -> Prepared:
     week_ending = ctx.week_ending or max(date_columns.values())
     if ctx.week_ending is None and len(set(date_columns.values())) > 7:
         report.add("ERROR", "WEEK_END_REQUIRED", "Multiple source weeks require --week-ending")
     if week_ending.weekday() != 5:
         report.add("ERROR", "INVALID_WEEK_END", f"Expected Saturday week-ending date, got {week_ending}")
-    expected = [week_ending - timedelta(days=n) for n in range(6, -1, -1)]
+    expected = selected_days if selected_days is not None else [week_ending - timedelta(days=n) for n in range(6, -1, -1)]
     col_by_date = {dt: col for col, dt in date_columns.items()}
     if len(col_by_date) != len(date_columns):
         report.add("ERROR", "DUPLICATE_WEEK_DATES", "Repeated dates in Reno timecard header")
@@ -50,7 +121,7 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
     extra = [day for day in col_by_date if day not in expected]
     if missing:
         report.add("ERROR", "MISSING_WEEK_DATES", f"Missing date columns: {missing}")
-    if extra:
+    if extra and selected_days is None:
         report.add("WARNING", "OTHER_WEEK_DATES", f"Other date columns ignored: {extra}")
     totals = {day: 0.0 for day in expected}
     observed = {day: 0 for day in expected}
@@ -61,13 +132,16 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
     populated = 0
     # A timecard may include an employee Total column after the seven dates.
     # Do not treat it as a daily source column; use it to check row arithmetic.
-    total_col = None
+    total_columns = set()
     for i in (header_index, header_index + 1):
         if i >= len(sheet.rows):
             continue
         for k, cell in enumerate(sheet.rows[i]):
             if norm(cell.value) in {"total", "totalhrs", "totalhours"}:
-                total_col = k
+                total_columns.add(k)
+    if len(total_columns) > 1:
+        report.add("ERROR", "AMBIGUOUS_TOTAL_COLUMN", "Multiple Reno employee Total columns require a reviewed layout")
+    total_col = next(iter(total_columns)) if len(total_columns) == 1 else None
     rows_in = 0
     table = ctx.profile.get("table", {})
     for origin, cells in enumerate(sheet.rows[header_index + 1:], start=header_index + 2):
@@ -81,7 +155,8 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
         if first in {"name", "total", "totals", "grand total", "agency", "subtotal"}:
             audit.append({"row": origin, "reason": "header_or_summary"})
             continue
-        if first.startswith(("week", "date")):
+        if norm(first) in {"week", "weekending", "weekstarting", "date", "dates"}:
+            audit.append({"row": origin, "reason": "date_or_week_header"})
             continue
         rows_in += 1
         if is_blank(row_vals[0]):
@@ -92,7 +167,11 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
         row_daily = []
         for day in expected:
             index = col_by_date.get(day)
-            if index is None or index >= len(cells):
+            if index is None:
+                continue
+            if index >= len(cells):
+                report.add("ERROR", "MISSING_DAILY_CELL", "Truncated employee row lacks a declared date cell",
+                           origin, str(day))
                 continue
             value = cells[index].value
             if is_blank(value):
@@ -109,7 +188,7 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
                 else:
                     if str(value).strip() in {"-", "—"}:
                         raise ValueError("Undeclared zero token")
-                    hours = parse_number(value, decimal)
+                    hours = _hours(value, decimal)
                 if hours < 0:
                     report.add("ERROR", "NEGATIVE_HOURS", f"Negative Reno hours {hours}", origin, str(day))
                 if hours > 24:
@@ -125,7 +204,7 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
             populated += 1
             if total_col is not None and total_col < len(cells) and not is_blank(cells[total_col].value):
                 try:
-                    row_total = parse_number(cells[total_col].value, decimal)
+                    row_total = _hours(cells[total_col].value, decimal)
                     # A source Total may cover a different date window; never compare unlike periods.
                     if set(date_columns.values()) == set(expected) and abs(row_total - sum(row_daily)) > 0.02:
                         report.add("WARNING", "EMPLOYEE_TOTAL_MISMATCH",
@@ -154,4 +233,43 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
                                  "employee_rows_examined": rows_in,
                                  "employee_rows_with_hours": populated,
                                  "row_audit": audit,
+                                 "daily_observations": {str(day): count for day, count in observed.items()},
                                  "week_start": str(expected[0]), "week_end": str(week_ending)})
+
+
+def prepare_reno_calendar(sheets: list[RawSheet], ctx: Context, report: RunReport) -> Prepared:
+    eligible = [sheet for sheet in sheets if ctx.sheet_override is None or sheet.name == ctx.sheet_override]
+    pattern = ctx.profile.get("automation", {}).get("sheet_pattern")
+    if pattern and ctx.sheet_override is None:
+        import re
+        eligible = [sheet for sheet in eligible if re.fullmatch(pattern, sheet.name)]
+    week, selected, audit = calendar_week(eligible, ctx.profile, ctx.week_ending)
+    groups = {}
+    for day, (sheet, index, col, dates) in selected.items():
+        groups.setdefault(sheet.name, (sheet, index, dates, []))[3].append(day)
+    rows, sources, row_audit = [], [], []
+    examined = populated = 0
+    result = None
+    for sheet, index, dates, days in groups.values():
+        local = RunReport(report.profile, report.input_path)
+        local_ctx = Context(ctx.profile, week, sheet.name, ctx.overrides, ctx.strict, ctx.reference)
+        result = prepare_reno(sheet, index, dates, local_ctx, local, selected_days=days)
+        for issue in local.issues:
+            issue.message = f"[{sheet.name}] {issue.message}"
+        report.issues.extend(local.issues)
+        report.rows_in += max(0, len(sheet.rows) - index - 1)
+        rows.extend(result.rows)
+        examined += result.diagnostics["employee_rows_examined"]
+        populated += result.diagnostics["employee_rows_with_hours"]
+        row_audit.extend({"sheet": sheet.name, **item} for item in result.diagnostics["row_audit"])
+        for day in days:
+            sources.append({"date": str(day), "sheet": sheet.name, "header_row": index + 1,
+                            "column": selected[day][2] + 1,
+                            "observations": result.diagnostics["daily_observations"][str(day)]})
+    report.source_sheet = " + ".join(groups)
+    result.rows = sorted(rows, key=lambda row: row["Date"])
+    result.diagnostics = {"week_start": str(week - timedelta(days=6)), "week_end": str(week),
+                          "weekly_paid_hours": round(sum(row["Paid Hours"] for row in rows), 6),
+                          "employee_rows_examined": examined, "employee_rows_with_hours": populated,
+                          "source_days": sources, "row_audit": row_audit, **audit}
+    return result

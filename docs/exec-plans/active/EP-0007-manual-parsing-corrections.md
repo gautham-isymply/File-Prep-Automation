@@ -2,15 +2,48 @@
 
 **State:** active — engineering corrections implemented; real source/schema certification blocked
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-14
 
 **Owner:** unassigned
 
-**Linked debt:** TD-001, TD-003/004/005/007/008/009/010/015/016, TD-018/019/020/021
+**Linked debt:** TD-001, TD-003/004/005/007/008/009/010/015/016, TD-018/019/020/021, TD-028/029/030
 
 ## Objective
 
 An operator can prepare each of the manual's ten file workflows with explicit source contracts, trace every transformation to the manual, and compare the result with an independently prepared expected file. The source-contract primitives and supported safeguards are implemented with synthetic tests. Real inputs, missing business decisions and destination schemas remain uncertified; see the implementation checkpoint below.
+
+## 2026-12-14 Local manual output audit
+
+- [x] Re-read the supplied manual and inventory the samples in `data/file`.
+- [x] Run the current CLI with the seven weekly sample workbooks or exports in
+  isolated directories and verify original source hashes. The CBG workbook
+  supplies both Core and SSI. FAGL is covered by its separate inventory manual.
+- [x] Add specialized regression checks for published cells, Excel formats,
+  source-derived reconciliation and the strict CCB failure. Exercise both
+  Dayforce workflows with synthetic data because their exports are absent.
+- [x] Record per-workflow results and uncovered requirements in the
+  [manual output audit](../../quality/MANUAL_OUTPUT_AUDIT.md). The local sample
+  run recorded ten passes and two strict expected failures. TD-029 tracks the
+  SGP code/label diagnostic and TD-030 tracks Core Pay Rate display. The local
+  audit changed no preparation logic or embedded profiles. CCB still blocks
+  on TD-028. Source/destination acceptance milestones remain open.
+
+### SGP and Core audit fixes
+
+- [x] Match SGP diagnostic codes exactly in bare numeric cells and `code - label`
+  text. Preserve the saved detail and Sunday–Saturday filter. Keep the Dayforce
+  `code > label` contract independent.
+- [x] Set Core Pay Rate to the same two-decimal Excel Number display used by
+  SSI BRD. Preserve underlying numeric precision and both mirrored profiles.
+- [x] Remove the two expected-failure markers. Rerun all seven local weekly
+  inputs through the current CLI and compare saved files, report metrics and
+  source hashes. All 12 specialized tests passed. Both source and staged input
+  hashes match the prior run. TD-029/030 are closed. The
+  [manual output audit](../../quality/MANUAL_OUTPUT_AUDIT.md) records the direct
+  comparison and the continuing CCB and Dayforce limits.
+- [x] Build and smoke-test the single-file Windows release. Rerun it with no
+  external configuration on the same seven source copies and compare saved
+  outputs to the verified CLI artifacts. Publish the exact tested binary.
 
 ## Baseline and scope
 

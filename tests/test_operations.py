@@ -73,8 +73,9 @@ def test_gbr_duration_encodings_and_warnings(value, fmt, expected, warning):
       ["14/03/2026", "14/03/2026", 99, 50, 25, "1000", "PTO"],
       ["14/03/2026", "14/03/2026", 99, 50, 25, "9999", "WORK"]],
      {"paid_hours_filtered": 8, "ot1_hours_filtered": 2, "ot2_hours_filtered": 1}),
-    ("cbg_core", ["Pay Rate", "Hours/Units", "Pay Code"],
-     [[12, 8, "REG"], [12, 2, "OT"], [12, 99, "OTHER"]],
+    ("cbg_core", ["Pay Rate", "Hours/Units", "Pay Code", "Department", "Pay Period End Date"],
+     [[12, 8, "REG", "BWP", 20260314], [12, 2, "OT", "BWP", 20260314],
+      [12, 99, "OTHER", "BWP", 20260314]],
      {"core_reg_hours": 8, "core_ot_hours": 2}),
     ("cbg_starline", ["W/E Date", "BRD", "CHARGECODE", "Straight Hrs", "Overtime Hrs"],
      [["03/14/2026", 12, "1000", 8, 2], ["03/14/2026", 12, "9999", 99, 50]],
@@ -101,7 +102,7 @@ def test_all_tabular_metrics_filter_totals_without_deleting_rows(
     profile, headers, rows, totals, workbook_factory, tmp_path, refresh_evidence,
 ):
     src = workbook_factory("metrics", headers, rows)
-    result = run(profile, src, tmp_path / "prepared.xlsx", week_ending=date(2026, 3, 14), overrides=refresh_evidence(src))
+    result = run(profile, src, tmp_path / "prepared.xlsx", week_ending=date(2026, 3, 14), overrides=refresh_evidence(src), strict=False)
     assert result.status == "PREPARED", result.as_dict()
     assert result.rows_out == len(rows)
     metrics = result.diagnostics["filtered_reconciliation_metrics"]
@@ -152,9 +153,9 @@ def test_jz_exact_mapping_dates_and_totals(workbook_factory, tmp_path):
     src = workbook_factory("jz", ["Category", "Paid Hours", "OT Hours"],
                            [[f"Direct Hours ({cat})", 8 + i, i] for i, cat in enumerate(categories)])
     target = tmp_path / "jz_output.xlsx"
-    result = run("jz", src, target, week_ending=date(2026, 3, 14))
+    result = run("jz", src, target, week_ending=date(2026, 3, 14), strict=False)
     assert result.status == "PREPARED"
-    assert {k: v for k, v in result.diagnostics.items() if k != "source_sha256"} == {"week_start": "2026-03-08", "week_end": "2026-03-14",
+    assert {k: v for k, v in result.diagnostics.items() if k not in {"source_sha256", "quality_policy"}} == {"week_start": "2026-03-08", "week_end": "2026-03-14",
                                   "categories_matched": 5, "paid_total": 50, "ot_total": 10}
     wb = load_workbook(target)
     try:
@@ -248,7 +249,7 @@ def test_core_skips_blank_and_summary_rows_only(summary, workbook_factory, tmp_p
     src = workbook_factory("core", ["Pay Rate", "Hours/Units", "Pay Code"], [
         [12, 8, "REG"], [None, None, None], [summary, 8, None], [15, 2, "OT"],
     ], preamble=[["Report title"]])
-    result = run("cbg_core", src, tmp_path / "core_out.xlsx")
+    result = run("cbg_core", src, tmp_path / "core_out.xlsx", strict=False)
     assert result.status == "PREPARED"
     assert result.rows_in == 4
     assert result.rows_out == 2

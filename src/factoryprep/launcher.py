@@ -57,5 +57,5 @@ def main() -> None:
         if pause:
             try:
                 input("\nPress Enter to close...")
-            except (EOFError, OSError):
+            except (EOFError, OSError, KeyboardInterrupt):
                 pass

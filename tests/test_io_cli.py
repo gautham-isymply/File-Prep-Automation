@@ -25,7 +25,7 @@ def test_delimited_input_bom_quoting_and_source_integrity(suffix, delimiter, tmp
         writer.writerow([20260314, "1,234.5", "2:30", f"name{delimiter}quoted"])
     original = source.read_bytes()
     target = tmp_path / "prepared.xlsx"
-    result = run("sgp", source, target)
+    result = run("sgp", source, target, strict=False)
     assert result.status == "PREPARED", result.as_dict()
     assert source.read_bytes() == original
     wb = load_workbook(target)
@@ -42,7 +42,7 @@ def test_xlsm_container_is_read_without_modifying_input(workbook_factory, tmp_pa
     source = tmp_path / "export.xlsm"
     source.write_bytes(original.read_bytes())
     before = source.read_bytes()
-    result = run("sgp", source, tmp_path / "output.xlsx")
+    result = run("sgp", source, tmp_path / "output.xlsx", strict=False)
     assert result.status == "PREPARED"
     assert source.read_bytes() == before
     # This is an XLSM container smoke test, not certification of real VBA preservation.
@@ -54,7 +54,7 @@ def test_csv_output_uses_declared_date_format_and_order(workbook_factory, tmp_pa
     (tmp_path / "sgp.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
     source = workbook_factory("source", ["DATE", "NORM", "OT"], [[20260314, 8, 2]])
     target = tmp_path / "output.csv"
-    result = run("sgp", source, target, config_dir=tmp_path)
+    result = run("sgp", source, target, config_dir=tmp_path, strict=False)
     assert result.status == "PREPARED"
     with target.open(encoding="utf-8-sig", newline="") as stream:
         assert list(csv.reader(stream)) == [["DATE", "NORM", "OT"], ["20260314", "8.0", "2.0"]]
@@ -145,9 +145,9 @@ def test_multiple_matching_sheets_require_explicit_selection(workbook_factory, t
     wb.save(source)
     wb.close()
     target = tmp_path / "output.xlsx"
-    assert run("sgp", source, target).status == "FAILED"
+    assert run("sgp", source, target, strict=False).status == "FAILED"
     assert not target.exists()
-    selected = run("sgp", source, target, sheet="Second")
+    selected = run("sgp", source, target, sheet="Second", strict=False)
     assert selected.status == "PREPARED"
     assert selected.source_sheet == "Second"
 
@@ -213,7 +213,7 @@ def test_cli_commands(command, workbook_factory, tmp_path):
     elif command != "profiles":
         args += ["--input", str(source)]
         if command != "detect":
-            args += ["--profile", "sgp", "--output", str(target)]
+            args += ["--profile", "sgp", "--output", str(target), "--allow-warnings"]
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
     assert ("VALIDATED" if command == "validate" else "PREPARED"
@@ -249,12 +249,14 @@ def test_non_saturday_week_end_blocks_tabular_output(workbook_factory, tmp_path)
 def test_batch_continues_after_bad_job_and_keeps_reports_separate(workbook_factory, tmp_path):
     good = workbook_factory("good", ["DATE", "NORM", "OT"], [[20260314, 8, 2]])
     bad = workbook_factory("bad", ["DATE", "NORM", "OT"], [[20260314, -1, 2]])
-    jobs = [{"profile": "sgp"},
+    jobs = [{"profile": "sgp", "input": str(tmp_path / "missing.xlsx")},
             {"profile": "sgp", "input": str(bad), "output": str(tmp_path / "bad_out.xlsx")},
             {"profile": "sgp", "input": str(good), "output": str(tmp_path / "good_out.xlsx")}]
+    for job in jobs:
+        job["strict"] = False  # Isolate runtime continuation from default warning gates.
     manifest = tmp_path / "batch.yaml"
     manifest.write_text(yaml.safe_dump({"jobs": jobs}), encoding="utf-8")
-    result = CliRunner().invoke(app, ["batch", "--manifest", str(manifest)])
+    result = CliRunner().invoke(app, ["batch", "--manifest", str(manifest), "--allow-warnings"])
     assert result.exit_code == 2, result.output
     assert "1 succeeded; 2 failed" in result.output
     assert not (tmp_path / "bad_out.xlsx").exists()

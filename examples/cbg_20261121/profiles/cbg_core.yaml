@@ -22,6 +22,7 @@ columns:
   - Hours/Units
 reconciliation:
 - name: core_reg_hours
+  label: Core regular hours
   column: Hours/Units
   filters:
   - column: Pay Code
@@ -34,6 +35,7 @@ reconciliation:
     - BWP
     - SMALL PARTS ASSEMBLY
 - name: core_ot_hours
+  label: Core overtime hours
   column: Hours/Units
   filters:
   - column: Pay Code
@@ -47,6 +49,7 @@ reconciliation:
     - SMALL PARTS ASSEMBLY
 output:
   format: xlsx
+  validation_sheet: true
   sheet: Core
   number_formats:
     Pay Rate: '0.00'

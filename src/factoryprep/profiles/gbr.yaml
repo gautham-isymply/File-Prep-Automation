@@ -1,4 +1,13 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: gbr
+
+automation:
+  sheet_selection: unique
+  period: {strategy: source_unique_week, column: DATEIN}
+detection:
+  filename_patterns:
+    - 'gbr(?: .+)?'
+    - 'export worksegments weekly hours(?: \d+)?'
 description: GBR WorkSegments - normalize DMY dates and convert Excel time fractions to hours
 processor: tabular
 columns:
@@ -11,6 +20,7 @@ columns:
     O2HOURS: [OT2 Hours]
     DEPARTMENT: ['<DEPARTMENT>']
     JOBCODEDESC: ['<JOBCODEDESC>']
+  allow_blank_when_inactive: {DATEOUT: [REGHOURS, O1HOURS, O2HOURS]}
   negative_forbidden: [REGHOURS, O1HOURS, O2HOURS]
 dates:
   - {column: DATEIN, input: DMY, excel_format: yyyymmdd}

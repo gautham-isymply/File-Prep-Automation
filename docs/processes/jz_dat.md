@@ -18,3 +18,5 @@
 - Acceptance: independent approved raw-source extraction yields 4 DAT rows with exact profit centers, plant and totals, plus 1 BUS row in a single combined output.
 
 Command: `uv run factoryprep prepare --profile jz --input NORMALIZED_JZ.xlsx --week-ending 2026-02-28 --output jz_prepared.xlsx`.
+
+All runs use the shared [quality gate](../design-docs/QUALITY_GATES.md): warnings block by default and overwrite requires explicit opt-in.

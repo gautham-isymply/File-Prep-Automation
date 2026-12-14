@@ -48,9 +48,9 @@ uv run factoryprep batch --manifest config/examples/batch.yaml
 uv run pytest -q
 ```
 
-Once a run establishes a safe report context, a `*_quality.json` report is generated next to the expected output, including handled preparation failures. Configuration, detection, manifest or unsafe-path failures can occur before a report is written. Output is only written when there are no ERRORs. `--strict` also blocks WARNINGs. Exit status `2` represents a validation/preparation failure.
+Once a run establishes a safe report context, a `*_quality.json` report is generated next to the expected output, including handled preparation failures. Configuration, detection, manifest or unsafe-path failures can occur before a report is written. ERRORs and WARNINGs block output by default. An explicit `--allow-warnings` permits a reviewed candidate and records `WARNINGS_ALLOWED`; ERRORs always block. Existing outputs require `--overwrite`. Exit status `2` represents a validation/preparation failure.
 
-Weekly diagnostics require `--week-ending`; monthly source rows remain in the candidate. Dayforce requires hash-bound refresh evidence using `--overrides`. Reno rejects unresolved blank/status cells and missing dates. See [correction contracts](docs/OPERATIONS.md#manual-correction-contracts-2026-11-26) and [implementation plan](docs/exec-plans/active/EP-0007-manual-parsing-corrections.md).
+Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending`; monthly source rows remain in the candidate. Dayforce requires hash-bound refresh evidence using `--overrides`. Reno assembles the latest complete Sunday-Saturday week from uniquely dated columns, including adjacent source sheets, and rejects unresolved blank/status cells. Taiwan validates its confirmed rolling production span with Sundays excluded, retaining all observed rows. See [correction contracts](docs/OPERATIONS.md#manual-correction-contracts-2026-11-26) and [implementation plan](docs/exec-plans/active/EP-0007-manual-parsing-corrections.md).
 
 ## Workflow inventory
 
@@ -79,19 +79,22 @@ factoryprep describe PROFILE [--config-dir PATH]
 factoryprep prepare --profile ID|auto --input FILE [--output FILE]
                     [--sheet NAME] [--week-ending YYYY-MM-DD]
                     [--reference TEMPLATE.xlsx] [--overrides corrections.yaml]
-                    [--strict] [--report JSON_FILE] [--config-dir PATH]
-factoryprep validate (same flags as prepare; never writes the prepared file)
-factoryprep batch --manifest jobs.yaml [--strict]
+                    [--strict|--allow-warnings] [--overwrite] [--report JSON_FILE] [--config-dir PATH]
+factoryprep validate (same check flags as prepare, without --overwrite; never writes prepared output)
+factoryprep batch --manifest jobs.yaml [--strict|--allow-warnings]
 factoryprep drop FILE... [--profile ID|auto] [--sheet NAME] [--week-ending YYYY-MM-DD]
+                         [--overrides FILE] [--interactive|--no-interactive]
 factoryprep prepare-fagl --manifest sources.yaml --year-month YYYYMM --output FILE.xlsx
                          [--reference PREPARED.xlsx] [--report JSON_FILE]
-                         [--overwrite] [--strict] [--validate-only]
+                         [--overwrite] [--strict|--allow-warnings] [--validate-only]
 factoryprep reconcile --group us|cbg --component A.json --component B.json --output combined.json
 ```
 
-FAGL uses its dedicated command and an explicit three-company manifest; it is excluded from single-file autodetection, prepare, batch and drop consolidation.
+FAGL uses its dedicated manifest command or an automatic drop adapter that groups configured company siblings and requires an explicit configured reporting month. Generic single-file prepare and batch do not consolidate it.
 
-Automatic profile selection (`--profile auto`) is conservative: it matches required headers and refuses ambiguous Dayforce variants unless the filename distinguishes them. Supply `--profile` explicitly whenever a workbook has multiple applicable source tabs. The output filename extension must match the profile (`.csv` for Taiwan, `.xlsx` for the other profiles). CSV uses UTF-8 with BOM for Excel compatibility. Source `xls` files must first be exported to `xlsx` because `openpyxl` does not read legacy `.xls`. Excel formulas, macros, OData/PowerQuery connections, and linked source refreshes are **never executed** by this CLI.
+Default prepare/drop use strict profile automation with **no processing questions**. Filename patterns must agree with supported layouts; configured sheet and period rules resolve the run. CCB selects Temp, latest source week and its packaged corrections YAML. The CBG invoice group resolves both components; Dayforce requires its configured source-owner evidence sidecar. A failure stops subsequent files/jobs immediately with important causes first and detailed JSON logs. Explicit --interactive keeps the legacy guided flow. See the [all-profile readiness/config audit](docs/quality/DROP_READINESS.md) for what is inferred and which supplied files still fail source-quality checks.
+
+The output filename extension must match the profile (`.csv` for Taiwan, `.xlsx` for the other profiles). CSV uses UTF-8 with BOM for Excel compatibility. Source `xls` files must first be exported to a separate `xlsx` copy because `openpyxl` does not read legacy `.xls`. Excel formulas, macros, OData/PowerQuery connections, and linked source refreshes are **never executed** by this CLI.
 
 ## Reports, issues, and governance
 
@@ -126,7 +129,7 @@ The override is rejected if zero/multiple rows match or the old value has change
 5. Run `uv run pytest -q`, and add representative actual source-based fixtures (without confidential data) for the updated profile.
 6. For new single-source shapes, add a pipeline and a small `engine.py` dispatch. Multi-source orchestration belongs in a dedicated module as in [ADR-0007](docs/decisions/ADR-0007-fagl-consolidation.md); keep business rules out of CLI and I/O.
 
-Default profiles are embedded inside `src/factoryprep/profiles/` so installed/wheel-based use works. `config/profiles/` is the editable master copy in this project. **Always maintain both profile directories byte-identically.** Generic single-file commands can use `--config-dir config/profiles`; FAGL uses the bundled profile. For long-term use, maintain one repository-controlled canonical config directory and pass it in deployment.
+Default profiles and automation assets are embedded so installed/wheel/standalone use works; default execution always uses embedded settings; adjacent config folders are ignored. `config/profiles/` is the editable master copy in this project. **Always maintain both profile directories byte-identically.** Generic single-file commands can use `--config-dir config/profiles`; FAGL uses the bundled profile. Keep source YAML mirrored and rebuild for deployment; custom directories require explicit --config-dir.
 
 ## Source assumptions requiring real-file confirmation
 
@@ -150,11 +153,11 @@ Default profiles are embedded inside `src/factoryprep/profiles/` so installed/wh
 ## Windows executable
 
 Build on Windows with `.\scripts\build_exe.ps1` (Python 3.11+ and uv required).
-Distribute `dist\factoryprep.exe`; the receiving PC needs no Python installation.
+Distribute `dist\singlefile\factoryprep.exe`; the receiving PC needs no Python installation.
 Run `factoryprep.exe --help` for CLI commands, or drag one or more source files
 onto the EXE in Explorer. Each drop creates a fresh results folder beside its
 source, using conservative profile detection. See the
 [Windows runbook](docs/OPERATIONS.md#windows-executable-and-drag-and-drop) for options,
-output locations and ambiguous-input handling. The latest logged executable build
-is from 2026-11-26; current JZ/FAGL source changes have not been rebuilt. FAGL
-requires explicit manifest CLI use, not Explorer multi-file consolidation.
+output locations and ambiguous-input handling. The build exports no YAML or config folder; updating embedded defaults requires rebuilding. Current build/check evidence
+is maintained in [current state](docs/progress/CURRENT_STATE.md). FAGL drops use
+configured sibling sources and an explicit actual reporting month.

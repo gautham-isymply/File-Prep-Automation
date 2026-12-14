@@ -1,10 +1,13 @@
 """Config-driven tabular normalization used by seven source families."""
 from __future__ import annotations
 
+import math
+import re
 from datetime import date
 from typing import Any
 
 from ..models import CellValue, Context, Prepared, RawSheet, RunReport
+from ..table import table_end
 from ..transform import excel_hours, is_blank, norm, parse_date, parse_number, suggest_header
 
 
@@ -106,14 +109,20 @@ def _row_is_summary(cells: list[CellValue], profile: dict[str, Any],
 
 def _cost_center(value: Any) -> tuple[str, str] | None:
     """Only the documented code > label shape; never substring-match a code."""
-    import re
     match = re.fullmatch(r"\s*(\d+)\s*>\s*(\S.*?)\s*", str(value))
     return (match[1], " ".join(match[2].casefold().split())) if match else None
 
 
+def _numeric_code(value: Any) -> str | None:
+    """Read a bare code or the code in a whitespace-delimited `code - label`."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    match = re.fullmatch(r"([0-9]+)(?:\s+-\s+\S[^\r\n]*)?", str(value).strip())
+    return match[1] if match else None
+
+
 def _matches(value: Any, rule: dict[str, Any]) -> bool:
     if "cost_center_code" in rule:
-        import re
         parsed = _cost_center(value)
         token = re.match(r"\s*(\d+)", str(value))
         # Exact numeric tokens with malformed labels reach the blocking label guard.
@@ -139,12 +148,14 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
         if name in mapping.values():
             report.add("INFO", "DROPPED_COLUMN", f"Removed {name} per source procedure", column=name)
     columns = [name for name in mapping.values() if name not in drops]
-    dates: dict[str, dict[str, Any]] = {item["column"]: item for item in profile.get("dates", [])}
+    dates: dict[str, dict[str, Any]] = {item["column"]: item for item in profile.get("dates", [])
+                                       if not item.get("if_present") or item["column"] in columns}
     numeric = set(cfg.get("numeric", []))
     numeric.update(set(cfg.get("numeric_if_present", [])) & set(columns))
     hours = set(profile.get("time_to_hours", []))
     strict_null = set(cfg.get("non_null", []))
     allow_blank = set(cfg.get("allow_blank", []))
+    conditional_blank = cfg.get("allow_blank_when_inactive", {})
     no_negative = set(cfg.get("negative_forbidden", []))
     if len(columns) != len(set(columns)):
         report.add("ERROR", "DUPLICATE_OUTPUT_COLUMN", "Output has nonunique column names")
@@ -152,13 +163,25 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
         if col not in columns and col not in drops:
             report.add("ERROR", "TRANSFORM_COLUMN_MISSING", f"Rule references missing column {col}",
                        column=col)
+    checks = set(cfg.get("non_null", []) + cfg.get("negative_forbidden", [])
+                 + cfg.get("duplicate_keys", []))
+    checks.update(conditional_blank)
+    checks.update(rule["column"] for rule in profile.get("manual_review", []))
+    checks.update(rule["column"] for rule in profile.get("exclude_rows", []))
+    for rule in profile.get("cross_field_sums", []):
+        checks.update([*rule["parts"], rule["total"]])
+    if profile.get("date_continuity_column"):
+        checks.add(profile["date_continuity_column"])
+    for col in sorted(checks - set(columns)):
+        report.add("ERROR", "CHECK_COLUMN_MISSING", f"Cannot perform declared check on missing column {col}",
+                   column=col)
     rows: list[dict[str, Any]] = []
     origins: list[int] = []
-    seen_keys: dict[tuple[Any, ...], int] = {}
     skip_rules = profile.get("exclude_rows", [])
     excluded = 0
     row_audit = []
     table = profile.get("table", {})
+    last_row, boundary = table_end(sheet, header_index, mapping, profile)
     source_dates = []
     date_column = profile.get("reconciliation_date_column")
     if table.get("first_data_row", header_index + 2) <= header_index + 1:
@@ -167,10 +190,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
         if name not in mapping.values():
             report.add("ERROR", "SUMMARY_COLUMN_MISSING", f"Missing summary label column {name}")
     for row_index, cells in enumerate(sheet.rows[header_index + 1:], start=header_index + 2):
-        if not table.get("first_data_row", header_index + 2) <= row_index <= table.get(
-            "last_data_row", len(sheet.rows)
-        ):
-            row_audit.append({"row": row_index, "reason": "declared_table_boundary"})
+        if not table.get("first_data_row", header_index + 2) <= row_index <= last_row:
+            row_audit.append({"row": row_index, "reason": "configured_end_marker" if boundary else "declared_table_boundary"})
             continue
         if all(is_blank(c.value) for c in cells):
             row_audit.append({"row": row_index, "reason": "blank"})
@@ -183,6 +204,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
         ):
             row_audit.append({"row": row_index, "reason": "repeated_header"})
             continue
+        if any(not is_blank(cell.value) for index, cell in enumerate(cells) if index not in mapping):
+            report.add("ERROR", "UNHEADED_DATA", "Nonblank source data has no mapped header", row_index)
         raw_data = {name: cells[index] if index < len(cells) else CellValue(None)
                     for index, name in mapping.items()}
         if date_column in raw_data:
@@ -224,7 +247,7 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                 record[name] = val
                 continue
             if is_blank(val):
-                if (name in strict_null or name in dates or name in hours or name in numeric) and name not in allow_blank:
+                if (name in strict_null or name in dates or name in hours or name in numeric) and name not in allow_blank and name not in conditional_blank:
                     report.add("ERROR", "NULL_VALUE", "Required numeric/date value is blank", row_index, name)
                 record[name] = None
                 continue
@@ -242,7 +265,7 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                 elif name in hours:
                     val = excel_hours(cell, report, row_index, name,
                                       profile.get("hours_encoding", {}).get(name, "cell_format"))
-                elif name in numeric:
+                elif name in numeric or name in no_negative:
                     val = parse_number(val)
                 if name in no_negative and isinstance(val, (int, float)) and val < 0:
                     report.add("ERROR", "NEGATIVE_VALUE", f"Unexpected negative value: {val}", row_index, name)
@@ -251,20 +274,30 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
             record[name] = val
         rows.append(record)
         origins.append(row_index)
-        keys = cfg.get("duplicate_keys", [])
-        if keys and all(k in record for k in keys):
-            key = tuple(str(record[k]) for k in keys)
-            if key in seen_keys:
-                report.add("WARNING", "DUPLICATE_KEY", f"Same source key as row {seen_keys[key]}",
-                           row_index)
-            else:
-                seen_keys[key] = row_index
     if excluded:
         report.add("INFO", "ROWS_EXCLUDED", f"Intentionally removed {excluded} rows by profile filters")
     _apply_overrides(rows, origins, ctx, report)
+    for record, origin in zip(rows, origins):
+        for column, activity in conditional_blank.items():
+            if not is_blank(record.get(column)):
+                continue
+            if all(type(record.get(name)) in (int, float) and record[name] == 0 for name in activity):
+                report.add("INFO", "INACTIVE_BLANK_PRESERVED",
+                           "Blank preserved because every configured hour field is zero", origin, column)
+            else:
+                report.add("ERROR", "NULL_VALUE", "Blank is allowed only when all configured hour fields are zero", origin, column)
+    seen_keys = {}
+    keys = cfg.get("duplicate_keys", [])
+    for record, origin in zip(rows, origins):
+        if keys and all(k in record for k in keys):
+            key = tuple(str(record[k]) for k in keys)
+            if key in seen_keys:
+                report.add("WARNING", "DUPLICATE_KEY", f"Same source key as row {seen_keys[key]}", origin)
+            else:
+                seen_keys[key] = origin
     _manual_reviews(rows, origins, profile, report)
     _check_cross_field_sums(rows, origins, profile, report)
-    _check_dates(rows, origins, profile, ctx, report)
+    continuity = _check_dates(rows, origins, profile, ctx, report)
     metrics = _calculate_metrics(rows, profile, report, ctx.week_ending)
     diagnostics = {"filtered_reconciliation_metrics": metrics, "excluded_rows": excluded,
                    "row_audit": row_audit,
@@ -273,6 +306,10 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                    "reconciliation_scoped": bool(date_column and ctx.week_ending)}
     if source_dates:
         diagnostics["date_range"] = {"min": str(min(source_dates)), "max": str(max(source_dates))}
+    if boundary:
+        diagnostics["table_end"] = boundary
+    if continuity:
+        diagnostics["date_continuity"] = continuity
     if ctx.week_ending:
         from datetime import timedelta
         diagnostics["reconciliation_period"] = {
@@ -308,7 +345,7 @@ def _apply_overrides(rows: list[dict], origins: list[int], ctx: Context, report:
         where = fix.get("match", {})
         target = fix.get("column")
         matching = [(row, src) for row, src in zip(rows, origins)
-                    if all(str(row.get(k)) == str(v) for k, v in where.items())]
+                    if all(k in row and str(row[k]) == str(v) for k, v in where.items())]
         if len(matching) != 1 or not where or target not in matching[0][0]:
             report.add("ERROR", "OVERRIDE_MATCH_FAILURE",
                        f"Correction must match exactly one row and a valid column: {fix}")
@@ -356,14 +393,19 @@ def _check_cross_field_sums(rows: list[dict], origins: list[int], profile: dict,
             total = rule["total"]
             if all(isinstance(record.get(c), (int, float)) for c in [*parts, total]):
                 observed = sum(record[c] for c in parts)
+                if not math.isfinite(observed):
+                    report.add("ERROR", "INVALID_SUM_VALUE", "Sum-check total must be finite", origin, total)
+                    continue
                 if abs(observed - record[total]) > rule.get("tolerance", 0.02):
                     report.add("WARNING", "TOTAL_MISMATCH",
                                f"{total}={record[total]} vs sum({', '.join(parts)})={observed:.4f}",
                                origin, total)
+            else:
+                report.add("ERROR", "INVALID_SUM_VALUE", "Every sum-check field must be numeric", origin, total)
 
 
 def _check_dates(rows: list[dict], origins: list[int], profile: dict, ctx: Context,
-                 report: RunReport) -> None:
+                 report: RunReport) -> dict | None:
     date_column = profile.get("date_continuity_column")
     if not date_column or not rows:
         return
@@ -382,14 +424,20 @@ def _check_dates(rows: list[dict], origins: list[int], profile: dict, ctx: Conte
     from datetime import timedelta
     if ctx.week_ending:
         start, end = ctx.week_ending - timedelta(days=6), ctx.week_ending
+    excluded = profile.get("date_continuity", {}).get("excluded_weekdays", [])
     missing = [start + timedelta(days=i) for i in range((end - start).days + 1)
-               if start + timedelta(days=i) not in values]
+               if start + timedelta(days=i) not in values
+               and (start + timedelta(days=i)).weekday() not in excluded]
     if missing:
         report.add("WARNING", "MISSING_DATES",
                    f"{len(missing)} calendar days missing from {start} to {end}: "
                    + ", ".join(str(d) for d in missing[:20]))
     if ctx.week_ending and ctx.week_ending.weekday() != 5:
         report.add("ERROR", "INVALID_WEEK_END", "Week-ending date must be a Saturday")
+    return {"scope": "requested_week" if ctx.week_ending else "source_span",
+            "start": str(start), "end": str(end), "excluded_weekdays": excluded,
+            "observed_excluded_dates": [str(day) for day in sorted(values) if day.weekday() in excluded],
+            "missing_dates": [str(day) for day in missing]}
 
 
 def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
@@ -433,6 +481,9 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
             if "cost_center_in" in rule:
                 selected = [r for r in selected if _cost_center(r.get(col)) in
                             {_cost_center(s) for s in rule["cost_center_in"]} - {None}]
+            if "code_in" in rule:
+                allowed_codes = set(rule["code_in"])
+                selected = [r for r in selected if _numeric_code(r.get(col)) in allowed_codes]
         valid = []
         blank_rows = 0
         invalid = False
@@ -448,7 +499,11 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
                 invalid = True
         if invalid:
             continue
-        results[spec["name"]] = {"total": round(sum(valid), 6), "rows": len(selected)}
+        total = sum(valid)
+        if not math.isfinite(total):
+            report.add("ERROR", "INVALID_RECONCILIATION_VALUE", "Metric sum is not finite", column=source)
+            continue
+        results[spec["name"]] = {"total": round(total, 6), "rows": len(selected)}
         if blank_rows:
             results[spec["name"]]["blank_rows"] = blank_rows
     return results

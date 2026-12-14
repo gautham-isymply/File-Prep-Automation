@@ -62,7 +62,7 @@ def test_profile_round_trip_and_source_integrity(
     digest = hashlib.sha256(src.read_bytes()).hexdigest()
     target = tmp_path / f"prepared.{spec['output']['format']}"
     report_file = tmp_path / "audit.json"
-    report = run(profile, src, target, week_ending=WEEK_END, report_path=report_file, overrides=refresh_evidence(src))
+    report = run(profile, src, target, week_ending=WEEK_END, report_path=report_file, overrides=refresh_evidence(src), strict=False)
     assert report.status == "PREPARED", report.as_dict()
     assert report.rows_in == report.rows_out == len(rows)
     assert hashlib.sha256(src.read_bytes()).hexdigest() == digest
@@ -95,6 +95,8 @@ def test_profile_round_trip_and_source_integrity(
             assert isinstance(record[label], (int, float))
             assert record[label] == (24 if col == "Sum of Total Hr" else 8)
         for rule in spec.get("dates", []):
+            if rule.get("if_present") and rule["column"] not in report.columns_out:
+                continue
             index = report.columns_out.index(retained_labels.get(rule['column'], rule['column'])) + 1
             assert sheet.cell(2, index).value.date() == WEEK_END
             assert sheet.cell(2, index).number_format == rule["excel_format"]
@@ -168,8 +170,13 @@ def test_every_date_field_blocks_null_or_impossible_dates(
 ):
     spec = load_profile(profile)
     rows = source_rows(spec)
-    rows[0][spec["columns"]["required"].index(column)] = value
-    src = workbook_factory("bad_date", spec["columns"]["required"], rows)
+    columns = list(spec["columns"]["required"])
+    if column not in columns:
+        columns.append(column)
+        for row in rows:
+            row.append(None)
+    rows[0][columns.index(column)] = value
+    src = workbook_factory("bad_date", columns, rows)
     target = tmp_path / f"blocked.{spec['output']['format']}"
     result = run(profile, src, target)
     assert result.status == "FAILED"

@@ -14,6 +14,7 @@
 | Why was an architectural choice made? | [ADRs](decisions/index.md) |
 | What does the manual actually say? | [source evidence](references/MANUAL_EVIDENCE.md) |
 | How to run a file / diagnose a failure? | [OPERATIONS](OPERATIONS.md) |
+| Can this file be dragged and processed without questions? | [All-profile readiness/config audit](quality/DROP_READINESS.md) |
 | How to keep docs current? | [DOC_GARDENING](quality/DOC_GARDENING.md) |
 | What tests demonstrate correctness? | [TEST_STRATEGY](quality/TEST_STRATEGY.md), [quality score](quality/QUALITY_SCORE.md) |
 | What are threat/data boundaries? | [SECURITY](SECURITY.md), [RELIABILITY](RELIABILITY.md) |

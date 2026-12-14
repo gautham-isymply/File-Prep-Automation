@@ -1,4 +1,19 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: cbg_starline
+
+automation:
+  group: cbg_invoice
+  sheet_pattern: 'Starline SSI(?: [0-9]+)?'
+  sheet_selection: unique
+  period:
+    strategy: filename_date
+    pattern: '.*\bWE[ _-]*(?P<date>[0-9]{8})(?: \([0-9]+\))?'
+    format: '%m%d%Y'
+    verify_column: W/E Date
+detection:
+  filename_patterns:
+    - 'cbg starline(?: .+)?'
+    - 'legrand starline invoice \d+ we \d{8}'
 description: CBG Starline SSI - clean preamble/trailers, W/E date, Shift removal, numeric BRD
 processor: tabular
 skip_summary_rows: true
@@ -7,6 +22,7 @@ reconciliation_date_column: W/E Date
 columns:
   required: [W/E Date, BRD]
   aliases:
+    CHARGECODE: [Charge Code]
     W/E Date: [WE Date, W E Date, Week Ending Date]
     BRD: [B R D]
   drop: [Shift]
@@ -14,12 +30,20 @@ columns:
   numeric_if_present: [Straight Hrs, Overtime Hrs]
   negative_forbidden: [BRD]
 dates:
-  - {column: W/E Date, input: auto, excel_format: m/d/yyyy, split_delimiter: ';' }
+  - {column: W/E Date, input: MDY, excel_format: m/d/yyyy, split_delimiter: ';' }
 reconciliation:
   - name: starline_straight_hours_filtered
+    label: SSI straight hours
     column: Straight Hrs
     filters: [{column: CHARGECODE, in: ['1000','1025','1050','1075','1300','1330']}]
   - name: starline_overtime_hours_filtered
+    label: SSI overtime hours
     column: Overtime Hrs
     filters: [{column: CHARGECODE, in: ['1000','1025','1050','1075','1300','1330']}]
-output: {format: xlsx, sheet: 'Starline SSI'}
+output: {format: xlsx, sheet: 'Starline SSI', validation_sheet: true, preserve_source_headers: true, number_formats: {BRD: '0.00'}}
+
+table:
+  end_before:
+    column: BRD
+    equals: Totals
+    blank_columns: [W/E Date, CHARGECODE, Straight Hrs, Overtime Hrs]

@@ -1,40 +1,56 @@
 # Process: Taiwan production-hours CSV (`taiwan`)
 
-**Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 36–39 (preparation p. 36; SAP steps pp. 36–39)  
-**Configuration:** [`config/profiles/taiwan.yaml`](../../config/profiles/taiwan.yaml) (mirrored in `src/factoryprep/profiles/`)  
-**Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  
-**Status:** implemented with synthetic tests; not certified on real sources. **No BW integration.**
+**Manual evidence:** FactoryInsights_MANUAL_LOAD_Process.docx, pp36-39.  
+**Config:** [editable YAML](../../config/profiles/taiwan.yaml), identical to embedded YAML.  
+**Code:** [tabular pipeline](../../src/factoryprep/pipelines/tabular.py); [calendar tests](../../tests/test_reno_taiwan_calendar.py).  
+**Status:** implemented; actual sample validation passes. No production/destination certification or BW integration.
 
-## Input identification
+## Manual facts and explicit approval
 
-Production Hours Update file; screenshot shows columns `Date`, `Earn_Hours`, `Paid_Hours`, `Overtime_Hours` with numeric decimals and dates.
+Check dates, nulls, negative values and missing dates; retain earned, paid and
+OT measures. SAP/BW/PBI actions are outside scope. The user confirmed on2026-12-11:
+**Rolling export; Sundays excluded.** This is an approved business rule, not a
+calendar inferred from a missing row.
 
-**Current required shape:** `Date`, `Earn_Hours`, `Paid_Hours`, `Overtime_Hours`. Select the appropriate workbook tab explicitly with `--sheet` if multiple tabs match. Source is read-only.
+## Implemented automatic contract (2026-12-11)
 
-## Source procedure (manual-derived)
+Production Hours filename plus required Date/Earn_Hours/Paid_Hours/Overtime_Hours
+headers identifies the flow. Source dates are authoritative; no filename, current
+week or guessed reporting Saturday is used. Embedded automation period is none.
+`date_continuity: {scope: source_span, excluded_weekdays: [6]}` validates every
+required date between actual minimum and maximum; Monday=0, Sunday=6. An explicit
+CLI --week-ending requests that entire week instead; the same Sunday exclusion
+applies. The default drop needs no period input.
 
-Make sure dates are correct, check null or negative values, and detect missing dates in the series. Earned, Paid and OT hours are in same source; later ADSO loads and PBI verification are BW scope and excluded.
+Only absent Sundays are exempt from continuity. Observed Sunday rows remain
+retained and undergo all date/numeric checks. Missing working dates and repeated
+dates still warn/block by default. No row is synthesized, deduplicated or removed.
+All three hour measures reject nulls, negatives and nonfinite values. Date accepts
+native/ISO values and the explicitly configured MDY text convention. CSV remains
+UTF-8 BOM with MDY date serialization; source files stay read-only.
 
-## Current Python implementation (code-derived)
+## Actual evidence and remaining acceptance
 
-**Updated 2026-11-26:** Requires Date and the three nonnegative numeric hour measures; rejects nulls, nonfinite numbers and invalid dates. With --week-ending, date continuity covers the entire requested Sunday–Saturday week, including missing first/last dates; otherwise checks observed min/max. Repeated dates warn without deleting rows. Missing dates warn (strict mode blocks); no rows or zero hours are synthesized. CSV serialization remains UTF-8 BOM with current MDY rendering pending the destination contract.
+The collected CSV contains seven descending-date rows: December8,7,5,4,3,2,1,
+2026. December6 is Sunday. Under the confirmed rolling calendar every required
+working day is present. All seven rows are retained with unchanged numeric
+measures; no Sunday zero row is added. The November filename is stale and supplies
+no reporting date. See [readiness](../quality/DROP_READINESS.md) for final EXE evidence.
 
-**Output:** `csv`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
+`diagnostics.date_continuity` records scope, start/end, excluded weekdays,
+observed excluded dates and missing required dates. Source hash/date range and
+normal quality gates remain. Destination schema/CSV precision acceptance and
+sanitized fixtures stay open under TD-008/001; no production certification.
 
-## Quality risks, unknowns and safeguards
+## Running
 
-Date locale, CSV schema/precision and expected production calendar remain unverified (TD-008). The explicit week checks calendar days; nonproduction-day exceptions need a reviewed future contract. No SAP/PBI integrations or source-row deduplication are performed.
+Drag the CSV onto the EXE; no week/sheet/correction questions.
 
-## Operator command
-
-```bash
-uv run factoryprep prepare --profile taiwan --input SOURCE.csv --week-ending 2026-03-14 --output taiwan_prepared.csv --report taiwan_quality.json
+```powershell
+uv run factoryprep drop SOURCE.csv
 ```
 
-Inspect `taiwan_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
-
-## Certification test (not yet evidenced)
-
-Validate real CSV against approved target encoding and Date locale, null/negative error handling, sequence warnings and exact decimal values; signed-off treatment of nonproduction days.
-
-**Tracked debt:** TD-001, TD-008, TD-015. See [debt tracker](../exec-plans/tech-debt-tracker.md), [test strategy](../quality/TEST_STRATEGY.md), [source evidence](../references/MANUAL_EVIDENCE.md).
+Prepared CSV and JSON appear in a fresh source-adjacent factoryprep folder.
+Errors/warnings block publication by default. See [quality gates](../design-docs/QUALITY_GATES.md),
+[ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md) and
+[debt](../exec-plans/tech-debt-tracker.md).

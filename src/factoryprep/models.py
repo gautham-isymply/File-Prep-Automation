@@ -60,7 +60,7 @@ class Context:
     week_ending: date | None = None
     sheet_override: str | None = None
     overrides: dict[str, Any] = field(default_factory=dict)
-    strict: bool = False
+    strict: bool = True
     reference: Path | None = None
 
 

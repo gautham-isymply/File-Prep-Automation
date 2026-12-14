@@ -12,3 +12,5 @@
 - Acceptance: real approved source split reconstructs template BUS row and totals; no duplicate/unknown categories.
 
 Command: `uv run factoryprep prepare --profile jz --input NORMALIZED_JZ.xlsx --week-ending 2026-02-28 --output jz_prepared.xlsx`. This produces **all five** JZ rows, not just BUS.
+
+All runs use the shared [quality gate](../design-docs/QUALITY_GATES.md): warnings block by default and overwrite requires explicit opt-in.

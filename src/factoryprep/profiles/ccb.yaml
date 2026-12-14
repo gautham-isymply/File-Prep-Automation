@@ -1,4 +1,18 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: ccb
+
+automation:
+  # Saved local run selected Temp. Other scopes require an explicit config change.
+  sheet_pattern: 'CCB [0-9]{4} Temp Data'
+  sheet_selection: unique
+  period: {strategy: latest_source_week, column: Row Labels}
+  overrides: approved_corrections.yaml
+# Optional reviewed input scope, e.g. source_sheet: CCB 2026 FTE Data
+# output.sheet below names the generated tab; it never selects an input tab.
+detection:
+  filename_patterns:
+    - 'ccb(?: .+)?'
+    - '\d{4} dsr time data(?: v\d+)?'
 description: CCB hours - numeric Reg/OT/Total, remove Notes, flag the specific documented adjustment
 processor: tabular
 skip_summary_rows: true
@@ -18,6 +32,8 @@ columns:
 dates:
   - {column: Row Labels, input: MDY, excel_format: mm/dd/yy}
 manual_review:
+  # Automatic mode uses automation.overrides; legacy --interactive offers YAML or none.
+  # Example keys in config/examples/approved_corrections.yaml require source review.
   - column: Sum of Reg Hr
     equals: 65.8
     message: 'Manual example changes one particular 65.8 to 75.8; do NOT change all occurrences. Use a row-keyed overrides file if confirmed.'
