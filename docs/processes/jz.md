@@ -16,6 +16,14 @@ and types match all 48 template cells; all 40 data-cell formats match. See
 
 ## Input identification
 
+**Automatic drop (2026-12-11):** Filename year/WK plus the reviewed 2026 matrix
+and calendar select Saturday and the unique source week column. Route-specific
+`weekly_source.source_schema_status: confirmed` records the existing user-designated
+template contract from EP-0010. It does not certify downstream loading. Unknown raw
+and normalized staging routes retain global provisional gates. Wrong year, labels,
+duplicate/missing weeks and invalid hours remain blocking. No HC split is inferred.
+See [readiness](../quality/DROP_READINESS.md).
+
 “Labour in Plant Support” workbook; manual explicitly mentions HC column invoice hours and Direct Hours (Starline/Cables/Fibra/Connectors/Servertech).
 
 **Weekly source:** exact tab `Markup Calc - Payroll In 2026`; `A6=Invoiced 2026`,
@@ -26,8 +34,9 @@ Week 46 is 2026-11-15 through 2026-11-21. Other source years require a reviewed
 profile change; no ISO numbering or latest-week inference. HC is headcount here.
 
 **Staging alternative:** `Category`, `Paid Hours`, `OT Hours`. Use `--sheet` when
-multiple staging tabs match. Sources are read-only; use explicit `--profile jz`
-for the weekly matrix because auto detection remains header-based.
+multiple staging tabs match. Sources are read-only; auto detection recognizes the
+configured 2026 weekly matrix as well as staging. Explicit `--profile jz` remains
+available; it never relaxes the mapping/year/week checks.
 
 ## Source procedure (manual-derived)
 
@@ -48,7 +57,7 @@ source cells, selected week, anchor and source hash. The template determines num
 plant/company codes, full segment-specific plant names and `Profitcenter` spelling.
 Output dates are real Excel dates displayed `yyyy\-mm\-dd;@`.
 TD-003 remains in progress for sanitized fixtures and operational acceptance.
-Provisional warning remains; `--strict` therefore blocks output. `--reference`
+Only raw/staging provisional warnings remain by default; the reviewed 2026 weekly route uses its confirmed contract and needs no warning exception. `--reference`
 requires a single-sheet workbook; the supplied multi-tab template was compared
 programmatically against its explicit JZ tab instead.
 
@@ -58,7 +67,7 @@ programmatically against its explicit JZ tab instead.
 uv run factoryprep prepare --profile jz --input "data/Labor  In Plant Support 2026 WK 46.xlsx" --week-ending 2026-11-21 --output data/jz-review/jz_week46_prepared.xlsx --report data/jz-review/jz_week46_quality.json
 ```
 
-Inspect `jz_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
+Inspect `jz_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. Warnings block by default. See the [quality gate](../design-docs/QUALITY_GATES.md) for explicit exceptions, overwrite protection and failure handling.
 
 ## Automated regression evidence
 

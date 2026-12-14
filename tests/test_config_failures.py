@@ -55,6 +55,7 @@ BAD_FIELDS = [
     ("cross_field_sums", [{"parts": ["NORM"], "total": "OT", "tolerance": "0.1"}]),
     ("cross_field_sums", [{"parts": ["NORM"], "total": "OT", "tolerance": float("nan")}]),
     ("reconciliation", [{}]),
+    ("reconciliation", [{"name": "sum", "label": 123, "column": "NORM"}]),
     ("reconciliation", [{"name": "sum", "column": "NORM", "filters": "bad"}]),
     ("reconciliation", [{"name": "sum", "column": "NORM", "filters": [{}]}]),
     ("reconciliation", [{"name": "sum", "column": "NORM", "filters": [
@@ -132,7 +133,10 @@ def test_bundled_profiles_pass_structural_validation(profile):
     assert load_profile(profile)["id"] == profile
 
 
-def test_optional_defaults_and_extension_keys_remain_supported(write_config):
-    spec = {"id": "sgp", "custom_metadata": {"owner": "test"}}
+def test_metadata_is_explicit_and_minimum_source_contract_is_required(write_config):
+    spec = {"id": "sgp", "columns": {"required": ["DATE"]}, "metadata": {"owner": "test"}}
     assert load_profile("sgp", write_config(spec)) == spec
+    del spec["columns"]
+    with pytest.raises(ConfigError, match="columns.required"):
+        load_profile("sgp", write_config(spec))
     assert load_overrides(None) == {}

@@ -1,4 +1,14 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: sgp
+
+automation:
+  sheet_selection: unique
+  # Ignore zero-only padding for period inference; keep every source row in output.
+  period: {strategy: source_unique_week, column: DATE, active_hours: [NORM, OT]}
+detection:
+  filename_patterns:
+    - 'sgp(?: .+)?'
+    - 'attendance \d{1,2} \d{1,2} [a-z]{3,9} \d{4}'
 description: SGP attendance - YYYYMMDD dates and remove scheduled time columns
 processor: tabular
 header_scan_rows: 25
@@ -6,6 +16,7 @@ reconciliation_date_column: DATE
 columns:
   required: [DATE, NORM, OT]
   aliases:
+    DAYFORCEUC1: ['Dayforce UC1']
     DATE: [Date, Work Date]
     NORM: [Normal, Norm Hours]
     OT: [Overtime]

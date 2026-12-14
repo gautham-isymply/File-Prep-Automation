@@ -80,7 +80,7 @@ def test_cbg_core_preamble_and_total_removed(workbook_factory, tmp_path):
     src = workbook_factory('core', ['Pay Rate','Pay Code','Hours/Units'],
         [['$12.50','REG',8],['Total','',8]], preamble=[['A report'],['Extra headings']])
     target = tmp_path/'core_clean.xlsx'
-    result = run('cbg_core', src, target)
+    result = run('cbg_core', src, target, strict=False)
     assert result.status == 'PREPARED', result.as_dict()
     assert result.rows_out == 1
     assert output_rows(target)[1][0] == 12.5
@@ -91,7 +91,7 @@ def test_cbg_starline_removes_shift(workbook_factory,tmp_path):
     src = workbook_factory('ssi', ['W/E Date', 'Shift', 'BRD', 'CHARGECODE', 'Straight Hrs', 'Overtime Hrs'],
         [['03/14/2026','DAY','$1,234.00','1000',8,2]], preamble=[['Invoice report']])
     target = tmp_path/'starline.xlsx'
-    report = run('cbg_starline',src,target)
+    report = run('cbg_starline',src,target, strict=False)
     assert report.status == 'PREPARED', report.as_dict()
     assert 'Shift' not in output_rows(target)[0]
     assert output_rows(target)[1][1] == 1234
@@ -102,7 +102,7 @@ def test_ccb_manual_fix_is_not_automatic(workbook_factory,tmp_path):
        'Sum of OT2 Hr','Sum of Total Hr','Notes'],
        [['01/05/2026','3617','3600171000',65.8,5,0,80.8,'please review']])
     target = tmp_path/'ccb_prepared.xlsx'
-    report = run('ccb',src,target)
+    report = run('ccb',src,target, strict=False)
     assert report.status == 'PREPARED', report.as_dict()
     assert any(i.code == 'MANUAL_REVIEW_REQUIRED' for i in report.issues)
     assert any(i.code == 'TOTAL_MISMATCH' for i in report.issues)
@@ -131,7 +131,7 @@ def test_jz_maps_five_category_rows(workbook_factory,tmp_path):
     src = workbook_factory('jz',['Category','Paid Hours','OT Hours'],
          [[f'Direct Hours ({cat})',10+i,2+i] for i,cat in enumerate(categories)])
     output = tmp_path/'jz_prepared.xlsx'
-    r = run('jz',src,output,week_ending=date(2026,2,28))
+    r = run('jz',src,output,week_ending=date(2026,2,28), strict=False)
     assert r.status == 'PREPARED', r.as_dict()
     records = output_rows(output)
     assert len(records) == 6
@@ -203,7 +203,7 @@ def test_date_ambiguity_blocks_without_convention():
         parse_date('03/04/2026','auto')
 
 
-def test_auto_detect_sgp_and_dayforce_tie_requires_hint(workbook_factory, tmp_path):
+def test_auto_detect_sgp_and_dayforce_tie_requires_explicit_profile(workbook_factory, tmp_path):
     from factoryprep.detect import DetectionError, detect_profile
     sgp = workbook_factory('sgp_auto', ['DATE', 'NORM', 'OT'], [[20260504, 8, 1]])
     assert detect_profile(sgp) == 'sgp'
@@ -220,12 +220,12 @@ def test_auto_detect_sgp_and_dayforce_tie_requires_hint(workbook_factory, tmp_pa
 def test_starline_ignored_empty_semicolon_and_rejects_extra_data(workbook_factory, tmp_path):
     src = workbook_factory('ssi_semicolon', ['W/E Date', 'BRD'], [['03/14/2026;', 15]])
     out = tmp_path / 'ssi_semicolon_out.xlsx'
-    r = run('cbg_starline',src,out)
+    r = run('cbg_starline',src,out, strict=False)
     assert r.status == 'PREPARED', r.as_dict()
     assert any(i.code == 'EMPTY_DATE_DELIMITER_REMOVED' for i in r.issues)
     invalid = workbook_factory('ssi_unsafe', ['W/E Date', 'BRD'], [['03/14/2026;HIDDEN DATA', 15]])
     out2 = tmp_path / 'ssi_unsafe_out.xlsx'
-    r2 = run('cbg_starline', invalid, out2)
+    r2 = run('cbg_starline', invalid, out2, strict=False)
     assert r2.status == 'FAILED'
     assert not out2.exists()
 
@@ -248,7 +248,7 @@ def test_reviewed_ccb_correction_uses_exact_keys(workbook_factory, tmp_path):
           new_value: 75.8
     '''))
     target = tmp_path/'corrected.xlsx'
-    r = run('ccb', source, target, overrides=yaml_file)
+    r = run('ccb', source, target, overrides=yaml_file, strict=False)
     assert r.status == 'PREPARED', r.as_dict()
     assert any(i.code == 'APPROVED_CORRECTION' for i in r.issues)
     assert not any(i.code == 'TOTAL_MISMATCH' for i in r.issues)
@@ -261,10 +261,10 @@ def test_reviewed_ccb_correction_uses_exact_keys(workbook_factory, tmp_path):
 def test_auto_prepare_end_to_end_and_wrong_extension(workbook_factory,tmp_path):
     src=workbook_factory('s_auto',['DATE','NORM','OT'],[[20260504,8,0]])
     out=tmp_path/'detected.xlsx'
-    r=run('auto',src,out)
+    r=run('auto',src,out, strict=False)
     assert r.profile=='sgp'
     assert r.status=='PREPARED', r.as_dict()
-    bad=run('auto',src,tmp_path/'wrong.csv')
+    bad=run('auto',src,tmp_path/'wrong.csv', strict=False)
     assert bad.status=='FAILED'
     assert any(i.code=='OUTPUT_EXTENSION_MISMATCH' for i in bad.issues)
     assert not (tmp_path/'wrong.csv').exists()
@@ -274,7 +274,7 @@ def test_destination_template_aligns_column_order(workbook_factory, tmp_path):
     src=workbook_factory('src_order',['DATE','NORM','OT'],[[20260504,8,1]])
     template=workbook_factory('template',['OT','DATE','NORM'],[])
     dest=tmp_path/'reordered.xlsx'
-    r=run('sgp',src,dest,reference=template)
+    r=run('sgp',src,dest,reference=template, strict=False)
     assert r.status=='PREPARED', r.as_dict()
     assert output_rows(dest)[0]==('OT','DATE','NORM')
     assert any(i.code=='DESTINATION_COLUMN_ORDER' for i in r.issues)

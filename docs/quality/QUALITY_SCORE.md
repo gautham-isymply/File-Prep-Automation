@@ -1,6 +1,6 @@
 # Quality scorecard — evidence and acceptance
 
-**Evaluated:** 2026-12-04. Levels: 0 unknown/unimplemented; 1 manual-based
+**Evaluated:** 2026-12-09. Levels: 0 unknown/unimplemented; 1 manual-based
 provisional; 2 synthetic regression tests; 3 representative sanitized raw fixture
 and approved target; 4 operationally certified. Additional local sample comparisons
 are stated separately. No workflow has documented level 3 or 4 acceptance.
@@ -9,7 +9,7 @@ This refresh records existing evidence; it does not certify a workflow.
 | Profile | Level | Evidence / main remaining blocker |
 |---|---:|---|
 | sgp | 2 | Blank NORM/OT preservation tested; exact destination/date semantics unapproved |
-| gbr | 2 | Header/date/number-format contract tested synthetically; raw export and approved target missing (TD-004) |
+| gbr | 2 | Header/date/number-format contract tested synthetically; collected CSV headers identify GBR, unit/totals acceptance and approved target remain open (TD-004) |
 | cbg_core | 2 | Local requested run compared with per-file config; recurring footer/header/filter and invoice contracts unresolved (TD-019/021/023) |
 | cbg_starline | 2 | Local SSI values/weekly totals compared; shipped Charge Code mapping and other text-date variants unresolved (TD-009/022) |
 | ccb | 2 | Local row/format/fill preservation verified; correction key and Dept/CC equivalence unapproved (TD-005) |
@@ -25,10 +25,10 @@ This refresh records existing evidence; it does not certify a workflow.
 | Layer | Level | Evidence / caveat |
 |---|---:|---|
 | Python CLI + four processing strategies | 2 | [Current tests and local comparisons](../progress/CURRENT_STATE.md); receiving certification incomplete |
-| Config/profile validation | 2 | Consumed structures and FAGL manifest guards tested; full semantic preflight remains TD-002 |
+| Config/profile validation | 2 | Duplicate/unknown/ignored instruction rejection, typed structures and batch preflight tested; full business semantic acceptance remains TD-002 |
 | Docs/retrieval harness | 2 | Local link/runbook/mirror checker; no semantic drift detection or CI |
 | Source reconciliation and local comparisons | 2 | Synthetic controls plus JZ/CBG/FAGL local checks; CBG totals remain provisional. Approved sanitized goldens/signoff incomplete; BW validation excluded |
-| Reporting/audit | 2 | Source hashes, row/exclusion provenance and combined weekly reports; no transactional bundle, complete derived-row ledger or built-in retention |
+| Reporting/audit | 2 | Default warning gates, protected staging, source hashes and stricter combined evidence tested; no output/report bundle, complete derived-row ledger or retention; real hard-link case unverified (TD-026) |
 | Windows distribution | 2 | Historical synthetic build/smoke; current JZ/FAGL source not rebuilt and receiving-PC validation absent |
 
 Acceptance evidence and closure conditions live in

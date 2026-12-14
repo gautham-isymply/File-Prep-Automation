@@ -7,6 +7,7 @@ import yaml
 from openpyxl import Workbook, load_workbook
 
 from factoryprep.config import ConfigError, load_profile
+from factoryprep.detect import detect_profile
 from factoryprep.engine import run
 
 
@@ -30,6 +31,10 @@ def matrix(tmp_path):
     return source
 
 
+def test_weekly_matrix_detection_uses_approved_layout(tmp_path):
+    assert detect_profile(matrix(tmp_path)) == "jz"
+
+
 @pytest.mark.parametrize("week_end,paid,ot,sunday,col", [
     (date(2026, 2, 28), 510, 20, date(2026, 2, 22), "I"),
     (date(2026, 11, 21), 1010, 10, date(2026, 11, 15), "AU"),
@@ -38,7 +43,7 @@ def test_weekly_template_contract(tmp_path, week_end, paid, ot, sunday, col):
     source = matrix(tmp_path)
     before = hashlib.sha256(source.read_bytes()).hexdigest()
     target = tmp_path / "output.xlsx"
-    result = run("jz", source, target, week_ending=week_end)
+    result = run("jz", source, target, week_ending=week_end, strict=False)
     assert result.status == "PREPARED", result.as_dict()
     assert result.diagnostics["paid_total"] == paid
     assert result.diagnostics["ot_total"] == ot
@@ -117,7 +122,7 @@ def test_explicit_staging_sheet_in_mixed_workbook(tmp_path):
     wb.save(source)
     wb.close()
     result = run("jz", source, tmp_path / "staged.xlsx", sheet="Reviewed staging",
-                 week_ending=date(2026, 11, 21))
+                 week_ending=date(2026, 11, 21), strict=False)
     assert result.status == "PREPARED", result.as_dict()
     assert result.source_sheet == "Reviewed staging"
     assert result.diagnostics["paid_total"] == 50

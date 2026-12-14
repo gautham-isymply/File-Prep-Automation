@@ -13,6 +13,52 @@ uv run ruff check src tests
 test/check counts and limitations. Tests use synthetic temporary files; they do not
 certify real source layouts or destination schemas.
 
+## Fail-closed boundary coverage
+
+Single-EXE distribution checks ignore conflicting adjacent config by default,
+reuse bundled CCB corrections with EOF stdin outside the checkout, and retain
+explicit --config-dir support. The standard release inventory is one EXE only.
+
+[Automatic tests](../../tests/test_automatic.py) cover no-stdin processing across
+all eleven profiles, CCB Temp/latest-week/packaged asset, CBG companion jobs,
+filename/source conflicts, ambiguous periods, Reno date-header policy, JZ calendar
+and approved raw-week cells, Dayforce evidence, exact corrections, fail-fast
+ordering, changed assets/month, external EXE config and grouped FAGL drops.
+Synthetic BIFF fixtures exercise read-only XLS types/formats, corrupted inputs
+and source preservation. Real ten-file audit produces JSON only; per-flow limits
+are in [DROP_READINESS](DROP_READINESS.md).
+
+[Guided-prepare tests](../../tests/test_guided_prepare.py) cover the CCB example
+on synthetic data, one-cell correction/source preservation, invalid/ambiguous/
+wrong-old/negative corrections, none/cancel/skip/EOF, evidence changes and literal
+Rich choices. Configured `source_sheet` avoids questions, CLI sheets take
+precedence, missing config tabs never fall back, and redirected scripts stay quiet.
+
+[Guided-drop tests](../../tests/test_interactive_drop.py) cover filename/layout
+agreement, overlap and wrong-layout conflicts, CCB/non-CCB separation, source-only
+Reno week resolution, workflow/sheet/date/evidence questions, invalid-answer retry,
+skip/cancel/EOF, no-terminal behavior, complete-option no-prompt operation,
+per-file scope, post-prompt source changes, regex schema and legacy-XLS guidance.
+Extended standalone smoke checks all eleven profiles and JZ/FAGL routes. Current
+EXE evidence includes real PTY questions, a Windows new-console Enter pause and an
+actual local Explorer drag of a synthetic Reno workbook. Receiving-desktop
+operation and remaining real source/name contracts still need acceptance.
+
+[Boundary tests](../../tests/test_fail_closed.py) cover default warning gates and
+explicit exceptions through API/CLI/batch/drop; malformed/duplicate/unknown YAML;
+missing check columns, unheaded cells and malformed CSV; protected evidence paths;
+source/evidence changes and concurrent fresh outputs; atomic report serialization;
+post-correction duplicate keys; literal XLSX strings; report header ordering; and
+incomplete/inconsistent combined-audit evidence. Reno cases retain employee names
+starting Week/Date, block truncated day cells and reject ambiguous Total columns.
+The full [failure matrix](../design-docs/QUALITY_GATES.md) is the policy source.
+
+Transformation fixtures with intentional warnings explicitly use `strict=False`;
+they do not assert default acceptance. Two SGP blank rejection cases are skipped
+because blanks are explicitly permitted. A real hard-link identity case is
+conditional on host permission; this sandbox denies creation (TD-026). Exact and
+relative aliases still run. No skipped case is claimed as verified.
+
 ## Layers of assurance
 
 1. *Unit/functional synthetic*: header detection, date fraction handling, number parsing, exclusions, corrupt cells, override safety, destination headers. See the current test count and command evidence in [current state](../progress/CURRENT_STATE.md).

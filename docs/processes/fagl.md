@@ -16,7 +16,8 @@ loading, which FactoryPrep does not perform. See [evidence and sample details](.
   [pipelines/fagl.py](../../src/factoryprep/pipelines/fagl.py); orchestration:
   [fagl.py](../../src/factoryprep/fagl.py); tests:
   [test_fagl.py](../../tests/test_fagl.py).
-- Use `prepare-fagl`, not `prepare --profile fagl`, batch or file drop. Exactly
+- Use `prepare-fagl`, or the configured automatic drop adapter below; generic
+  `prepare --profile fagl` and batch do not consolidate. Exactly
   three distinct XLSX sources and explicit sheet names are required. Extra cleaned
   sheets are ignored. Manifest-relative input paths are independent of shell cwd.
   Duplicate YAML keys/companies, unsupported companies and source aliases fail.
@@ -50,6 +51,16 @@ loading, which FactoryPrep does not perform. See [evidence and sample details](.
 
 ## Running and changing inputs
 
+**Automatic drops (2026-12-11):** Config maps company filenames to Sheet1;
+drop any member to group all three siblings once. `automation.source_periods`
+binds the three exact collected SHA-256 hashes to 202611, copied from the earlier
+accepted run report with identical source hashes. This set needs no sidecar
+or month question. Changed/unknown sets require an actual month in a rebuilt
+profile (`automation.year_month`) or explicit source-folder period sidecar.
+Conflicts with a known binding fail. All source/config hashes are rechecked before
+publication; raw exports do not independently prove a month. See
+[readiness](../quality/DROP_READINESS.md) and `tests/test_source_policies.py`.
+
 Edit only path/sheet mappings in [the manifest example](../../config/fagl-run.yaml)
 or copy it beside another set of files. Replace paths with each new monthly
 export; never alter the raw source to make it pass. Output paths resolve from the
@@ -59,8 +70,7 @@ shell cwd and can point to the operator's chosen local folder.
 uv run factoryprep prepare-fagl --manifest config/fagl-run.yaml --year-month 202611 --output data/fagl_output/FAGL_MM_RECON.XLSX
 ```
 
-`--validate-only` writes a report without preparing a workbook. `--strict` also
-blocks warnings. `--report PATH` changes the default adjacent
+`--validate-only` writes a report without preparing a workbook. Warnings block by default; explicit `--allow-warnings` is recorded in the report. `--report PATH` changes the default adjacent
 `FAGL_MM_RECON_quality.json`. Startup mapping/path failures exit 2 without writing
 an unsafe report; source/validation failures write a FAILED report and exit 2.
 
@@ -80,3 +90,5 @@ Only the reviewed raw layout is supported. No receiving-system schema approval,
 SAP loading, fiscal-calendar attestation or production certification is implied.
 Sanitized synthetic fixtures are in tests; real input files remain ignored.
 Open acceptance is tracked by TD-024 and EP-0011.
+
+All runs use the shared [quality gate](../design-docs/QUALITY_GATES.md): warnings block by default and overwrite requires explicit opt-in.

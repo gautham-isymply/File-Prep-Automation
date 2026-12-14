@@ -1,20 +1,49 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: cbg_core
+
+automation:
+  group: cbg_invoice
+  sheet_pattern: 'Starline Core2'
+  sheet_selection: unique
+  period:
+    strategy: filename_date
+    pattern: '.*\bWE[ _-]*(?P<date>[0-9]{8})(?: \([0-9]+\))?'
+    format: '%m%d%Y'
+    verify_column: Pay Period End Date
+    input: MDY
+detection:
+  filename_patterns:
+    - 'cbg core(?: .+)?'
+    - 'legrand starline invoice \d+ we \d{8}'
 description: CBG Starline Core2 - strip preamble/totals, write Core tab and numeric Pay Rate
 processor: tabular
 skip_summary_rows: true
 header_scan_rows: 45
-reconciliation_contract_confirmed: false
+# Four-department diagnostic scope approved by user on 2026-12-11.
+reconciliation_contract_confirmed: true
 columns:
   required: [Pay Rate, Pay Code, Hours/Units]
   aliases:
     Pay Rate: [PayRate, PAY RATE]
   numeric: [Pay Rate, Hours/Units]
   negative_forbidden: [Pay Rate, Hours/Units]
+reconciliation_date_column: Pay Period End Date
+dates:
+  - {column: Pay Period End Date, input: MDY, excel_format: mm-dd-yy, if_present: true}
 reconciliation:
   - name: core_reg_hours
+    label: Core regular hours
     column: Hours/Units
-    filters: [{column: Pay Code, in: [REG]}]
+    filters: [{column: Pay Code, in: [REG]}, {column: Department, in: [BUSWAY FITTINGS, BUSWAY STRAIGHTS, BWP, SMALL PARTS ASSEMBLY]}]
   - name: core_ot_hours
+    label: Core overtime hours
     column: Hours/Units
-    filters: [{column: Pay Code, in: [OT]}]
-output: {format: xlsx, sheet: Core}
+    filters: [{column: Pay Code, in: [OT]}, {column: Department, in: [BUSWAY FITTINGS, BUSWAY STRAIGHTS, BWP, SMALL PARTS ASSEMBLY]}]
+output: {format: xlsx, sheet: Core, validation_sheet: true}
+
+table:
+  end_before:
+    column: Bill Amount
+    numeric_only: true
+    check_sum: false  # Bill Amount is diagnostic; FactoryPrep validates hours, not billing.
+    blank_columns: [Pay Rate, Pay Code, Hours/Units, Department, Pay Period End Date]

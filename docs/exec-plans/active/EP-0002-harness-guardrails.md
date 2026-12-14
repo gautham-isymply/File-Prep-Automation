@@ -66,3 +66,9 @@ Implement and validate full profile schema lint and boundary tests; keep this pl
 2026-11-25 update: [EP-0004](../completed/EP-0004-validation-coverage.md) adds structural
 validation and config-negative tests. M3 remains open: unknown keys and semantic
 cross-field/processor relationships are not fully validated before source parsing.
+
+2026-12-07: [EP-0013](../completed/EP-0013-fail-closed-operations.md) adds known-key
+and duplicate-key rejection across profiles/overrides/manifests, consumed-type
+checks, exact Reno/JZ output schemas, ignored-option rejection, and explicit batch
+preflight. M3 remains open for full business/semantic schema acceptance; runtime
+source-dependent checks are documented in the quality gate. M4/M5 are unchanged.

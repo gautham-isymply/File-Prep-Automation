@@ -17,7 +17,7 @@ def test_drop_multiple_files_and_repeat_preserve_sources(workbook_factory, tmp_p
              for name in ("first input", "second input")]
     originals = [p.read_bytes() for p in files]
     for _ in range(2):
-        result = runner.invoke(app, ["drop", *map(str, files)])
+        result = runner.invoke(app, ["drop", *map(str, files), "--allow-warnings"])
         assert result.exit_code == 0, result.output
         assert "2 succeeded; 0 failed" in result.output
     reports = list(tmp_path.glob("factoryprep-*/*_quality.json"))
@@ -26,15 +26,13 @@ def test_drop_multiple_files_and_repeat_preserve_sources(workbook_factory, tmp_p
     assert [p.read_bytes() for p in files] == originals
 
 
-def test_drop_mixed_failures_continue_and_return_two(workbook_factory, tmp_path):
+def test_drop_first_failure_stops_later_files(workbook_factory, tmp_path):
     good = workbook_factory("good", ["DATE", "NORM", "OT"], [[20260314, 8, 2]])
     bad = workbook_factory("bad", ["DATE", "NORM", "OT"], [[20260314, -8, 2]])
-    result = runner.invoke(app, ["drop", str(tmp_path / "missing.csv"), str(bad), str(good)])
+    result = runner.invoke(app, ["drop", str(tmp_path / "missing.csv"), str(bad), str(good), "--allow-warnings"])
     assert result.exit_code == 2, result.output
-    assert "1 succeeded; 2 failed" in result.output
-    statuses = {json.loads(p.read_text())["status"]
-                for p in tmp_path.glob("factoryprep-*/*_quality.json")}
-    assert statuses == {"PREPARED", "FAILED"}
+    assert "0 succeeded; 1 failed; later files/jobs not processed" in result.output
+    assert not list(tmp_path.glob("factoryprep-*"))
 
 
 def test_drop_ambiguous_detection_requires_explicit_profile(tmp_path):

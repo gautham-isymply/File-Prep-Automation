@@ -1,4 +1,14 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: dayforce_ccb
+
+automation:
+  sheet_selection: unique
+  period: {strategy: source_unique_week, column: Pay_Date}
+  evidence: '{stem}.evidence.yaml'
+detection:
+  filename_patterns:
+    - 'dayforce ccb(?: \d{8})?'
+    - 'dayforce odata 1 ccb(?: \d{8})?'
 description: Dayforce CCB - remove Receiving Farmingdale and validate US hours
 processor: tabular
 external_refresh: true

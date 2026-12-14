@@ -1,10 +1,23 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: jz
+
+automation:
+  sheet_selection: unique
+  period:
+    strategy: jz_filename_week
+    pattern: 'Labou?r[ _-]+In[ _-]+Plant[ _-]+Support[ _-]+(?P<year>[0-9]{4})[ _-]+WK[ _-]+(?P<week>[0-9]{1,2})'
+detection:
+  filename_patterns:
+    - 'jz(?: .+)?'
+    - 'labou?r in plant support \d{4} wk \d{1,2}'
 description: JZ-BUS/DAT - 2026 weekly matrix or normalized staging, supplied template contract
 processor: jz
 source_mode: staging
 source_schema_status: provisional
 # User-designated template: 2026 WE(02-28)-2026 wk8, confirmed against source week 8.
 weekly_source:
+  # User-designated week-8 template and 2026 calendar verified in EP-0010.
+  source_schema_status: confirmed
   sheet: Markup Calc - Payroll In 2026
   year: 2026
   year_row: 6

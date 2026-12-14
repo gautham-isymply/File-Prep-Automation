@@ -314,3 +314,14 @@ def test_missing_source_is_reported_and_no_partial_output(exports):
     result = run_fagl(manifest, "202611", output)
     assert result.status == "FAILED"
     assert not output.exists()
+
+
+def test_report_cannot_replace_bundled_fagl_profile(exports):
+    from factoryprep.config import profiles_directory
+
+    manifest, output = exports
+    profile = profiles_directory() / "fagl.yaml"
+    before = profile.read_bytes()
+    with pytest.raises(ValueError, match="Report path must differ"):
+        run_fagl(manifest, "202611", output, report_path=profile)
+    assert profile.read_bytes() == before and not output.exists()

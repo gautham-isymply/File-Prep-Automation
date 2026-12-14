@@ -1,4 +1,14 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: taiwan
+
+automation:
+  sheet_selection: unique
+  # Source dates are authoritative; filenames are not approved period evidence.
+  period: {strategy: none}
+detection:
+  filename_patterns:
+    - 'taiwan(?: .+)?'
+    - 'production hours update \d{8}'
 description: Taiwan daily earned/paid/OT hours - check dates, missing days, nulls and negatives
 processor: tabular
 columns:
@@ -12,5 +22,8 @@ columns:
 dates:
   - {column: Date, input: MDY, excel_format: m/d/yyyy}
 date_continuity_column: Date
+# User confirmed 2026-12-11: rolling production export; Sundays not required.
+# Observed Sunday rows are retained and validated; no missing-day rows are added.
+date_continuity: {scope: source_span, excluded_weekdays: [6]}
 reconciliation_date_column: Date
 output: {format: csv, sheet: Taiwan}

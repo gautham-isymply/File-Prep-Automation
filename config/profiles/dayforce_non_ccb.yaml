@@ -1,4 +1,14 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: dayforce_non_ccb
+
+automation:
+  sheet_selection: unique
+  period: {strategy: source_unique_week, column: Pay_Date}
+  evidence: '{stem}.evidence.yaml'
+detection:
+  filename_patterns:
+    - 'dayforce non ccb(?: \d{8})?'
+    - 'dayforce odata 1 rest non ccb(?: \d{8})?'
 description: Dayforce US non-CCB - validate location, cost centers and Reg/OT hour categories
 processor: tabular
 external_refresh: true
