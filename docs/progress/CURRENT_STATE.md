@@ -53,18 +53,17 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Verified release: `dist/singlefile/factoryprep.exe`, 18,083,239 bytes, built
-  2026-12-14 with the SGP and Core fixes (11-profile baseline prior to
-  Farmingdale merge). Standard build produces only this EXE with all embedded
-  profiles and approved corrections, exporting no config folder. Default runtime
-  ignores adjacent YAML; intentional overrides require explicit CLI options.
-  On the `farmingdale` branch (with `main` merged in), `dist/farmingdale-stage/factoryprep.exe`
-  (18,656,919 bytes, SHA-256 `4b432bc446bf6de0b23a2385dc1741e37d99ac5108b25c180c23b5f520c37570`)
-  passed the 12-profile copied-EXE smoke suite including Farmingdale positional
-  CSV drop and `DATE_TYPO_CORRECTED` strict/`--allow-warnings` gating (`dist/singlefile/factoryprep.exe`
-  was locked by another Windows process during staging copy). Earlier
-  PTY/Explorer/new-console evidence remains historical; desktop acceptance and
-  source/destination certification stay open. See
+- Verified release: `dist/singlefile/factoryprep.exe`, 18,656,836 bytes (SHA-256
+  `1C15DD8FF2104975AC8D96551000FDC3E77F05EA630FD73C92A5F166B4BB2A71`), rebuilt
+  2026-12-14 on `farmingdale` (with `main` merged in). Standard build produces
+  only this EXE with all 12 profiles and approved corrections embedded,
+  exporting no config folder. Default runtime ignores adjacent YAML; intentional
+  overrides require explicit CLI options. Copied-EXE smoke passes all 12
+  profiles including Farmingdale positional CSV drops (`cp1252` and UTF-8),
+  `DATE_TYPO_CORRECTED` strict/`--allow-warnings` gating, embedded corrections,
+  ignored adjacent config, explicit overrides, native XLS, FAGL grouping and
+  existing routes. Earlier PTY/Explorer/new-console evidence remains historical;
+  desktop acceptance and source/destination certification stay open. See
   [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md) and
   [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md).
 - Reno now assembles the latest complete Sunday-Saturday week from unique actual

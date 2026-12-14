@@ -7,6 +7,7 @@ automation:
 detection:
   filename_patterns:
     - 'farmingdale(?: .+)?'
+    - 'far dailyopenorders(?: .+)?'
 description: Farmingdale open orders - remove Profit Center, normalize 4 MDY date columns and fix 3-digit 2xx year typos
 processor: tabular
 columns:

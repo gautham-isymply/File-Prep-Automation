@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 from factoryprep.cli import app
 from factoryprep.detect import detect_profile
 from factoryprep.engine import run
+from factoryprep.io import SourceError, read_book
 
 FARMINGDALE_48_HEADERS = [
     "Sales Order", "Sales Document Type", "PO#", "Sold-to party", "LOOKUP",
@@ -209,3 +210,28 @@ def test_farmingdale_automatic_drop_works_prompt_free_and_blocks_typos_until_all
     allowed = runner.invoke(app, ["drop", str(typo_src), "--allow-warnings"])
     assert allowed.exit_code == 0, allowed.output
     assert "1 succeeded" in allowed.output
+
+
+def test_farmingdale_reads_cp1252_far_dailyopenorders_csv_with_endash(tmp_path):
+    runner = CliRunner()
+    row = _make_48col_row(**{"Name 1": "Acme \u2013 North"})
+    src = tmp_path / "FAR-DailyOpenOrders (65).csv"
+    with src.open("w", encoding="cp1252", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(FARMINGDALE_48_HEADERS)
+        writer.writerow(row)
+    raw = src.read_bytes()
+    assert b"\x96" in raw
+
+    result = runner.invoke(app, ["drop", str(src)])
+    assert result.exit_code == 0, result.output
+    prepared_csv = next(tmp_path.glob("factoryprep-*/*_farmingdale_prepared.csv"))
+    with prepared_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+        out_rows = list(csv.reader(handle))
+    assert out_rows[1][5] == "Acme \u2013 North"
+    assert src.read_bytes() == raw
+
+    bad_encoding = tmp_path / "bad_bytes.csv"
+    bad_encoding.write_bytes(b"Sales Order,Doc Date\n1,08/07/26\x81\n")
+    with pytest.raises(SourceError, match="text encoding"):
+        read_book(bad_encoding)

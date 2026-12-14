@@ -260,13 +260,14 @@ def smoke(executable: Path) -> None:
             "Status", "Description", "Profit Center", "Original Promise Date",
             "STATUS", "New Target Ship Date",
         ]
-        farm_clean = root / "farmingdale_open_orders.csv"
-        with farm_clean.open("w", newline="", encoding="utf-8") as stream:
+        farm_clean = root / "FAR-DailyOpenOrders (65).csv"
+        with farm_clean.open("w", newline="", encoding="cp1252") as stream:
             writer = csv.writer(stream)
             writer.writerow(farm_headers)
-            writer.writerow(["245905", "08/07/26", "12/01/26", "FIRST DESC",
+            writer.writerow(["245905", "08/07/26", "12/01/26", "FIRST \u2013 DESC",
                              "A", "SECOND DESC", "CAB", "12/31/27", "RTS", ""])
         farm_before = farm_clean.read_bytes()
+        assert b"\x96" in farm_before
         farm_log = command(str(farm_clean), input_text="")
         assert "PREPARED" in farm_log and "1 succeeded" in farm_log
         farm_out = next(root.glob("factoryprep-*/*_farmingdale_prepared.csv"))
@@ -276,7 +277,7 @@ def smoke(executable: Path) -> None:
             "Sales Order", "Doc Date", "Goods Issue Date", "Description",
             "Status", "Description", "Original Promise Date", "STATUS", "New Target Ship Date",
         ]
-        assert farm_rows[1] == ["245905", "08/07/2026", "12/01/2026", "FIRST DESC",
+        assert farm_rows[1] == ["245905", "08/07/2026", "12/01/2026", "FIRST \u2013 DESC",
                                 "A", "SECOND DESC", "12/31/2027", "RTS", ""]
         assert farm_clean.read_bytes() == farm_before
 

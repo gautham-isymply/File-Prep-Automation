@@ -48,7 +48,8 @@ def read_book(path: Path, *, data_only: bool = True,
             workbook.close()
         return SourceBook(path, sheets)
     if extension in {".csv", ".tsv"}:
-        with path.open("r", encoding="utf-8-sig", newline="") as f:
+        text = _read_delimited_text(path)
+        with StringIO(text, newline="") as f:
             sample = f.read(4096)
             f.seek(0)
             try:
@@ -69,6 +70,22 @@ def read_book(path: Path, *, data_only: bool = True,
                 raise SourceError(f"Malformed delimited input: {exc}") from exc
         return SourceBook(path, [RawSheet("CSV", rows)])
     raise SourceError(f"Unsupported input {extension}. Export .xls to .xlsx first.")
+
+
+def _read_delimited_text(path: Path) -> str:
+    """Decode UTF-8/UTF-16 CSV/TSV exports, falling back to Windows-1252 for ANSI SAP/Excel exports."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return raw.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise SourceError(f"Unsupported or unreadable UTF-16 text encoding in {path}: {exc}") from exc
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise SourceError(f"Unsupported or unreadable text encoding in {path}")
 
 
 def _read_xls(path: Path, *, data_only: bool, sheet: str | None) -> SourceBook:
