@@ -4,6 +4,14 @@ A decision is not a work ticket. Keep historical accepted decisions immutable; a
 
 | ADR | Decision |
 |---|---|
+| [ADR-0014](ADR-0014-reno-and-taiwan-calendars.md) | Reno uniquely dated cross-sheet weeks and dual decimal evidence; user-confirmed rolling Taiwan calendar |
+| [ADR-0013](ADR-0013-evidenced-source-policies.md) | Conditional inactive-row/footer rules, approved Core scope, reviewed JZ route and exact-source FAGL month |
+| [ADR-0012](ADR-0012-embedded-default-distribution.md) | Single EXE with embedded profiles/corrections; adjacent YAML ignored unless explicitly selected |
+| [ADR-0011](ADR-0011-automatic-drop-policy.md) | Default prompt-free profile policy, automatic periods/assets/companions, fail-fast drops and configured FAGL grouping |
+| [ADR-0010](ADR-0010-guided-prepare-and-corrections.md) | Share guided terminal prepare/drop, reviewed corrections choice and Rich presentation |
+| [ADR-0009](ADR-0009-guided-drop-resolution.md) | Filename/layout evidence and guided terminal input for drops; other commands stay noninteractive |
+| [ADR-0008](ADR-0008-fail-closed-defaults.md) | Warnings block by default; explicit candidate exceptions, configuration and publication gates |
+| [ADR-0007](ADR-0007-fagl-consolidation.md) | Explicit three-source FAGL consolidation and gated workbook publication |
 | [ADR-0001](ADR-0001-preparation-only.md) | Prepare files only; BW and surrounding operations excluded |
 | [ADR-0002](ADR-0002-profile-pipeline-boundary.md) | YAML profile + limited processing strategies |
 | [ADR-0003](ADR-0003-quality-gate.md) | Failed quality gate never replaces candidate; reviewed overrides only |

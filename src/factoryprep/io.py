@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import csv
+import math
 from copy import copy
 from datetime import date, datetime
+from io import StringIO
 from pathlib import Path
+from struct import error as StructError
 from typing import Any
 from zipfile import BadZipFile
 
@@ -17,21 +20,27 @@ class SourceError(ValueError):
     pass
 
 
-def read_book(path: Path) -> SourceBook:
+def read_book(path: Path, *, data_only: bool = True,
+              sheet: str | None = None) -> SourceBook:
     if not path.is_file():
         raise SourceError(f"Input does not exist: {path}")
     extension = path.suffix.lower()
+    if extension == ".xls":
+        return _read_xls(path, data_only=data_only, sheet=sheet)
     if extension in {".xlsx", ".xlsm"}:
-        # Cached formula values only. No Excel refresh, macros or external links execution.
+        # Cached values by default; FAGL exposes formulas for rejection. Never execute Excel.
         try:
-            workbook = load_workbook(path, data_only=True, read_only=True, keep_links=False)
+            workbook = load_workbook(path, data_only=data_only, read_only=True, keep_links=False)
         except BadZipFile as exc:
             raise SourceError(f"Invalid or damaged Excel workbook: {path}") from exc
         sheets: list[RawSheet] = []
         try:
             for sh in workbook.worksheets:
+                if sheet is not None and sh.title != sheet:
+                    continue
                 rows = [[CellValue(c.value, c.number_format, c.data_type,
-                                   copy(c.fill) if c.fill and c.fill.patternType else None)
+                                   copy(c.fill) if c.fill and c.fill.patternType else None,
+                                   _fill_rgb(c, workbook))
                          for c in row]
                         for row in sh.iter_rows()]
                 sheets.append(RawSheet(sh.title, rows))
@@ -53,10 +62,116 @@ def read_book(path: Path) -> SourceBook:
                     delimiter = csv.Sniffer().sniff(header, delimiters=",;\t|").delimiter
                 except csv.Error:
                     delimiter = "\t" if extension == ".tsv" else ","
-            rows = [[CellValue(v, "General", "s") for v in row]
-                    for row in csv.reader(f, delimiter=delimiter)]
+            try:
+                rows = [[CellValue(v, "General", "s") for v in row]
+                        for row in csv.reader(f, delimiter=delimiter, strict=True)]
+            except csv.Error as exc:
+                raise SourceError(f"Malformed delimited input: {exc}") from exc
         return SourceBook(path, [RawSheet("CSV", rows)])
     raise SourceError(f"Unsupported input {extension}. Export .xls to .xlsx first.")
+
+
+def _read_xls(path: Path, *, data_only: bool, sheet: str | None) -> SourceBook:
+    """Read cached BIFF values without opening Excel or altering the workbook."""
+    import xlrd
+    from openpyxl.styles import PatternFill
+    from xlrd.compdoc import CompDocError
+
+    if not data_only:
+        raise SourceError("Legacy XLS only exposes cached values; formula inspection requires XLSX")
+    try:
+        reader_log = StringIO()
+        book = xlrd.open_workbook(path, formatting_info=True, on_demand=True, logfile=reader_log)
+        sheets = []
+        try:
+            if reader_log.getvalue().strip():
+                raise ValueError(f"Legacy reader warning: {reader_log.getvalue().strip()}")
+            for sh in book.sheets():
+                if sheet is not None and sh.name != sheet:
+                    continue
+                rows = []
+                for row_index in range(sh.nrows):
+                    row = []
+                    for col in range(sh.ncols):
+                        cell = sh.cell(row_index, col)
+                        value, kind = cell.value, "n"
+                        if cell.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
+                            value = None
+                        elif cell.ctype == xlrd.XL_CELL_DATE:
+                            parsed = xlrd.xldate_as_datetime(value, book.datemode)
+                            value, kind = (parsed.time() if value < 1 else parsed), "d"
+                        elif cell.ctype == xlrd.XL_CELL_ERROR:
+                            value, kind = xlrd.error_text_from_code.get(value, "#VALUE!"), "e"
+                        elif cell.ctype == xlrd.XL_CELL_BOOLEAN:
+                            value, kind = bool(value), "b"
+                        elif cell.ctype == xlrd.XL_CELL_TEXT:
+                            kind = "s"
+                        xf = book.xf_list[cell.xf_index]
+                        fmt = book.format_map.get(xf.format_key)
+                        rgb = book.colour_map.get(xf.background.pattern_colour_index)
+                        fill_rgb = ("".join(f"{v:02X}" for v in rgb)
+                                    if rgb and xf.background.fill_pattern == 1 else None)
+                        fill = PatternFill("solid", fgColor=fill_rgb) if fill_rgb else None
+                        row.append(CellValue(value, fmt.format_str if fmt else "General",
+                                             kind, fill, fill_rgb))
+                    rows.append(row)
+                sheets.append(RawSheet(sh.name, rows))
+            if reader_log.getvalue().strip():
+                raise ValueError(f"Legacy reader warning: {reader_log.getvalue().strip()}")
+        finally:
+            book.release_resources()
+        return SourceBook(path, sheets)
+    except (xlrd.XLRDError, CompDocError, StructError, ValueError, IndexError,
+            EOFError, AssertionError, OverflowError, TypeError) as exc:
+        raise SourceError(f"Invalid or unsupported legacy XLS workbook: {path}: {exc}") from exc
+
+
+def _fill_rgb(cell, workbook) -> str | None:
+    """Resolve solid RGB/indexed fills, honoring custom workbook palettes."""
+    fill = cell.fill
+    if not fill or fill.patternType != "solid":
+        return None
+    color = fill.fgColor
+    if color.tint:
+        return None
+    if color.type == "rgb":
+        return color.rgb[-6:].upper()
+    if color.type == "indexed" and 0 <= color.indexed < len(workbook._colors):
+        return workbook._colors[color.indexed][-6:].upper()
+    return None
+
+
+def write_prepared_sheets(sheets: list[Prepared], path: Path) -> None:
+    """Write an explicitly ordered workbook; callers own the publication gate."""
+    if not sheets or len({s.sheet_name for s in sheets}) != len(sheets):
+        raise SourceError("Prepared sheets must be nonempty and uniquely named")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb = Workbook()
+    wb.remove(wb.active)
+    try:
+        for prepared in sheets:
+            sh = wb.create_sheet(prepared.sheet_name)
+            sh.append(prepared.columns)
+            sh.freeze_panes = "A2"
+            for row_number, record in enumerate(prepared.rows, 2):
+                sh.append([_excel_value(record.get(c)) for c in prepared.columns])
+                for column_number, name in enumerate(prepared.columns, 1):
+                    cell = sh.cell(row_number, column_number)
+                    # Identifiers beginning with '=' must remain literal strings.
+                    if isinstance(record.get(name), str):
+                        cell.data_type = "s"
+                    fmt = prepared.number_formats.get(name)
+                    if fmt:
+                        cell.number_format = fmt
+            if prepared.auto_filter:
+                sh.auto_filter.ref = sh.dimensions
+            from openpyxl.utils import get_column_letter
+
+            for index, name in enumerate(prepared.columns, 1):
+                sh.column_dimensions[get_column_letter(index)].width = max(16, len(name) + 2)
+        wb.save(path)
+    finally:
+        wb.close()
 
 
 def read_reference_columns(path: Path, sheet: str | None = None) -> list[str]:
@@ -68,11 +183,22 @@ def read_reference_columns(path: Path, sheet: str | None = None) -> list[str]:
     for row in sh.rows:
         vals = [str(c.value).strip() if c.value is not None else "" for c in row]
         if any(vals):
-            return [v for v in vals if v]
+            while vals and not vals[-1]:
+                vals.pop()
+            if any(not v for v in vals):
+                raise SourceError("Reference header contains a blank column")
+            return vals
     raise SourceError("Reference template contains no header")
 
 
-def write_prepared(prepared: Prepared, path: Path, output_format: str) -> None:
+def write_prepared(prepared: Prepared, path: Path, output_format: str, *,
+                   additional_sheets: list[Prepared] | None = None) -> None:
+    sheets = [prepared, *(additional_sheets or [])]
+    names = [item.sheet_name[:31].lower() for item in sheets]
+    if len(set(names)) != len(names):
+        raise SourceError("Prepared sheet names must be unique")
+    if output_format == "csv" and additional_sheets:
+        raise SourceError("CSV cannot contain additional sheets")
     path.parent.mkdir(parents=True, exist_ok=True)
     row_iter = (
         prepared.positional_rows
@@ -88,23 +214,60 @@ def write_prepared(prepared: Prepared, path: Path, output_format: str) -> None:
                                  for col, val in zip(prepared.columns, values)])
     else:
         wb = Workbook()
-        sh = wb.active
-        sh.title = prepared.sheet_name[:31]
-        sh.append(prepared.columns)
-        sh.freeze_panes = "A2"
-        for values in row_iter:
-            sh.append([_excel_value(val) for val in values])
-        if prepared.auto_filter:
-            sh.auto_filter.ref = sh.dimensions
-        for index, name in enumerate(prepared.columns, 1):
-            fmt = prepared.date_formats.get(name, prepared.number_formats.get(name))
-            if fmt:
-                for row in sh.iter_rows(min_row=2, min_col=index, max_col=index):
-                    row[0].number_format = fmt
-            for row_index, fills in enumerate(prepared.cell_fills, 2):
-                if name in fills:
-                    sh.cell(row_index, index).fill = copy(fills[name])
-        wb.save(path)
+        wb.remove(wb.active)
+        try:
+            for item in sheets:
+                sh = wb.create_sheet(item.sheet_name[:31])
+                sh.append(item.columns)
+                sh.freeze_panes = "A2"
+                item_rows = (
+                    item.positional_rows
+                    if item.positional_rows is not None
+                    else [[record.get(c) for c in item.columns] for record in item.rows]
+                )
+                for values in item_rows:
+                    sh.append([_excel_value(val) for val in values])
+                for row in sh:
+                    for cell in row:
+                        if isinstance(cell.value, str):
+                            cell.data_type = "s"
+                if item.auto_filter:
+                    sh.auto_filter.ref = sh.dimensions
+                for index, name in enumerate(item.columns, 1):
+                    fmt = item.date_formats.get(name, item.number_formats.get(name))
+                    if fmt:
+                        for row in sh.iter_rows(min_row=2, min_col=index, max_col=index):
+                            row[0].number_format = fmt
+                    for row_index, fills in enumerate(item.cell_fills, 2):
+                        if name in fills:
+                            sh.cell(row_index, index).fill = copy(fills[name])
+                if item is not prepared:
+                    _format_supporting_sheet(sh)
+            wb.save(path)
+        finally:
+            wb.close()
+
+
+def _format_supporting_sheet(sh) -> None:
+    """Keep supporting tables readable and their strings literal."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    for cell in sh[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="24465C")
+    for column in sh.columns:
+        width = min(100, max(18, max(len(str(c.value or "")) for c in column) + 2))
+        sh.column_dimensions[get_column_letter(column[0].column)].width = width
+    for row in sh.iter_rows(min_row=2):
+        for cell in row:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
+        # Explicit height: Excel does not reliably auto-fit wrapped cells on load.
+        lines = max(math.ceil(len(str(c.value or "")) / max(
+            1, sh.column_dimensions[c.column_letter].width - 3)) for c in row)
+        sh.row_dimensions[row[0].row].height = max(30, 16 * lines)
 
 
 def _excel_value(value: Any) -> Any:

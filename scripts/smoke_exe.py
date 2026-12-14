@@ -11,6 +11,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import PatternFill
+
 
 def smoke(executable: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="factoryprep-smoke-") as temporary:
@@ -20,10 +23,11 @@ def smoke(executable: Path) -> None:
         env = {key: value for key, value in os.environ.items()
                if key not in {"PYTHONPATH", "PYTHONHOME"}}
 
-        def command(*args: str, expected: int = 0) -> str:
+        def command(*args: str, expected: int = 0, input_text: str | None = None) -> str:
             result = subprocess.run(
                 [str(binary), *args], check=False, cwd=root, env=env, capture_output=True,
                 text=True, encoding="utf-8", errors="replace", timeout=60,
+                input=input_text,
             )
             if result.returncode != expected:
                 raise AssertionError(f"{args}: exit {result.returncode}\n"
@@ -33,7 +37,7 @@ def smoke(executable: Path) -> None:
         assert "prepare" in command("--help")
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
-                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "farmingdale")
+                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -45,19 +49,34 @@ def smoke(executable: Path) -> None:
         assert "PREPARED" in command("prepare", "--profile", "sgp", "--input",
                                      str(sources[0]), "--strict", "--week-ending", "2026-03-14")
         for _ in range(2):
-            assert "2 succeeded; 0 failed" in command(*map(str, sources))
+            assert "2 succeeded; 0 failed" in command(*map(str, sources), "--week-ending", "2026-03-14")
         assert len(list(root.glob("factoryprep-*/*_quality.json"))) == 4
-        assert "1 succeeded; 1 failed" in command(
-            "drop", str(root / "missing.csv"), str(sources[0]), expected=2,
+        assert "0 succeeded; 1 failed; later files/jobs not processed" in command(
+            "drop", str(root / "missing.csv"), str(sources[0]), "--week-ending", "2026-03-14", expected=2,
         )
         bad = root / "bad.csv"
         bad.write_text("DATE,NORM,OT\n20260314,-8,2\n", encoding="utf-8")
-        assert "FAILED" in command(str(bad), expected=2)
+        assert "FAILED" in command(str(bad), "--week-ending", "2026-03-14", expected=2)
         assert "FAILED" in command("validate", "--profile", "sgp", "--input",
                                    str(bad), expected=2)
         assert [source.read_bytes() for source in sources] == original
+        legacy = root / "sgp_legacy.xls"
+        shutil.copy2(Path(__file__).resolve().parents[1] / "tests/fixtures/synthetic_sgp.xls", legacy)
+        legacy_before = legacy.read_bytes()
+        assert "PREPARED" in command(str(legacy), input_text="")
+        assert legacy.read_bytes() == legacy_before
         reports = [json.loads(p.read_text()) for p in root.glob("factoryprep-*/*_quality.json")]
         assert {r["status"] for r in reports} == {"PREPARED", "FAILED"}
+
+        guided = root / "Attendance 8 - 14 Mar 2026.csv"
+        guided.write_bytes(sources[0].read_bytes())
+        assert "Please try again" in command(str(guided), "--interactive",
+                                              input_text="2026-03-15\n2026-03-14\n")
+        assert "PREPARED" in command(str(guided), "--no-interactive", input_text="")
+        assert "Drop cancelled" in command(str(guided), "--interactive", expected=2, input_text="")
+        assert "Drop cancelled" in command(str(guided), "--interactive", expected=2, input_text="cancel\n")
+        assert "1 succeeded; 0 failed; 1 skipped" in command(
+            str(guided), str(sources[1]), "--interactive", input_text="skip\n2026-03-14\n", expected=2)
 
         gbr = root / "ambiguous-gbr.csv"
         gbr.write_text("DATEIN,DATEOUT,REGHOURS,O1HOURS,O2HOURS\n14/03/2026,14/03/2026,0.5,0,0\n")
@@ -77,6 +96,7 @@ def smoke(executable: Path) -> None:
             source.write_text("Cost_Center,Pay_Date,Location,Pay_Category,Normal\n"
                               f"{code},03/14/2026,{location},Reg,8\n"
                               f"{code},03/14/2026,{location},OT 1.5,2\n", encoding="utf-8")
+            assert profile in command("detect", "--input", str(source))
             assert "EXTERNAL_REFRESH_NOT_PERFORMED" in command("validate", "--profile", profile,
                                                                  "--input", str(source), expected=2)
             attestation = root / f"{profile}-evidence.yaml"
@@ -93,9 +113,187 @@ def smoke(executable: Path) -> None:
         assert "RECONCILED" in command("reconcile", "--group", "us", "--component", str(components[0]),
                                      "--component", str(components[1]), "--output", str(combined))
         assert json.loads(combined.read_text())["paid_hours"] == 16
-        print("PASS standalone EXE: help, 11 embedded profiles, prepare, validate, repeated "
+
+        jz = root / "Labor In Plant Support 2026 WK 8.xlsx"
+        wb = Workbook()
+        sh = wb.active
+        sh.title = "Markup Calc - Payroll In 2026"
+        sh["A6"], sh["A7"], sh["I7"] = "Invoiced 2026", "week hrs", 8
+        categories = ["Starline", "Cables", "Fibra", "Connectors", "Servertech"]
+        for name, row in zip(categories, [9, 13, 17, 21, 25]):
+            sh.cell(row, 1, f"Direct Hours ({name})")
+            sh.cell(row + 1, 1, "OT")
+            sh.cell(row, 9, 100)
+            sh.cell(row + 1, 9, 2)
+        wb.save(jz)
+        wb.close()
+        assert "jz" in command("detect", "--input", str(jz))
+        assert "PREPARED" in command(str(jz), "--interactive", "--allow-warnings",
+                                      input_text="2026-02-28\n")
+        jz_report = next(root.glob("factoryprep-*/*_jz_prepared_quality.json"))
+        assert json.loads(jz_report.read_text())["diagnostics"]["paid_total"] == 500
+
+        import yaml
+
+        ccb = root / "ccb.xlsx"
+        wb = Workbook()
+        wb.active.title = "FTE"
+        wb.active.append(["Row Labels", "Dept", "Sum of Reg Hr", "Sum of OT1.5 Hr",
+                          "Sum of OT2 Hr", "Sum of Total Hr", "Plant"])
+        wb.active.append(["01/07/2026", "3600171000", 65.75, 0, 0, 75.75, "3617"])
+        wb.save(ccb)
+        wb.close()
+        original_ccb = ccb.read_bytes()
+        corrections = root / "approved corrections.yaml"
+        corrections.write_text(yaml.safe_dump({"corrections": [{
+            "profile": "ccb", "match": {"Row Labels": "2026-01-07", "Plant": "3617",
+                                         "Dept": "3600171000"},
+            "column": "Sum of Reg Hr", "expected_old": 65.75, "new_value": 75.75,
+        }]}), encoding="utf-8")
+        assert "APPROVED_CORRECTION" in command(
+            "prepare", "--profile", "ccb", "--input", str(ccb), "--interactive",
+            input_text=f'2026-01-10\n"{corrections}"\n')
+        wb = load_workbook(root / "ccb_ccb_prepared.xlsx", read_only=True)
+        assert wb.active["C2"].value == 75.75
+        wb.close()
+        assert "1 succeeded" in command(str(ccb), "--interactive",
+                                         input_text=f'2026-01-10\n"{corrections}"\n')
+        assert ccb.read_bytes() == original_ccb
+        config = root / "reviewed profiles"
+        config.mkdir()
+        ccb_spec = yaml.safe_load(command("describe", "ccb"))
+        ccb_spec["source_sheet"] = "Temp"
+        (config / "ccb.yaml").write_text(yaml.safe_dump(ccb_spec), encoding="utf-8")
+        wb = load_workbook(ccb)
+        wb.copy_worksheet(wb.active).title = "Temp"
+        wb.save(ccb)
+        wb.close()
+        configured = command("prepare", "--profile", "ccb", "--input", str(ccb),
+                             "--config-dir", str(config), "--interactive", "--overwrite",
+                             input_text=f'2026-01-10\n"{corrections}"\n')
+        assert "Choose worksheet" not in configured
+        audit = json.loads((root / "ccb_ccb_prepared_quality.json").read_text())
+        assert audit["source_sheet"] == "Temp"
+        assert audit["diagnostics"]["input_resolution"]["origins"]["sheet"] == "config"
+
+        # Bare EXE drop: bundled CCB scope, inferred period and packaged corrections,
+        # with EOF on stdin and no adjacent repository/config/asset directories.
+        auto_ccb = root / "2026 DSR Time Data v2.xlsx"
+        wb = load_workbook(ccb)
+        wb["FTE"].title = "CCB 2026 FTE Data"
+        wb["Temp"].title = "CCB 2026 Temp Data"
+        wb.save(auto_ccb)
+        wb.close()
+        original_auto = auto_ccb.read_bytes()
+        auto_log = command(str(auto_ccb), input_text="")
+        assert "APPROVED_CORRECTION" in auto_log
+        assert "Choose worksheet" not in auto_log and "Path to" not in auto_log
+        auto_report = next(root.glob("factoryprep-*/*v2_ccb_prepared_quality.json"))
+        audit = json.loads(auto_report.read_text())
+        assert audit["source_sheet"] == "CCB 2026 Temp Data"
+        assert audit["diagnostics"]["input_resolution"]["week_ending"] == "2026-01-10"
+        assert audit["diagnostics"]["input_resolution"]["origins"]["overrides"] == "config_asset"
+        assert auto_ccb.read_bytes() == original_auto
+
+        fagl_spec = yaml.safe_load(command("describe", "fagl"))
+        entries = []
+        for code, currency in [("3600", "USD"), ("5600", "EUR"), ("7600", "TWD")]:
+            source = root / f"{code}.xlsx"
+            wb = Workbook()
+            sh = wb.active
+            sh.title = "Raw"
+            sh.append(fagl_spec["source_headers"])
+            sh.append(["0131000", "0001", code + "01", "03000", "", "001-ABC", "",
+                       "10", currency, 1.235, 1.235, 0, 0, 0, "", "PDU", "PAC"])
+            for account, color in [("0131000", "FFFF99"), ("", "FFFF00")]:
+                sh.append([account, "", "", "", "", "", "", "", currency,
+                           1.235, 1.235, 0, 0, 0, "", "", ""])
+                sh.cell(sh.max_row, 1).fill = PatternFill("solid", fgColor=color)
+            wb.save(source)
+            wb.close()
+            entries.append({"company": code, "input": source.name, "sheet": "Raw"})
+        manifest = root / "fagl-run.yaml"
+        manifest.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+        output = root / "FAGL_MM_RECON.xlsx"
+        before = {e["input"]: hashlib.sha256((root / e["input"]).read_bytes()).hexdigest() for e in entries}
+        assert "PREPARED" in command("prepare-fagl", "--manifest", str(manifest),
+                                     "--year-month", "202611", "--output", str(output))
+        wb = load_workbook(output, read_only=True)
+        assert wb.sheetnames == ["3600", "5600", "7600"]
+        assert all(sh["H2"].value == 1.235 and sh["H2"].number_format == "0.00" for sh in wb)
+        wb.close()
+        assert before == {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in before}
+
+        # Monthly drop uses one-time profile month/sheet settings and groups siblings.
+        fagl_profiles = root / "monthly profiles"
+        fagl_profiles.mkdir()
+        fagl_spec["automation"]["source_sheet"] = "Raw"
+        fagl_spec["automation"]["year_month"] = "202611"
+        (fagl_profiles / "fagl.yaml").write_text(yaml.safe_dump(fagl_spec), encoding="utf-8")
+        assert "1 succeeded" in command(str(root / "3600.xlsx"), str(root / "5600.xlsx"),
+                                         str(root / "7600.xlsx"), "--config-dir", str(fagl_profiles),
+                                         input_text="")
+
+        # Adjacent config is ignored by default; overrides require explicit CLI opt-in.
+        descriptions = {profile: command("describe", profile) for profile in profiles}
+        external = root / "config/profiles"
+        external.mkdir(parents=True)
+        for profile in profiles:
+            (external / f"{profile}.yaml").write_text(descriptions[profile], encoding="utf-8")
+        external_ccb = yaml.safe_load((external / "ccb.yaml").read_text())
+        external_ccb["automation"]["sheet_pattern"] = "Portable Temp"
+        (external / "ccb.yaml").write_text(yaml.safe_dump(external_ccb), encoding="utf-8")
+        shutil.copy2(corrections, external.parent / "approved_corrections.yaml")
+        embedded_log = command(str(auto_ccb), input_text="")
+        assert "CCB 2026 Temp Data" in embedded_log and "APPROVED_CORRECTION" in embedded_log
+        wb = load_workbook(auto_ccb)
+        wb["CCB 2026 Temp Data"].title = "Portable Temp"
+        wb.save(auto_ccb)
+        wb.close()
+        assert "sheet_pattern" in command(str(auto_ccb), input_text="", expected=2)
+        external_log = command(str(auto_ccb), "--config-dir", str(external), input_text="")
+        assert "Portable Temp" in external_log and "APPROVED_CORRECTION" in external_log
+
+        # Farmingdale: bare EXE drop, Profit Center removal, positional duplicates, and 2xx typo gate.
+        farm_headers = [
+            "Sales Order", "Doc Date", "Goods Issue Date", "Description",
+            "Status", "Description", "Profit Center", "Original Promise Date",
+            "STATUS", "New Target Ship Date",
+        ]
+        farm_clean = root / "farmingdale_open_orders.csv"
+        with farm_clean.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(farm_headers)
+            writer.writerow(["245905", "08/07/26", "12/01/26", "FIRST DESC",
+                             "A", "SECOND DESC", "CAB", "12/31/27", "RTS", ""])
+        farm_before = farm_clean.read_bytes()
+        farm_log = command(str(farm_clean), input_text="")
+        assert "PREPARED" in farm_log and "1 succeeded" in farm_log
+        farm_out = next(root.glob("factoryprep-*/*_farmingdale_prepared.csv"))
+        with farm_out.open("r", encoding="utf-8-sig", newline="") as stream:
+            farm_rows = list(csv.reader(stream))
+        assert farm_rows[0] == [
+            "Sales Order", "Doc Date", "Goods Issue Date", "Description",
+            "Status", "Description", "Original Promise Date", "STATUS", "New Target Ship Date",
+        ]
+        assert farm_rows[1] == ["245905", "08/07/2026", "12/01/2026", "FIRST DESC",
+                                "A", "SECOND DESC", "12/31/2027", "RTS", ""]
+        assert farm_clean.read_bytes() == farm_before
+
+        farm_typo = root / "farmingdale_typo.csv"
+        with farm_typo.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(farm_headers)
+            writer.writerow(["263833", "5/7/226", "12/04/26", "D1",
+                             "B", "D2", "CON", "5/13/226", "ON TRACK", "12/03/26"])
+        assert "DATE_TYPO_CORRECTED" in command(str(farm_typo), expected=2, input_text="")
+        assert "PREPARED" in command(str(farm_typo), "--allow-warnings", input_text="")
+        print("PASS standalone EXE: help, 12 embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
-              "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit")
+              "interactive retry/cancel/EOF/skip, noninteractive no-hang, filename detection, "
+              "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit, "
+              "CCB embedded corrections, ignored adjacent config, explicit config opt-in, JZ weekly matrix, "
+              "FAGL command/automatic drops, Farmingdale positional CSV/typo gate, native XLS and fail-fast ordering")
 
 
 if __name__ == "__main__":

@@ -2,50 +2,94 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
-from .config import load_overrides, load_profile
+from .config import load_overrides, load_profile, profiles_directory
 from .detect import detect_profile
 from .io import read_book, read_reference_columns, write_prepared
 from .models import Context, Prepared, RunReport
 from .pipelines.jz import prepare_jz, prepare_raw_jz, prepare_weekly_jz
-from .pipelines.reno import choose_reno_sheet, prepare_reno
+from .pipelines.reno import MissingWeekDates, choose_reno_sheet, prepare_reno, prepare_reno_calendar
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
+from .safety import file_hash, publish, same_path, temporary_path, write_json
+from .validation import build_validation_sheet
 
 
 def run(profile: str, source: Path, output: Path | None = None,
         config_dir: Path | None = None, sheet: str | None = None,
         week_ending: date | None = None, reference: Path | None = None,
-        overrides: Path | None = None, strict: bool = False,
-        validate_only: bool = False, report_path: Path | None = None) -> RunReport:
+        overrides: Path | None = None, strict: bool = True,
+        validate_only: bool = False, report_path: Path | None = None,
+        overwrite: bool = False, protected_paths: list[Path] | None = None,
+        input_resolution: dict | None = None) -> RunReport:
+    if any(type(flag) is not bool for flag in (strict, validate_only, overwrite)):
+        raise ValueError("strict, validate_only and overwrite must be booleans")
+    if week_ending is not None and type(week_ending) is not date:
+        raise ValueError("week_ending must be a date")
     source = Path(source)
     if profile == "auto":
         profile = detect_profile(source, config_dir, sheet)
     spec = load_profile(profile, config_dir)
+    if spec.get("processor") == "fagl":
+        raise ValueError("FAGL requires prepare-fagl with a three-company manifest")
+    if sheet is None:
+        sheet = spec.get("source_sheet")
     fmt = spec.get("output", {}).get("format", "xlsx")
     target = output or source.with_name(f"{source.stem}_{profile}_prepared.{fmt}")
     report_file = report_path or target.with_name(target.stem + "_quality.json")
     result = RunReport(profile, str(source))
-    if report_file.resolve() in {source.resolve(), target.resolve()}:
-        raise ValueError("Report must differ from source and candidate output")
+    resolution = deepcopy(input_resolution) if input_resolution is not None else None
+    if resolution is not None:
+        result.diagnostics["input_resolution"] = resolution
+    profile_path = (config_dir or profiles_directory()) / f"{profile}.yaml"
+    protected = [source, profile_path, *(protected_paths or [])]
+    protected.extend(p for p in (reference, overrides) if p is not None)
+    if any(same_path(report_file, p) for p in [*protected, target]):
+        raise ValueError("Report must differ from all inputs and candidate output")
+    # A safe report can describe an invalid output path; no protected input is written.
+    unsafe_output = any(same_path(target, p) for p in protected)
+    tmp = None
     try:
+        hashes = {p: file_hash(p) for p in (source, profile_path, reference, overrides) if p}
+        if resolution is not None:
+            expected = {source: resolution["source_sha256"],
+                        profile_path: resolution["profile_sha256"]}
+            if overrides:
+                expected[overrides] = resolution["overrides_sha256"]
+            if any(hashes[p] != digest for p, digest in expected.items()):
+                raise ValueError("Source, profile or evidence changed after input selection; retry the file")
         ctx = Context(spec, week_ending, sheet, load_overrides(overrides), strict, reference)
+        corrections = ctx.overrides.get("corrections", [])
+        if any(fix["profile"] != profile for fix in corrections):
+            result.add("ERROR", "UNUSED_CORRECTION", "Every supplied correction must target this profile")
+        if unsafe_output:
+            result.add("ERROR", "IN_PLACE_OVERWRITE", "Output must differ from every input/evidence path")
+        if target.exists() and not overwrite and not validate_only and not unsafe_output:
+            result.add("ERROR", "OUTPUT_EXISTS", "Choose a fresh output or explicitly allow overwrite")
+        if not strict:
+            result.add("INFO", "WARNINGS_ALLOWED", "Operator explicitly allowed warnings for this candidate")
         if target.suffix.lower() != f".{fmt}":
             result.add("ERROR", "OUTPUT_EXTENSION_MISMATCH",
                        f"Profile creates {fmt.upper()}; output path must end in .{fmt}")
         if week_ending and week_ending.weekday() != 5:
             result.add("ERROR", "INVALID_WEEK_END", "Global week-ending must be a Saturday")
-        if spec.get("source_schema_status") == "provisional":
-            result.add("WARNING", "PROVISIONAL_SOURCE_SCHEMA",
-                       "Profile retains provisional source certification status; "
-                       "review source/template evidence and configured mappings.")
-        import hashlib
-        source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+        source_hash = hashes[source]
         book = read_book(source)
-        if hashlib.sha256(source.read_bytes()).hexdigest() != source_hash:
+        if file_hash(source) != source_hash:
             raise ValueError("Source changed while being read; retry with a stable export")
         refresh = ctx.overrides.get("source_evidence")
+        weekly = spec.get("weekly_source")
+        use_weekly = bool(spec.get("processor") == "jz" and spec.get("source_mode") != "raw_cells" and weekly and (
+            not sheet or sheet == weekly["sheet"]
+        ) and any(s.name == weekly["sheet"] for s in book.sheets))
+        schema_status = weekly.get("source_schema_status", spec.get("source_schema_status")) if use_weekly else spec.get("source_schema_status")
+        if schema_status == "provisional":
+            result.add("WARNING", "PROVISIONAL_SOURCE_SCHEMA",
+                       "Selected source route retains a provisional contract; review source/template evidence and mapping.")
+        if corrections and spec.get("processor") == "reno":
+            result.add("ERROR", "UNSUPPORTED_CORRECTION", "This extraction route does not apply row corrections")
         if spec.get("external_refresh"):
             if refresh and refresh["sha256"].lower() == source_hash:
                 result.add("INFO", "EXTERNAL_REFRESH_ATTESTED",
@@ -58,17 +102,16 @@ def run(profile: str, source: Path, output: Path | None = None,
                        "supply an already refreshed export")
         if spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":
             prepared = prepare_raw_jz(book.sheets, ctx, result)
-        elif spec.get("processor") == "jz" and spec.get("weekly_source") and (
-            not sheet or sheet == spec["weekly_source"]["sheet"]
-        ) and any(
-            s.name == spec["weekly_source"]["sheet"] for s in book.sheets
-        ):
+        elif use_weekly:
             prepared = prepare_weekly_jz(book.sheets, ctx, result)
         elif spec.get("processor") == "reno":
-            selected, index, dates = choose_reno_sheet(book.sheets, ctx)
-            result.source_sheet = selected.name
-            result.rows_in = max(0, len(selected.rows) - index - 1)
-            prepared = prepare_reno(selected, index, dates, ctx, result)
+            if spec.get("timecard", {}).get("combine_sheets"):
+                prepared = prepare_reno_calendar(book.sheets, ctx, result)
+            else:
+                selected, index, dates = choose_reno_sheet(book.sheets, ctx)
+                result.source_sheet = selected.name
+                result.rows_in = max(0, len(selected.rows) - index - 1)
+                prepared = prepare_reno(selected, index, dates, ctx, result)
         else:
             selected, index = select_tabular_sheet(book.sheets, ctx, result)
             result.source_sheet = selected.name
@@ -78,11 +121,19 @@ def run(profile: str, source: Path, output: Path | None = None,
         result.rows_out = len(prepared.rows)
         result.columns_out = prepared.columns
         result.diagnostics = prepared.diagnostics
+        if use_weekly:
+            result.diagnostics["source_schema_policy"] = {"route": "weekly_source", "status": schema_status,
+                                                         "year": weekly["year"]}
+        if resolution is not None:
+            result.diagnostics["input_resolution"] = resolution
+        result.diagnostics["quality_policy"] = {"warnings_block": strict}
         result.diagnostics["source_sha256"] = source_hash
         if spec.get("external_refresh"):
             result.diagnostics["refresh_evidence"] = refresh if refresh and refresh["sha256"].lower() == source_hash else None
         if not prepared.rows:
             result.add("ERROR", "EMPTY_OUTPUT", "No usable rows in prepared output")
+        if reference and prepared.columns:
+            expected = read_reference_columns(reference)
         if reference and prepared.columns:
             expected = read_reference_columns(reference)
             _validate_reference(
@@ -91,30 +142,38 @@ def run(profile: str, source: Path, output: Path | None = None,
                 result,
                 allow_duplicates=bool(spec.get("columns", {}).get("allow_duplicate_headers", False)),
             )
+            result.columns_out = prepared.columns
+        # A report containing nonfinite totals is not usable evidence. Check before publication.
+        try:
+            json.dumps(result.as_dict(), default=str, allow_nan=False)
+        except ValueError:
+            result.diagnostics = {"quality_policy": {"warnings_block": strict},
+                                  "source_sha256": source_hash}
+            result.add("ERROR", "INVALID_DIAGNOSTICS", "Nonfinite diagnostic totals were discarded")
         blocked = bool(result.errors or (strict and result.warnings))
-        if blocked and target.exists() and source.resolve() != target.resolve():
-            result.add("WARNING", "PREVIOUS_OUTPUT_REMAINS",
-                       f"Old output at {target} was NOT replaced; do not treat it as this run's result")
         if not blocked and not validate_only:
-            if source.resolve() == target.resolve():
-                result.add("ERROR", "IN_PLACE_OVERWRITE", "Input and output must be different paths")
-            else:
-                tmp = target.with_name(f".{target.stem}.tmp{target.suffix}")
-                try:
-                    write_prepared(prepared, tmp, fmt)
-                    tmp.replace(target)
-                    result.output_path = str(target)
-                finally:
-                    if tmp.exists():
-                        tmp.unlink()
+            tmp = temporary_path(target)
+            extra_sheets = [build_validation_sheet(ctx, result)] if spec.get(
+                "output", {}).get("validation_sheet", False) else []
+            write_prepared(prepared, tmp, fmt, additional_sheets=extra_sheets)
+        for path, digest in hashes.items():
+            if file_hash(path) != digest:
+                raise ValueError(f"Input/evidence changed during preparation: {path}")
+        if not blocked and not validate_only:
+            publish(tmp, target, overwrite)
+            result.output_path = str(target)
         result.status = "FAILED" if result.errors or (strict and result.warnings) else (
             "VALIDATED" if validate_only else "PREPARED")
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        result.add("ERROR", "PREPARATION_FAILURE", str(exc))
+        result.add("ERROR", "MISSING_WEEK_DATES" if isinstance(exc, MissingWeekDates) else "PREPARATION_FAILURE", str(exc))
         result.status = "FAILED"
     finally:
-        report_file.parent.mkdir(parents=True, exist_ok=True)
-        report_file.write_text(json.dumps(result.as_dict(), indent=2, default=str), encoding="utf-8")
+        if tmp:
+            tmp.unlink(missing_ok=True)
+        if result.status == "FAILED" and target.exists() and not unsafe_output:
+            result.add("WARNING", "PREVIOUS_OUTPUT_REMAINS",
+                       f"Old output at {target} was NOT replaced; do not treat it as this run's result")
+        write_json(report_file, result.as_dict())
     return result
 
 
@@ -146,16 +205,27 @@ def _validate_reference(
         prepared.columns = expected
 
 
-def format_report(r: RunReport) -> str:
+def format_report(r: RunReport, *, concise: bool = False) -> str:
     lines = [f"[{r.status}] {r.profile} | source: {r.input_path}",
              (f"Sheet: {r.source_sheet or '?'} | rows: {r.rows_in} -> {r.rows_out} | "
               f"errors: {r.errors} | warnings: {r.warnings}")]
     if r.output_path:
         lines.append(f"Output: {r.output_path}")
-    for issue in r.issues[:30]:
+    issues = r.issues
+    limit = 30
+    if concise:
+        issues = [i for level in ("ERROR", "WARNING") for i in r.issues if i.severity == level]
+        issues += [i for i in r.issues if i.code in {
+            "APPROVED_CORRECTION", "WARNINGS_ALLOWED", "EXTERNAL_REFRESH_ATTESTED"}]
+        limit = 8
+    for issue in issues[:limit]:
         location = f" (row {issue.row}, {issue.column})" if issue.row else (
             f" ({issue.column})" if issue.column else "")
         lines.append(f"  {issue.severity}: {issue.code}{location}: {issue.message}")
-    if len(r.issues) > 30:
-        lines.append(f"  ... {len(r.issues) - 30} further issues in JSON report")
+    if len(issues) > limit:
+        lines.append(f"  ... {len(issues) - limit} further issues in JSON report")
+    if concise:
+        count = sum(i.severity == "INFO" for i in r.issues)
+        if count:
+            lines.append(f"  Audit: {count} informational event(s) recorded in JSON report")
     return "\n".join(lines)

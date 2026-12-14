@@ -1,80 +1,235 @@
 # Current state / agent resume checkpoint
 
-**2026-12-03 Farmingdale workflow addition:** Added `farmingdale` profile (`config/profiles/farmingdale.yaml` and mirrored `src/factoryprep/profiles/farmingdale.yaml`) per user-provided manual step screenshots and 48-column SAP open-orders reference CSV. Implemented opt-in `columns.allow_duplicate_headers` (`Prepared.positional_rows`) to preserve non-rule positional duplicates (`Description` twice, `Status` and `STATUS`) while still blocking duplicate rule/date/drop columns, plus opt-in `dates[].fix_3digit_year_2xx` to auto-correct `M/D/2xx` typos (e.g., `5/13/226` → `5/13/2026`) with `WARNING: DATE_TYPO_CORRECTED`. Outputs normalized `.csv` with `Profit Center` removed (47 columns). See [EP-0011](../exec-plans/active/EP-0011-farmingdale-load.md) and [Farmingdale runbook](../processes/farmingdale.md). Downstream destination schema acceptance remains open (TD-001); Windows EXE has not been rebuilt yet.
+**As of:** 2026-12-14. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**Scope:** local source-file preparation and quality reports with Python + uv.
+No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
+**Assurance:** synthetic regression coverage plus the local sample comparisons
+below; no workflow has documented production/destination certification.
+Historical checkpoints and exact commands remain in the append-only
+[execution log](EXECUTION_LOG.md); this page describes the current state only.
 
-**2026-12-01 JZ template implementation:** user-designated template resolves direct
-hours as Paid and next-row OT separately; its week 8 anchor determines week 46
-as 2026-11-15 through 2026-11-21. Optional 2026 weekly extraction implemented
-with guarded labels/year/week and provenance; staging/raw cells retained.
-JZ output now matches `Profitcenter`, numeric codes, full plant names and date
-formats. Real week 8 comparison: 48/48 values/types and 40/40 data-cell formats
-match; week 46 prepared five rows, Paid 18717.99 / OT 69.00. Sources unchanged.
-Full suite **571 passed, 2 skipped in 18.31s**; Ruff and docs checker PASS
-(60 Markdown files / 10 mirrored profiles). See
-[EP-0010](../exec-plans/completed/EP-0010-jz-template.md). Provisional certification
-warning remains; no downstream operational certification or EXE rebuild.
+## Implemented behavior
 
-**2026-11-30 JZ source review:** Received WK46 workbook inspected read-only;
-five direct groups total 18717.99 plus 69.00 OT, matching source direct-total
-formula at 18786.99. Bundled JZ prep fails raw weekly-matrix header selection.
-Paid Hours definition and exact week-calendar dates await confirmation; no profile
-or runtime changes and no prepared output. [Evidence](../quality/JZ_WK46_REVIEW.md).
-TD-003 remains blocked; no production certification.
+- Twelve byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+  `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`.
+- Four processing strategies: nine tabular profiles (including `farmingdale`
+  open orders with positional duplicate passthrough and opt-in `2xx` year-typo
+  audit warnings), Reno timecards, JZ category/weekly extraction, and monthly
+  FAGL consolidation. See the [process index](../processes/index.md) and
+  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md) for exact
+  contracts and tests.
+- CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
+  `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
+  drop adapter, which maps configured siblings/month into the same consolidator.
+  Generic detection/single-file prepare/batch do not consolidate it.
+- Errors and warnings block new output by default; explicit warning exceptions are audited. Existing candidates require explicit overwrite. Source workbooks
+  remain read-only. Reports record source hashes and diagnostic provenance.
+  Ordinary reconciliation filters do not delete output rows; explicit exclusions do.
+- Generic `--reference` checks column names/order only. FAGL's optional same-period
+  reference compares all company tabs, headers, row order, values and numeric/text
+  types, reporting stock-format differences separately.
+- Reviewed row-keyed corrections, explicit duration units, audited table boundaries,
+  weekly diagnostics, Dayforce exact-code matching/hash-bound refresh attestations,
+  Taiwan continuity checks, and US/CBG combined source-audit reports are implemented.
+- CBG Core/SSI XLSX outputs append `Validation`: existing source metric values,
+  row counts, readable filters, period/scope, source hash and issues. Missing
+  checks are blank/UNAVAILABLE; unconfirmed or unscoped values are PROVISIONAL.
+  These are generated snapshots; regenerate after detail edits. See
+  [EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md).
+- Default prepare/drop never ask for processing inputs. Twelve mirrored
+  automation policies resolve sheets, periods and correction/evidence locations;
+  ambiguity fails without fallback. CCB defaults to Temp/latest source week and
+  the packaged user-designated corrections file; CBG runs configured companions;
+  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale uses
+  unique-sheet layout/filename detection with `period: {strategy: none}`. Dayforce evidence and
+  FAGL month remain explicit contracts. The known November source set has an
+  exact three-hash embedded month binding; unknown exports cannot reuse it.
+  Rich logs prioritize causes; the first failed automatic job stops later work.
+  Guided operation remains explicit --interactive only. See
+  [readiness audit](../quality/DROP_READINESS.md) and
+  [EP-0016](../exec-plans/completed/EP-0016-prompt-free-drops.md).
+- Native cached XLS values/types/formats are read-only via xlrd; damaged inputs
+  and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
+  actual rows are retained. GBR's blank inactive clock-outs stay blank only when
+  all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
+- Verified release: `dist/singlefile/factoryprep.exe`, 18,083,239 bytes, built
+  2026-12-14 with the SGP and Core fixes (11-profile baseline prior to
+  Farmingdale merge). Standard build produces only this EXE with all embedded
+  profiles and approved corrections, exporting no config folder. Default runtime
+  ignores adjacent YAML; intentional overrides require explicit CLI options.
+  On the `farmingdale` branch (with `main` merged in), `dist/farmingdale-stage/factoryprep.exe`
+  (18,656,919 bytes, SHA-256 `4b432bc446bf6de0b23a2385dc1741e37d99ac5108b25c180c23b5f520c37570`)
+  passed the 12-profile copied-EXE smoke suite including Farmingdale positional
+  CSV drop and `DATE_TYPO_CORRECTED` strict/`--allow-warnings` gating (`dist/singlefile/factoryprep.exe`
+  was locked by another Windows process during staging copy). Earlier
+  PTY/Explorer/new-console evidence remains historical; desktop acceptance and
+  source/destination certification stay open. See
+  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md) and
+  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md).
+- Reno now assembles the latest complete Sunday-Saturday week from unique actual
+  date columns across sheets, using contiguous header interpretation and unique
+  decimal dot/comma parsing. Taiwan uses the user-confirmed rolling source span
+  with Sundays excluded from required dates. No source dates/hours are invented.
+  See [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md).
 
-**2026-11-30 merge readiness:** Integrated latest `main` into `gbr`, retaining both GBR output-contract and SGP blank-hours changes. Fixed SGP diagnostic sums to honor `allow_blank`, preserve blank output cells and count `blank_rows`. Required checks: `uv run pytest -q` **550 passed, 2 skipped in 22.21s**; docs checker **PASS** (58 Markdown files / 10 mirrored profiles); Ruff **PASS**. Synthetic verification only.
+## Verified local sample evidence
 
-**2026-11-27 GBR output contract:** [EP-0009](../exec-plans/active/EP-0009-gbr-output-contract.md)
-implements source header/order preservation (including angle brackets), numeric
-REG/O1/O2 display `0.00` without stored-value rounding, and bracketed department/job
-diagnostic mappings. DATEIN/DATEOUT remain date cells displayed `yyyymmdd`.
-Nine new synthetic GBR tests cover CSV/XLSX exact cells, weekly totals, retained
-diagnostic exclusions, source hashes, explicit-decimal repeat preparation and failures.
-Full suite **549 passed in 31.77s**; Ruff PASS; docs checker PASS (58 Markdown files /
-10 mirrored profiles). Reproduce the three-row synthetic example with
-`uv run python scripts/example_gbr.py`. No raw GBR export or approved prepared
-workbook was supplied; exact real-output acceptance remains open (TD-001/TD-004).
-Manual image13 contains errors and is not a numeric golden fixture. EXE was not rebuilt.
+| Flow | Implemented/local evidence | Remaining acceptance |
+|---|---|---|
+| FAGL | November 2026: 16833 / 665 / 8224 detail rows for 3600 / 5600 / 7600; 13 summary exclusions; all 231498 reference data-cell values/types match. Independent saved-file check covers 231525 cells including headers, all stock formats `0.00`, per-currency totals and unchanged source/reference/manifest hashes. | Approved sanitized real-layout fixture and receiving-schema/operational acceptance; TD-024 / EP-0011. |
+| JZ | Received 2026 weekly matrix supported; direct hours are Paid and next-row OT is separate. Week 8 template: 48/48 values/types, 40/40 data formats match. Week 46: five rows, Paid 18717.99 / OT 69.00. | Sanitized golden and operational acceptance; other years need reviewed mapping. TD-003 / EP-0001. |
+| CBG | November 21 inspected configs: Core 272 rows / 14 columns, SSI 8 / 22. December 7 regenerated outputs add Validation; all 4020 detail/header cells match prior values/types/formats. Core 2617.47 REG / 67.15 OT, SSI 112.82 straight / 0.31 OT; combined totals remain provisional. | 2026-12-11 user approval and content-driven boundaries now support the current invoice: Core415/SSI8 rows; raw cell preservation and weekly totals verified. Sanitized/destination/invoice-identifier acceptance remain open. TD-019/021/023. |
+| GBR | Synthetic exact-header/date/number-format contract and weekly totals verified; collected WorkSegments CSV headers identify GBR. | Raw units/totals not yet accepted and approved prepared workbook absent; TD-004 / EP-0009. |
+| CCB | Local formatting run retained 2676 rows and 11 RGB fills; Number `0.00` and AutoFilter verified by file inspection. | Stable approved correction key and destination acceptance; TD-005. |
 
-**2026-11-26 SGP blank hours support:** Added `columns.allow_blank` configuration support in `config.py` and `tabular.py`. Mirrored `sgp.yaml` profiles configured with `allow_blank: [NORM, OT]` to allow unworked/off days on attendance records to have blank cells without triggering `NULL_VALUE` errors. Test suite updated with `test_sgp_allows_blank_norm_and_ot` and matrix skip guard. Doc check PASS.
+FAGL artifacts: ignored `data/fagl_output/FAGL_MM_RECON.XLSX`, adjacent quality
+JSON and `data/fagl_review/saved_output_verification.json`.
+[EP-0011](../exec-plans/active/EP-0011-fagl-workbook-preparation.md) and the
+[FAGL runbook](../processes/fagl.md) define reruns and explicit YYYYMM.
+JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
+[CBG review](../quality/CBG_WE20261107_REVIEW.md). Local samples are not committed
+as approved sanitized production fixtures.
 
-**2026-11-26 CCB presentation fix:** [EP-0008](../exec-plans/completed/EP-0008-ccb-excel-formatting.md) completed. Four hours columns now use Number `0.00`, static Row Labels fills survive cleanup, and full-table AutoFilter is enabled with no active criteria. Full suite: **540 passed in 21.27s**; Ruff PASS. Local user output regenerated: 2676 data rows unchanged, 11 RGB fills preserved, source hash unchanged. This local check is not destination certification; Excel UI was not exercised.
+## Latest repository verification
 
-**2026-11-26 implementation checkpoint:** [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) engineering safeguards are implemented across all ten workflows, with mirrored YAMLs and updated process pages. Added explicit duration units, Reno DMY/comma/status/date guards, audited table boundaries, numeric metric validation, weekly diagnostics, exact Dayforce code matching and required hash-bound refresh attestations, correction revalidation, expected-week Taiwan continuity, approved-cell JZ extraction and combined US/CBG audit command. Real contracts remain open; no actual HC mapping or missing Core department filter is invented.
+2026-12-14 [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md): after the fixes,
+reran the current CLI on the same seven inputs from `data/file`. Original and
+staged source hashes match the first run. SGP's exact code matching reports 209
+rows with 1,272 paid / 355 OT hours. All 415 Core Pay Rate cells now use Excel
+Number display (`0.00`). Saved SGP and Core detail values and types match the
+prior run. Both former expected failures now pass and TD-029/030 are closed.
+Seven outputs published. CCB still blocks on the 0.54-hour mismatch. Dayforce
+coverage uses synthetic files because the actual pair was unavailable.
+Specialized suite **12 passed**. Default suite **960 passed, 14 skipped**.
+Documentation and Ruff passed, including all 11 mirrored profile pairs.
 
-**Latest checks:** `uv run --offline pytest -q` — **535 passed in 24.28s**; `uv run --offline ruff check src tests` — **PASS** (TD-017 closed; touched CLI options migrated to Annotated and legacy imports cleaned). Workspace-local UV cache used. Documentation checker PASS (56 Markdown files / 10 mirrored profiles); executable build and standalone synthetic smoke PASS. Exact commands are in the execution log; historical results below remain dated.
+The rebuilt standalone EXE passed the standard smoke suite and processed the
+same seven source copies with closed stdin. Seven outputs matched the verified
+CLI across 21,617 detail/header cells and the 130 supporting cells checked;
+SGP totals and all 415 Core Pay Rate formats passed. The CCB report again
+blocked publication on row 2244. All original and staged source hashes matched.
+Release SHA-256 `bd0957e01b94294f02a3c86d51f8765c09081fdd52149e8dcd56e696199fd098`.
+Evidence is in `data/reports/manual_20261214/exe/`.
 
-**Snapshot:** 2026-11-26; `factoryprep` version `0.1.0` as found in project archive. **Assurance:** functional synthetic-test coverage, **not** real-world destination certification.
+2026-12-11 Reno/Taiwan follow-up ([EP-0019](../exec-plans/completed/EP-0019-reno-taiwan-calendar.md)): **954 passed,3 skipped in120.70s**, Ruff/docs
+**PASS** (80 Markdown/11 mirrored profiles/assets). New single EXE18082754 bytes,
+SHA-2567caf922e77be306a559b447e31d01c8fa240bbc61a1d8e189d9804ca6d26e37a.
+Actual isolated closed-stdin EXE passes Reno7 days/Aug16-22/178.5 paid hours and
+Taiwan7 retained Dec1-8 rows/paid1048/OT97 with zero warnings/errors/questions.
+All ten input hashes unchanged. Eight actual drops: seven pass, CCB alone retains
+its existing0.54 mismatch. Independent253027 saved cells match source/reference,
+including all56 Reno cells and28 Taiwan values. Evidence:
+data/reports/reno_taiwan_20261211/final/. Extended build and standalone smoke PASS; release inventory contains only the EXE.
+User explicitly confirmed Taiwan rolling export/Sundays excluded. No runtime
+questions, external config folder, numeric corrections or fabricated dates.
 
-## Implemented and verified locally
+Earlier EP-0018 checkpoint:
 
-- Python package with uv-compatible `pyproject.toml`; Typer CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`, `reconcile`.
-- Windows one-file console build: `scripts/build_exe.ps1`, `factoryprep.spec`; embedded YAMLs and shared launcher. Bare file paths route to sequential file drops with fresh result folders. See [Windows operations](../OPERATIONS.md#windows-executable-and-drag-and-drop).
-- 11 YAML profiles: `sgp`, `gbr`, `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`, `dayforce_non_ccb`, `taiwan`, `farmingdale`.
-- Three processors (`tabular` for 8, `reno`, `jz`); report severity and output gate; optional header reference and reviewed corrections.
-- Repository `.gitignore` excludes Python bytecode caches (`__pycache__/`, `*.py[cod]`); verified with `git check-ignore` on 2026-11-24.
-- `uv run pytest -q` after restoring Reno/Taiwan on 2026-11-25: **487 passed in 37.29 seconds**, including restored profile tests, Taiwan CSV round trips and per-field failures, and the newer executable/drop tests. The named-column matrix covers nine profiles; Reno has a dedicated timecard test. See [test matrix](../quality/TEST_STRATEGY.md).
-- Config/correction structures now fail with `ConfigError`; malformed profile structures are tested before source parsing. Full semantic preflight remains TD-002. CSV header delimiter fallback and invalid Excel ZIP reporting have regression tests.
-- `uv run python scripts/check_docs.py`: **PASS**, 54 Markdown files / 10 mirrored profiles after restoration (2026-11-25).
-- `uv run ruff check src tests`: **failed**, 64 legacy findings including three in the restored Reno code (TD-017). Scoped Ruff check of the new launcher, drop adapter, executable tests and smoke script: **PASS**; older CLI lint remains.
-- Before restoration, `scripts/build_exe.ps1`: **PASS** on Windows 11 x64 with PyInstaller 6.22.3; standalone-copy smoke **PASS**, including all eight embedded profiles, prepare/validate, repeated multi-file bare paths, reports, failure exit codes and source preservation. See [EP-0005](../exec-plans/completed/EP-0005-windows-executable.md).
-- Restored Reno and Taiwan by reverting `68db23f` in `8a9a0ad`; preserved existing uncommitted executable/validation work and Python/build ignore rules. The 2026-11-26 executable rebuild now includes all ten profiles; standalone synthetic smoke passed. Current verification is recorded in the execution log.
-- Harness documentation assembled from the uploaded manual and source inspected on 2026-11-23; see [execution log](EXECUTION_LOG.md) for checker result.
 
-## Not implemented / unverified
+2026-12-11 actual-file completion ([readiness](../quality/DROP_READINESS.md),
+[EP-0018](../exec-plans/completed/EP-0018-actual-file-drop-completion.md)):
+**924 passed, 3 skipped in84.96s**; Ruff **PASS**; docs **PASS** (78 Markdown files,
+11 mirrored profiles, embedded assets). Rebuilt singlefile EXE and extended copied
+standalone smoke **PASS**, inventory only EXE. SHA-256:
+460ce510f8440fafed4c051e069bc1a43524832685efe7070adb030365b58227.
+Eight actual no-stdin drops/all ten files: Core+SSI, GBR, SGP, JZ, FAGL pass without
+warnings/errors/questions; CCB0.54 mismatch, Reno missing Saturday and Taiwan
+multiweek/incomplete source fail clearly. Source hashes unchanged. Independent
+saved-output checks pass252943 cells, including all231525 FAGL reference cells.
+Evidence: data/reports/other_exe_20261211/final/. Core approved four-department
+scope is embedded; SSI alias/trailers/MDY, JZ confirmed weekly route, conditional
+GBR/SGP rules and exact-source FAGL month binding are shipped. Monetary Core footer
+0.25 difference is diagnostic only; no amount changed and billing not certified.
 
-- No BW loading, DTP/ADSO operations, email/PBI or external Excel refresh. Intentionally excluded.
-- JZ received 2026 weekly layout/template now verified locally; sanitized golden
-  fixture and downstream operational acceptance remain open. Other years require
-  reviewed mapping; no generic HC conversion is shipped.
-- Real destination header/types/templates for most processes; some manual labels and dates ambiguous.
-- `git ls-files uv.lock` confirms a tracked lockfile; updated 2026-11-25 for the optional PyInstaller build dependencies. Windows executable verification is synthetic; no clean receiving-PC or manual Explorer gesture certification is claimed.
-- No input-source/business signoff or operational pipeline history; data quality reports are per-run only.
+Earlier actual CCB checkpoint:
 
-## Next 2 actions
 
-1. [EP-0001](../exec-plans/active/EP-0001-source-contract-certification.md): get sanitized raw files + approved target template; resolve JZ, GBR, CBG and Taiwan rules.
-2. [EP-0002](../exec-plans/active/EP-0002-harness-guardrails.md): grow mechanical config/type/dependency checks; execute docs checker each change.
+2026-12-11 actual CCB/new EXE check: isolated copied EXE with stdin closed and
+no external config/override flags resolves Temp / 2026-11-14 and 2622 rows.
+Embedded profile/correction hashes match; exactly one 65.75 to 75.75 correction
+is audited at source row 66. Processing completes in 3.568s, exit 2 / FAILED:
+zero errors, one row-2244 TOTAL_MISMATCH warning. No workbook published; source
+hash unchanged. This verifies unattended embedding, not source quality approval.
+Local evidence: `data/reports/ccb_exe_20261211/actual-upi_k8g3/`.
 
-## Where to read next
+2026-12-11 single-EXE distribution: **900 passed, 3 skipped in 103.21s**;
+Ruff **PASS**; docs **PASS** (76 Markdown files / 11 mirrored profiles and two
+packaged YAML assets). Standard build and copied-EXE smoke **PASS**. Release
+directory contains exactly factoryprep.exe; default embedded configuration works
+outside the checkout and ignores conflicting adjacent YAML. Numerical and source
+quality contracts are unchanged.
 
-[Process index](../processes/index.md) → one file, [architecture](../../ARCHITECTURE.md), [tech debt](../exec-plans/tech-debt-tracker.md). Updated state must include exact command evidence and limitations, not guessed progress.
+Earlier unattended-policy checkpoint:
+
+2026-12-10 unattended-policy follow-up: **900 passed, 3 skipped in 104.11s**;
+Ruff **PASS**; docs **PASS** (74 Markdown files / 11 mirrored profiles plus
+two packaged YAML assets). `scripts/build_exe.ps1 -OutputDirectory dist/updated`
+and extended standalone smoke **PASS**. Actual ten-file validation-only audit
+leaves every source hash unchanged; it identifies quality/setup failures rather
+than approving incomplete sources. See [DROP_READINESS](../quality/DROP_READINESS.md).
+
+Earlier guided-preparation checkpoint:
+
+2026-12-10 guided prepare/corrections/configured-sheet follow-up: **840 passed,
+3 skipped in 124.09s**; Ruff **PASS**; documentation **PASS** (71 Markdown files /
+11 mirrored profiles). Real PTY synthetic CCB selected configured Temp without a
+sheet question, applied the explicit example correction and preserved source
+values/hash. Rebuilt EXE/extended standalone smoke **PASS**, including configured
+CCB source-sheet choice without questions. Source/destination certification is unchanged.
+
+Earlier guided-drop checkpoint:
+
+2026-12-09 guided drops: **806 passed, 3 skipped in 105.99s**; Ruff **PASS**;
+documentation **PASS** (69 Markdown files / 11 mirrored profiles). Current-source
+EXE build and extended standalone smoke **PASS**. Real PTY questions/retry and
+new-console wait-for-Enter behavior verified on synthetic input. Supplied sample
+detection leaves all ten source hashes unchanged. No production certification.
+
+Earlier verified checkpoint:
+
+The 2026-12-07 fail-closed audit ([EP-0013](../exec-plans/completed/EP-0013-fail-closed-operations.md))
+recorded **766 passed, 3 skipped in 45.72s**; Ruff **PASS**; documentation **PASS**
+(67 Markdown files / 11 mirrored profiles). Two SGP blank rejection cases are
+inapplicable by profile; the host denies real hard-link creation, so that case is
+explicitly unverified (TD-026). No new EXE build or production certification.
+
+Implemented: strict YAML/batch preflight, explicit overwrite, protected input paths,
+unique candidate staging, input hash rechecks, atomic individual reports,
+post-correction duplicate checks, unheaded/truncated-data guards and stricter
+combined-audit evidence. The [failure matrix](../design-docs/QUALITY_GATES.md)
+defines defaults and explicit exceptions. Output/report are still separate files.
+
+Earlier same-day checkpoint:
+
+The 2026-12-07 CBG summary verification recorded **631 passed,
+2 skipped in 26.58s**, including 14 new summary tests; documentation **PASS**
+(65 Markdown files / 11 mirrored profiles); Ruff **PASS**. Exact commands/results
+are appended to the execution log. CBG summaries also passed saved-file and visual checks.
+Use workspace-local `UV_CACHE_DIR=.uv-cache` and offline uv when relying on the
+installed environment. File-level checks do not establish Excel UI behavior.
+
+## Open work and next actions
+
+Guided-drop engineering is ready under
+[EP-0014](../exec-plans/active/EP-0014-interactive-file-drop.md). The ten-file
+collection now includes CBG Core/SSI, CCB, GBR, JZ, Reno, Taiwan and all three FAGL
+exports. SGP XLS now passes with active-hour period inference; real Dayforce twins are still
+absent. CBG/CCB/Reno selection is now configured, with no default questions.
+TD-028 tracks actual source/calendar blockers; TD-025's stale-build issue is
+closed for the singlefile/ release. TD-027 retains naming/desktop acceptance limits.
+
+1. [EP-0001](../exec-plans/active/EP-0001-source-contract-certification.md): obtain
+   approved sanitized fixtures and receiving contracts across all eleven profiles.
+   Use existing JZ/FAGL comparisons rather than reopening resolved sample semantics.
+2. [EP-0011](../exec-plans/active/EP-0011-fagl-workbook-preparation.md): M1–M4 done;
+   M5 operational/sanitized-fixture acceptance remains open. No BW work is planned.
+3. [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and
+   [EP-0009](../exec-plans/active/EP-0009-gbr-output-contract.md): engineering done;
+   remaining real contracts and GBR sample acceptance stay open.
+4. [EP-0002](../exec-plans/active/EP-0002-harness-guardrails.md): docs/link/mirror
+   checks work; full semantic schema, import-boundary enforcement and CI remain.
+
+Run reports/output are separate files; explicit overwrite/report concurrency remains a risk,
+report redaction/retention is external, and large-file performance is uncharacterized.
+See the [debt tracker](../exec-plans/tech-debt-tracker.md) for closure conditions.

@@ -7,6 +7,15 @@
 
 ## Input identification
 
+**Automatic drop (2026-12-11):** Attendance filename and layout select SGP,
+including native read-only XLS. `automation.period.active_hours: [NORM, OT]`
+uses nonzero-hour DATE values to infer one reporting week; zero/blank-only padding
+is ignored only for inference. All 348 source rows, including the 49 Sunday
+padding rows, remain in output. Invalid hours still fail. If every row is inactive,
+all source dates must still identify one week. Positive hours spanning weeks fail.
+Dayforce UC1 aliases DAYFORCEUC1. See [readiness](../quality/DROP_READINESS.md)
+and `tests/test_source_policies.py`.
+
 Attendance file, Excel; the manual depicts a `DATE` column and asks to save in Excel format.
 
 **Current required shape:** `DATE`, `NORM`, `OT`. Select the appropriate workbook tab explicitly with `--sheet` if multiple tabs match. Source is read-only.
@@ -19,11 +28,20 @@ Change `DATE` display to `YYYYMMDD`; remove `SCHEDULED START TIME` and `SCHEDULE
 
 **Updated 2026-11-26:** Requires DATE/NORM/OT, parses configured YMD dates and retains real Excel date cells displayed as `yyyymmdd`; removes only the two scheduled-time columns. Numeric hours reject negatives, nonfinite values and ambiguous decimal-comma text, while `allow_blank: [NORM, OT]` allows blank attendance cells on off/unworked days. With `--week-ending`, DAYFORCEUC1 reconciliation covers Sunday through Saturday. Without a week, weekly metrics are omitted with a warning; rows are retained. Reports include source hash, date range and a row-removal ledger.
 
+**2026-12-14 reconciliation fix:** `code_in` matches the full numeric code from a
+bare code or `code - label` text such as `1025 - Plugs`. The filter keeps the
+original Dayforce cell values and all rows in the saved workbook. It applies to
+both NORM and OT inside the requested Sunday–Saturday week.
+
 **Output:** `xlsx`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
 
 ## Quality risks, unknowns and safeguards
 
 Real source/target cell types and complete schema remain unverified. Diagnostic filters never trim source rows. Header references check names/order only.
+
+The [2026-12-14 local audit](../quality/MANUAL_OUTPUT_AUDIT.md) verified all 348
+saved rows and date displays. The corrected diagnostic matches 209 source rows
+with 1,272 paid / 355 OT hours, closing TD-029 for the documented layout.
 
 ## Operator command
 
@@ -31,7 +49,7 @@ Real source/target cell types and complete schema remain unverified. Diagnostic 
 uv run factoryprep prepare --profile sgp --input SOURCE.xlsx --week-ending 2026-03-14 --output sgp_prepared.xlsx --report sgp_quality.json
 ```
 
-Inspect `sgp_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
+Inspect `sgp_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. Warnings block by default. See the [quality gate](../design-docs/QUALITY_GATES.md) for explicit exceptions, overwrite protection and failure handling.
 
 ## Automated regression evidence
 

@@ -7,6 +7,8 @@
 
 ## Input identification
 
+**Automatic drop (2026-12-10):** Exclusive CCB filename plus shared layout selects this profile; Pay_Date must fit one reporting week and config locates {stem}.evidence.yaml beside the source. Missing/stale refresh evidence fails with its exact path. See the [readiness audit](../quality/DROP_READINESS.md).
+
 `Dayforce_OData 1_CCB` one-month export; data refreshes when original Excel workbook is opened in Excel.
 
 **Current required shape:** `Cost_Center`, `Pay_Date`, `Location`, `Pay_Category`, `Normal`. Select the appropriate workbook tab explicitly with `--sheet` if multiple tabs match. Source is read-only.
@@ -31,7 +33,7 @@ Approved export/refresh practice and label variants still need real-source certi
 uv run factoryprep prepare --profile dayforce_ccb --input SOURCE.xlsx --week-ending 2026-03-14 --overrides REFRESH_EVIDENCE.yaml --output dayforce_ccb_prepared.xlsx --report dayforce_ccb_quality.json
 ```
 
-Inspect `dayforce_ccb_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
+Inspect `dayforce_ccb_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. Warnings block by default. See the [quality gate](../design-docs/QUALITY_GATES.md) for explicit exceptions, overwrite protection and failure handling.
 
 ## Automated regression evidence
 

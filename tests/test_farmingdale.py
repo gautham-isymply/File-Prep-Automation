@@ -6,7 +6,9 @@ import hashlib
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
+from factoryprep.cli import app
 from factoryprep.detect import detect_profile
 from factoryprep.engine import run
 
@@ -94,7 +96,7 @@ def test_farmingdale_drops_profit_center_keeps_positional_duplicates_and_fixes_t
 
     assert detect_profile(src) == "farmingdale"
 
-    report = run("farmingdale", src, target)
+    report = run("farmingdale", src, target, strict=False)
     assert report.status == "PREPARED", report.as_dict()
     assert report.rows_in == report.rows_out == 2
     assert hashlib.sha256(src.read_bytes()).hexdigest() == source_sha
@@ -182,3 +184,28 @@ def test_farmingdale_reference_check_supports_duplicate_description(workbook_fac
     blocked = run("farmingdale", src, tmp_path / "blocked.csv", reference=bad_order_ref)
     assert blocked.status == "FAILED"
     assert any(i.code == "DESTINATION_COLUMN_ORDER" for i in blocked.issues)
+
+
+def test_farmingdale_automatic_drop_works_prompt_free_and_blocks_typos_until_allowed(tmp_path):
+    runner = CliRunner()
+    clean = _write_csv(tmp_path / "farmingdale open orders.csv", FARMINGDALE_48_HEADERS, [_make_48col_row()])
+    before_clean = clean.read_bytes()
+    ok = runner.invoke(app, ["drop", str(clean)])
+    assert ok.exit_code == 0, ok.output
+    assert "week ending: not required (config_none)" in ok.output
+    prepared_csv = next(tmp_path.glob("factoryprep-*/*_farmingdale_prepared.csv"))
+    with prepared_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+        out_rows = list(csv.reader(handle))
+    assert len(out_rows[0]) == 47
+    assert "Profit Center" not in out_rows[0]
+    assert clean.read_bytes() == before_clean
+
+    typo_row = _make_48col_row(**{"Original Promise Date": "5/13/226"})
+    typo_src = _write_csv(tmp_path / "export-WorkSegments-FAR1.csv", FARMINGDALE_48_HEADERS, [typo_row])
+    blocked = runner.invoke(app, ["drop", str(typo_src)])
+    assert blocked.exit_code == 2
+    assert "DATE_TYPO_CORRECTED" in blocked.output
+
+    allowed = runner.invoke(app, ["drop", str(typo_src), "--allow-warnings"])
+    assert allowed.exit_code == 0, allowed.output
+    assert "1 succeeded" in allowed.output

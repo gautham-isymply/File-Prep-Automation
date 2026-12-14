@@ -55,12 +55,12 @@ def test_gbr_requires_units_for_unformatted_fraction(workbook_factory, tmp_path)
                            [["14/03/2026", "14/03/2026", 0.5, 0, 0]])
     target = tmp_path / "candidate.xlsx"
     digest = src.read_bytes()
-    result = run("gbr", src, target)
+    result = run("gbr", src, target, strict=False)
     assert result.status == "FAILED" and not target.exists()
     assert "AMBIGUOUS_TIME_FRACTION" in {i.code for i in result.issues}
     for mode, expected in [("decimal_hours", 0.5), ("excel_days", 12)]:
         custom(tmp_path, "gbr", hours_encoding={"REGHOURS": mode})
-        result = run("gbr", src, target, config_dir=tmp_path)
+        result = run("gbr", src, target, config_dir=tmp_path, strict=False, overwrite=True)
         assert result.status == "PREPARED"
         wb = load_workbook(target)
         assert wb.active.cell(2, 3).value == expected
@@ -115,7 +115,8 @@ def test_reno_explicit_status_and_blank_policy_is_audited(workbook_factory, tmp_
     dates = [WEEK - timedelta(days=i) for i in range(6, -1, -1)]
     src = workbook_factory("reno_approved", ["Name", *dates], [["Employee", 0, 8, "term", None, 0, 0, 0]])
     custom(tmp_path, "reno", timecard={"date_input": "DMY", "decimal_separator": ",",
-                                      "zero_tokens": ["term"], "blank_hours": "zero"})
+                                      "zero_tokens": ["term"], "blank_hours": "zero"},
+           automation={"sheet_selection": "unique", "period": {"strategy": "reno_header"}})
     result = run("reno", src, tmp_path / "approved.xlsx", config_dir=tmp_path, week_ending=WEEK)
     assert result.status == "PREPARED"
     assert result.diagnostics["weekly_paid_hours"] == 8
@@ -124,16 +125,17 @@ def test_reno_explicit_status_and_blank_policy_is_audited(workbook_factory, tmp_
 
 
 def test_core_retains_total_word_in_detail_and_sums_text_hours(workbook_factory, tmp_path):
-    src = workbook_factory("core", ["Pay Rate", "Pay Code", "Hours/Units", "Description"], [
-        [12, "REG", "8.75", "Total"], [12, "OT", "1.25", "Detail"],
-        ["Pay Rate", "Pay Code", "Hours/Units", "Description"],
-        ["Grand Total", None, 10, None],
+    src = workbook_factory("core", ["Pay Rate", "Pay Code", "Hours/Units", "Description", "Department", "Pay Period End Date"], [
+        [12, "REG", "8.75", "Total", "BWP", 20260314],
+        [12, "OT", "1.25", "Detail", "BWP", 20260314],
+        ["Pay Rate", "Pay Code", "Hours/Units", "Description", "Department", "Pay Period End Date"],
+        ["Grand Total", None, 10, None, None, None],
     ])
-    result = run("cbg_core", src, tmp_path / "core-prepared.xlsx")
+    result = run("cbg_core", src, tmp_path / "core-prepared.xlsx", week_ending=WEEK, strict=False)
     assert result.status == "PREPARED" and result.rows_out == 2
     assert result.diagnostics["filtered_reconciliation_metrics"]["core_reg_hours"]["total"] == 8.75
     assert {a["reason"] for a in result.diagnostics["row_audit"]} == {"repeated_header", "summary_label"}
-    assert not result.diagnostics["reconciliation_contract_confirmed"]
+    assert result.diagnostics["reconciliation_contract_confirmed"]
 
 
 def test_core_explicit_table_boundary_and_label_column(workbook_factory, tmp_path):
@@ -141,7 +143,7 @@ def test_core_explicit_table_boundary_and_label_column(workbook_factory, tmp_pat
         ["Employee", 12, "REG", 8], ["Subtotal", None, None, 8], ["Notes", "Not a rate", None, None],
     ])
     custom(tmp_path, "cbg_core", table={"last_data_row": 3, "summary_columns": ["Name"]})
-    result = run("cbg_core", src, tmp_path / "boundary.xlsx", config_dir=tmp_path)
+    result = run("cbg_core", src, tmp_path / "boundary.xlsx", config_dir=tmp_path, strict=False)
     assert result.status == "PREPARED" and result.rows_out == 1
     assert result.diagnostics["row_audit"] == [
         {"row": 3, "reason": "summary_label"}, {"row": 4, "reason": "declared_table_boundary"}]
@@ -149,12 +151,14 @@ def test_core_explicit_table_boundary_and_label_column(workbook_factory, tmp_pat
 
 def test_ssi_ambiguous_date_blocks_until_locale_declared(workbook_factory, tmp_path):
     src = workbook_factory("ssi", ["W/E Date", "BRD"], [["03/04/2026", 12]])
-    result = run("cbg_starline", src, tmp_path / "blocked.xlsx")
-    assert result.status == "FAILED"
     spec = load_profile("cbg_starline")
+    spec["dates"][0]["input"] = "auto"
+    custom(tmp_path, "cbg_starline", dates=spec["dates"])
+    result = run("cbg_starline", src, tmp_path / "blocked.xlsx", config_dir=tmp_path, strict=False)
+    assert result.status == "FAILED"
     spec["dates"][0]["input"] = "MDY"
     custom(tmp_path, "cbg_starline", dates=spec["dates"])
-    assert run("cbg_starline", src, tmp_path / "ssi-prepared.xlsx", config_dir=tmp_path).status == "PREPARED"
+    assert run("cbg_starline", src, tmp_path / "ssi-prepared.xlsx", config_dir=tmp_path, strict=False).status == "PREPARED"
 
 
 def test_dayforce_month_retained_week_scoped_exact_codes(workbook_factory, tmp_path):
@@ -194,7 +198,8 @@ def test_taiwan_reports_missing_boundary_dates_without_filling(workbook_factory,
     result = run("taiwan", src, tmp_path / "tw.csv", week_ending=WEEK)
     assert result.rows_out == 2
     issue = next(i for i in result.issues if i.code == "MISSING_DATES")
-    assert "2026-03-08" in issue.message and "2026-03-14" in issue.message
+    assert "2026-03-08" not in result.diagnostics["date_continuity"]["missing_dates"]
+    assert "2026-03-14" in issue.message
 
 
 @pytest.mark.parametrize("new_value", [-1, "NaN", "words"])
@@ -231,11 +236,11 @@ def raw_jz(tmp_path):
 
 def test_raw_jz_requires_explicit_separate_cells_and_source_week(tmp_path):
     src = raw_jz(tmp_path)
-    result = run("jz", src, tmp_path / "jz.xlsx", config_dir=tmp_path, week_ending=WEEK)
+    result = run("jz", src, tmp_path / "jz.xlsx", config_dir=tmp_path, week_ending=WEEK, strict=False)
     assert result.status == "PREPARED", result.as_dict()
     assert result.rows_out == 5 and len(result.diagnostics["raw_cell_provenance"]) == 5
     assert result.diagnostics["paid_total"] == 75 and result.diagnostics["ot_total"] == 25
-    mismatch = run("jz", src, tmp_path / "wrong.xlsx", config_dir=tmp_path, week_ending=WEEK - timedelta(days=7))
+    mismatch = run("jz", src, tmp_path / "wrong.xlsx", config_dir=tmp_path, week_ending=WEEK - timedelta(days=7), strict=False)
     assert mismatch.status == "FAILED"
     assert "source week" in mismatch.issues[-1].message
     spec = load_profile("jz", tmp_path)
@@ -296,23 +301,24 @@ def test_combined_cbg_requires_reviewed_department_and_date_contract(workbook_fa
         [12, "REG", 99, 20260307, "APPROVED"], [12, "REG", 99, 20260314, "OTHER"],
     ])
     core_report = tmp_path / "core.json"
-    run("cbg_core", core, tmp_path / "core-out.xlsx", week_ending=WEEK, report_path=core_report)
+    run("cbg_core", core, tmp_path / "core-out.xlsx", week_ending=WEEK, report_path=core_report, strict=False)
     ssi = workbook_factory("ssi", ["W/E Date", "BRD", "CHARGECODE", "Straight Hrs", "Overtime Hrs"],
                            [[20260314, 12, "1000", "4", "1"]])
     ssi_report = tmp_path / "ssi.json"
     assert run("cbg_starline", ssi, tmp_path / "ssi-out.xlsx", week_ending=WEEK,
-               report_path=ssi_report).status == "PREPARED"
+               report_path=ssi_report, strict=False).status == "PREPARED"
     target = tmp_path / "cbg.json"
-    with pytest.raises(ValueError, match="confirmed filters"):
+    with pytest.raises(ValueError, match="warning-bearing"):
         combine_reports("cbg", [core_report, ssi_report], target)
     spec = load_profile("cbg_core")
     for metric in spec["reconciliation"]:
+        metric["filters"] = [f for f in metric["filters"] if f["column"] != "Department"]
         metric["filters"].append({"column": "Department", "in": ["APPROVED"]})
     custom(tmp_path, "cbg_core", reconciliation_contract_confirmed=True,
            dates=[{"column": "Date", "input": "YMD"}], reconciliation_date_column="Date",
            reconciliation=spec["reconciliation"])
     approved = run("cbg_core", core, tmp_path / "core-out.xlsx", config_dir=tmp_path,
-                   week_ending=WEEK, report_path=core_report, strict=True)
+                   week_ending=WEEK, report_path=core_report, strict=True, overwrite=True)
     assert approved.status == "PREPARED" and approved.rows_out == 4
     combined = combine_reports("cbg", [core_report, ssi_report], target)
     assert (combined["paid_hours"], combined["ot_hours"]) == (12, 3)
@@ -353,12 +359,14 @@ def test_exclusion_code_with_unresolved_label_blocks(value, workbook_factory, tm
     assert "EXCLUDED_ROW_LABEL_MISMATCH" in {i.code for i in result.issues}
 
 
-def test_reno_multiple_weeks_require_explicit_selection(workbook_factory, tmp_path):
+def test_legacy_reno_multiple_weeks_require_explicit_selection(workbook_factory, tmp_path):
     dates = [WEEK - timedelta(days=i) for i in range(13, -1, -1)]
     src = workbook_factory("two_weeks", ["Name", *dates], [["Employee", *([1] * 14)]])
-    result = run("reno", src, tmp_path / "ambiguous.xlsx")
+    custom(tmp_path, "reno", timecard={"date_input": "DMY", "decimal_separator": ","},
+           automation={"sheet_selection": "unique", "period": {"strategy": "reno_header"}})
+    result = run("reno", src, tmp_path / "ambiguous.xlsx", config_dir=tmp_path, strict=False)
     assert result.status == "FAILED"
     assert "WEEK_END_REQUIRED" in {i.code for i in result.issues}
-    selected = run("reno", src, tmp_path / "selected.xlsx", week_ending=WEEK)
+    selected = run("reno", src, tmp_path / "selected.xlsx", config_dir=tmp_path, week_ending=WEEK, strict=False)
     assert selected.status == "PREPARED"
     assert selected.diagnostics["weekly_paid_hours"] == 7

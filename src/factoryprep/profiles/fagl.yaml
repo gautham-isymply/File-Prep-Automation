@@ -1,0 +1,31 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
+id: fagl
+
+automation:
+  source_files: {'3600': 3600.XLSX, '5600': 5600.XLSX, '7600': 7600.XLSX}
+  source_sheet: Sheet1
+  period_file: fagl-period.yaml
+  year_month: null  # Set the actual export month once, or use a source-folder sidecar.
+  source_periods:
+  - year_month: '202611'
+    source_sha256:
+      '3600': 8f4160297d4bfa53feb6c2081f28a50be6da365b8644a29ff4b07b7ebf2178de
+      '5600': f7ff5d5d2f578660b3f7505b8cd8dd08721b3d5cc40224a8bdbe3bf4e8542f39
+      '7600': 4c3acebbc65fea5992cf7e74a6c5d27441a7be43ff25534f57cb6bc653b1da35
+
+description: Monthly inventory FAGL reconciliation workbook (use prepare-fagl)
+processor: fagl
+companies: ['3600', '5600', '7600']
+source_headers: [G/L Account, Valuation Grpg Code, Plant, Valuation Class, Valuation Type, Material, Division, Crcy type/val.view, Currency, Material Stock, Value of Material Stock, Value of Sales Order Balance, Value of Project Balance, Value of Subcontracting Balance, Business Area, Profit Center, Segment]
+columns:
+  required: [G/L Account, Plant, Valuation Class, Material, Currency, Material Stock, Profit Center]
+exclude_rows:
+  - column: G/L Account
+    in: [FFFF99, FFFF00]
+    match: resolved_fill_rgb
+    require_summary_structure: true
+output:
+  format: xlsx
+  columns: [Year Month, Company Code, G/L Account, Plant, Valuation Class, Material, Currency, Material Stock, Profit Center]
+  number_formats:
+    Material Stock: '0.00'

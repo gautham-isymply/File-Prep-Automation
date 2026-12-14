@@ -24,6 +24,7 @@ SAP open-orders CSV (or XLSX/XLSM/TSV) export for Farmingdale (`Plant` `3617`, `
 - **Positional duplicate headers:** `columns.allow_duplicate_headers: true` and `output.preserve_source_headers: true` retain exact original header labels and positions for non-rule passthrough columns (`Description` twice, `Status`, `STATUS`). Duplicate required, dropped, or date columns still block with `DUPLICATE_HEADER`.
 - **Date parsing & typo auto-correction:** `Doc Date`, `Goods Issue Date`, `Original Promise Date`, and `New Target Ship Date` parse as **MDY** and write as `MM/DD/YYYY` strings in the output CSV. `New Target Ship Date` permits blank cells (`columns.allow_blank`).
 - **3-digit `2xx` year typo handling:** Each date rule enables `fix_3digit_year_2xx: true`, which expands strings matching `M/D/2xx` or `M-D-2xx` (such as `5/13/226` → `5/13/2026`) and records `WARNING: DATE_TYPO_CORRECTED` with row and column in the JSON quality report. Impossible dates (such as `2/30/226`) still fail with `FORMAT_MISMATCH`. Running with `--strict` blocks output when any `DATE_TYPO_CORRECTED` warning is emitted.
+- **Automation & EXE drop:** Configured with `automation.sheet_selection: unique` and `automation.period: {strategy: none}` (open-orders export; no weekly period required), plus `detection.filename_patterns: ['farmingdale(?: .+)?']` (falling back to required-header layout matching). Bare file drops onto `factoryprep.exe` run unattended: clean exports publish immediately, while exports with `2xx` year typos emit `WARNING: DATE_TYPO_CORRECTED` and block under default `--strict` unless `--allow-warnings` is supplied.
 - **Output:** `csv` (per user selection; note CSV does not embed Excel date types or AutoFilter dropdowns).
 
 ## Quality risks, unknowns and safeguards
@@ -38,10 +39,10 @@ SAP open-orders CSV (or XLSX/XLSM/TSV) export for Farmingdale (`Plant` `3617`, `
 uv run factoryprep prepare --profile farmingdale --input SOURCE.csv --output farmingdale_prepared.csv --report farmingdale_quality.json
 ```
 
-Inspect `farmingdale_quality.json` for `issues` (including any `DATE_TYPO_CORRECTED` warnings), `status`, and row counts; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
+Inspect `farmingdale_quality.json` for `issues` (including any `DATE_TYPO_CORRECTED` warnings), `status`, and row counts; **do not** use stale output from a failed run. `--strict` (default) treats all warnings as blocking; pass `--allow-warnings` when permitting audited `DATE_TYPO_CORRECTED` fixes.
 
 ## Automated regression evidence
 
-Covered by `tests/test_farmingdale.py` and the shared matrix in `tests/test_validation_matrix.py` (see [EP-0011](../exec-plans/active/EP-0011-farmingdale-load.md)). Real destination acceptance remains open under TD-001.
+Covered by `tests/test_farmingdale.py`, `tests/test_validation_matrix.py`, and `scripts/smoke_exe.py` (see [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md)). Real destination acceptance remains open under TD-001.
 
 **Tracked debt:** TD-001. See [debt tracker](../exec-plans/tech-debt-tracker.md), [test strategy](../quality/TEST_STRATEGY.md).

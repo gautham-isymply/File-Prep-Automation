@@ -1,0 +1,12 @@
+# Relative input paths resolve beside this manifest, not the current directory.
+# Replace these paths with each month's immutable exports; keep explicit sheets.
+sources:
+  - company: '3600'
+    input: ../data/FAGL/input/3600.XLSX
+    sheet: Sheet1
+  - company: '5600'
+    input: ../data/FAGL/input/5600.XLSX
+    sheet: Sheet1
+  - company: '7600'
+    input: ../data/FAGL/input/7600.XLSX
+    sheet: Sheet1

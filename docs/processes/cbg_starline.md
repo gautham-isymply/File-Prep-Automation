@@ -7,6 +7,15 @@
 
 ## Input identification
 
+**Automatic drop (2026-12-11):** The invoice group resolves Core and numbered
+SSI tabs without questions. Source W/E Date verifies the filename WE date.
+The actual text 11/28/2026 establishes MDY for this supported layout (native/ISO
+values remain accepted). Charge Code aliases CHARGECODE for diagnostics while
+the raw output header is preserved. BRD=Totals is a content-driven boundary;
+W/E Date, charge code and straight/overtime guards must stay blank throughout
+all trailers. Later detail or multiple markers fail. The raw Shift column is
+removed and BRD displays 0.00. See [readiness](../quality/DROP_READINESS.md).
+
 Starline SSI workbook tab with preamble, week-ending dates, Shift and BRD columns.
 
 **Current required shape:** `W/E Date`, `BRD`. Select the appropriate workbook tab explicitly with `--sheet` if multiple tabs match. Source is read-only.
@@ -17,21 +26,50 @@ Remove rows above header and below last data; convert `W/E Date` using Text to C
 
 ## Current Python implementation (code-derived)
 
-**Updated 2026-11-26:** W/E Date now uses conservative `auto`: native/ISO/unambiguous dates parse, but ambiguous slash dates fail until an approved custom profile declares MDY or DMY. Empty semicolon suffixes are accepted; nonblank extra content blocks. Shift is removed; BRD and present Straight Hrs/Overtime Hrs fields are numeric. First-column summary detection, exact repeated-header detection, explicit table bounds and skipped-row audit replace any-cell total detection. CHARGECODE totals require a requested week; combined CBG audit requires an approved Core counterpart.
+**Updated 2026-11-26:** The original conservative auto parser remains available in custom profiles; the supported invoice layout now declares MDY from unambiguous received text-date evidence. Empty semicolon suffixes are accepted; nonblank extra content blocks. Shift is removed; BRD and present Straight Hrs/Overtime Hrs fields are numeric. First-column summary detection, exact repeated-header detection, explicit table bounds and skipped-row audit replace any-cell total detection. CHARGECODE totals require a requested week; combined CBG audit requires an approved Core counterpart.
 
 **Output:** `xlsx`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
 
+**2026-12-07 validation summary:** `output.validation_sheet: true` adds
+`Validation` after `Starline SSI`, showing existing straight/overtime metrics,
+contributing row counts, exact charge-code filters, requested period, actual
+date scope, source hash and issues. Missing week/columns produce blank
+`UNAVAILABLE` values with warnings, rather than zero. A real computed zero is
+numeric zero. The summary release originally retained the Charge Code mismatch; the
+2026-12-11 alias above resolves it while preserving the raw output label.
+
+This is a generated snapshot, as requested, rather than an interactive Excel
+PivotTable. Regenerate after detail edits. It covers this source component only;
+Core-plus-SSI totals still use the separate guarded `reconcile` command. It does
+not compare a loaded destination. For single-sheet packaging set
+`output.validation_sheet: false` in a custom profile. Generic `--reference`
+still requires a single-sheet header template; do not pass the whole new
+two-sheet output as a reference. See
+[EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md) and
+`tests/test_cbg_validation.py` for saved-sheet and quality-gate coverage.
+
 ## Quality risks, unknowns and safeguards
 
-YMD wizard versus MDY-looking screenshot remains unresolved (TD-009). Auto mode is a blocking safeguard, not locale certification. Exact table boundaries and destination schema remain unverified. Numeric source errors must be resolved, never silently omitted from sums.
+**2026-12-03 received-source evidence:** [CBG review](../quality/CBG_WE20261107_REVIEW.md)
+finds nine already-tabular SSI rows with native 2026-11-07 dates and no Shift.
+The source Charge Code header does not match the current CHARGECODE diagnostic
+rule, so validation warns and produces no filtered metrics. Independent sums
+under the existing code list are 62.65 straight / 0 OT. This sample resolves its
+own dates, not text-date locale for other exports; no runtime changes made.
+
+The received 11/28/2026 text establishes MDY for this supported layout; other date conventions require explicit reviewed config. Content-driven boundaries are tested; broader locale and destination certification remain open (TD-009). Numeric source errors must be resolved, never silently omitted from sums.
 
 ## Operator command
+
+For the inspected 2026-11-21 workbook, use the explicit sheet and file-specific
+profile commands in the [review usage](../quality/CBG_WE20261107_REVIEW.md#reproduce-the-reviewed-run).
+These exclude its invoice footer and supplementary table, not arbitrary rows.
 
 ```bash
 uv run factoryprep prepare --profile cbg_starline --input SOURCE.xlsx --week-ending 2026-03-14 --output cbg_starline_prepared.xlsx --report cbg_starline_quality.json
 ```
 
-Inspect `cbg_starline_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
+Inspect `cbg_starline_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. Warnings block by default. See the [quality gate](../design-docs/QUALITY_GATES.md) for explicit exceptions, overwrite protection and failure handling.
 
 ## Automated regression evidence
 

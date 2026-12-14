@@ -19,7 +19,7 @@ def main():
             ['SYNTHETIC-003', '1000', '09/03/2026', '09/03/2026', 'PTO', '8:00', '0:00', '0:00'],
         ])
     target = folder / 'SYNTHETIC_GBR_PREPARED.xlsx'
-    report = run('gbr', source, target, week_ending=date(2026, 3, 14), strict=True)
+    report = run('gbr', source, target, week_ending=date(2026, 3, 14), strict=True, overwrite=True)
     if report.status != 'PREPARED':
         raise RuntimeError(report.as_dict())
     print(f'{report.status}: {target.resolve()} ({report.rows_out} rows; synthetic only)')

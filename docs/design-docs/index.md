@@ -8,4 +8,4 @@
 | [QUALITY_GATES](QUALITY_GATES.md) | failures, severity, output, corrective overrides |
 | [EXTENSION_GUIDE](EXTENSION_GUIDE.md) | new plant, new file type, development procedure |
 
-Related: [architecture](../../ARCHITECTURE.md), [current state](../progress/CURRENT_STATE.md). `verified-against-code: 2026-11-23` applies to the v0.1.0 snapshot only; re-review after code changes.
+Related: [architecture](../../ARCHITECTURE.md), [current state](../progress/CURRENT_STATE.md). Reviewed 2026-12-04 for eleven profiles, four processing strategies and dedicated FAGL consolidation. Current acceptance/results live in the state page; original baseline dates in historical plans are not current verification dates.

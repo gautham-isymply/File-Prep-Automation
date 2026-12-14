@@ -14,6 +14,7 @@
 | Why was an architectural choice made? | [ADRs](decisions/index.md) |
 | What does the manual actually say? | [source evidence](references/MANUAL_EVIDENCE.md) |
 | How to run a file / diagnose a failure? | [OPERATIONS](OPERATIONS.md) |
+| Can this file be dragged and processed without questions? | [All-profile readiness/config audit](quality/DROP_READINESS.md) |
 | How to keep docs current? | [DOC_GARDENING](quality/DOC_GARDENING.md) |
 | What tests demonstrate correctness? | [TEST_STRATEGY](quality/TEST_STRATEGY.md), [quality score](quality/QUALITY_SCORE.md) |
 | What are threat/data boundaries? | [SECURITY](SECURITY.md), [RELIABILITY](RELIABILITY.md) |
@@ -21,7 +22,11 @@
 
 ## Canonical sources, descending priority
 
-**Executable behavior:** `src/factoryprep/*.py`, `src/factoryprep/pipelines/*.py`, embedded profiles in `src/factoryprep/profiles/`; **specification:** uploaded 39-page manual as summarized with page pointers; **development profile editing:** `config/profiles/`; **intent/decisions:** docs; **evidence:** tests and checked-in execution log. If sources disagree, do not silently reconcile; file debt, preserve evidence, and ask for the business contract where needed.
+**Executable behavior:** `src/factoryprep/*.py`, `src/factoryprep/pipelines/*.py`, embedded profiles in `src/factoryprep/profiles/`; **specification:** original 39-page weekly manual plus the inventory ECC extract manual's FAGL section, user-confirmed rules and designated templates, indexed in the evidence map; **development profile editing:** `config/profiles/`; **intent/decisions:** docs; **evidence:** tests and checked-in execution log. If sources disagree, do not silently reconcile; file debt, preserve evidence, and ask for the business contract where needed.
+
+Current scope is eleven profiles, including dedicated `prepare-fagl` consolidation.
+Use [current state](progress/CURRENT_STATE.md) for current checks and local sample
+results; historical baseline counts belong in the execution log and completed plans.
 
 ## Context and maintenance budget
 

@@ -7,6 +7,14 @@
 
 ## Input identification
 
+**Automatic drop (2026-12-11):** WorkSegments filename and headers select GBR;
+DMY DATEIN infers a unique Sunday–Saturday window. Config permits blank DATEOUT
+only if parsed REGHOURS/O1HOURS/O2HOURS are all exactly zero, rechecked after
+corrections. Both actual inactive rows are retained with blank clock-out unchanged
+and INFO audit records. Nonzero, invalid or missing hours block; no replacement
+date is invented. See [readiness](../quality/DROP_READINESS.md) and
+`tests/test_source_policies.py`.
+
 WorkSegments workbook from GBR reporting contact. Source includes `DATEIN`, `DATEOUT`, `REGHOURS`, `O1HOURS`, `O2HOURS`.
 
 **Current required shape:** `DATEIN`, `DATEOUT`, `REGHOURS`, `O1HOURS`, `O2HOURS`. Select the appropriate workbook tab explicitly with `--sheet` if multiple tabs match. Source is read-only.
@@ -53,7 +61,7 @@ Raw duration versus already-decimal units remain unverified (TD-004). Never appl
 uv run factoryprep prepare --profile gbr --input SOURCE.xlsx --week-ending 2026-03-14 --output gbr_prepared.xlsx --report gbr_quality.json
 ```
 
-Inspect `gbr_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. `--strict` treats all warnings as blocking.
+Inspect `gbr_quality.json` for `issues`, `status`, row counts and `diagnostics`; **do not** use stale output from a failed run. Warnings block by default. See the [quality gate](../design-docs/QUALITY_GATES.md) for explicit exceptions, overwrite protection and failure handling.
 
 ## Automated regression evidence
 

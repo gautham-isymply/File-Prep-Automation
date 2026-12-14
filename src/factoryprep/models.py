@@ -13,6 +13,7 @@ class CellValue:
     excel_format: str = "General"
     excel_type: str = "n"
     fill: Any = None
+    fill_rgb: str | None = None  # Resolved workbook palette; None if absent/unsupported.
 
 
 @dataclass
@@ -60,7 +61,7 @@ class Context:
     week_ending: date | None = None
     sheet_override: str | None = None
     overrides: dict[str, Any] = field(default_factory=dict)
-    strict: bool = False
+    strict: bool = True
     reference: Path | None = None
 
 

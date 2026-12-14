@@ -1,4 +1,12 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
 id: farmingdale
+
+automation:
+  sheet_selection: unique
+  period: {strategy: none}
+detection:
+  filename_patterns:
+    - 'farmingdale(?: .+)?'
 description: Farmingdale open orders - remove Profit Center, normalize 4 MDY date columns and fix 3-digit 2xx year typos
 processor: tabular
 columns:

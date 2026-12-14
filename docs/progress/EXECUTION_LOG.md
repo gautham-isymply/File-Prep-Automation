@@ -235,8 +235,583 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
 
 ## 2026-12-03 - Farmingdale open-orders load (`farmingdale`)
 
-- Added `farmingdale` profile (mirrored in `config/profiles/farmingdale.yaml` and `src/factoryprep/profiles/farmingdale.yaml`), runbook (`docs/processes/farmingdale.md`), and ExecPlan (`docs/exec-plans/active/EP-0011-farmingdale-load.md`) based on user-uploaded step screenshots and 48-column SAP open-orders reference CSV.
+- Added `farmingdale` profile (mirrored in `config/profiles/farmingdale.yaml` and `src/factoryprep/profiles/farmingdale.yaml`), runbook (`docs/processes/farmingdale.md`), and ExecPlan (`docs/exec-plans/active/EP-0020-farmingdale-load.md`, originally `EP-0011` prior to merging `main`) based on user-uploaded step screenshots and 48-column SAP open-orders reference CSV.
 - Extended `models.py` (`Prepared.positional_rows`), `config.py`, `transform.py` (`fix_three_digit_year`), `pipelines/tabular.py`, `io.py`, and `engine.py` with opt-in `columns.allow_duplicate_headers` (retaining non-rule positional passthrough duplicates like `Description` x2 and `Status`/`STATUS` while keeping rule columns strict) and opt-in `dates[].fix_3digit_year_2xx` (auto-correcting `M/D/2xx` typos with `WARNING: DATE_TYPO_CORRECTED`; impossible dates still fail `FORMAT_MISMATCH`).
 - Added `tests/test_farmingdale.py` and updated `tests/test_profiles.py`, `tests/test_validation_matrix.py`, `tests/test_config_failures.py`, and `scripts/smoke_exe.py`.
 - Verified sample 8-row reference CSV via `uv run --offline factoryprep prepare --profile auto`: `PREPARED`, 47 output columns (`Profit Center` dropped), 4 MDY date columns normalized to `MM/DD/YYYY`, positional duplicates preserved.
 - Required checks: `uv run --offline pytest -q` (**607 passed, 3 skipped in 18.56s**; skips cover `allow_blank` null checks for SGP and Farmingdale), `uv run --offline ruff check src tests scripts/smoke_exe.py` (**PASS**), `uv run --offline python scripts/check_docs.py` (**PASS**, 62 Markdown files / 11 profiles). Windows EXE not rebuilt; formal destination template acceptance remains open under TD-001.
+
+## 2026-12-03 - CBG invoice read-only flow review
+
+- User supplied `Legrand Starline Invoice 1408 WE 11072026 (1).xlsx` to
+  understand preparation. Bundled Python/openpyxl read formula and cached-value
+  views plus pivot XML/cache; no workbook save, recalculation or source edits.
+  SHA-256 before/after:
+  `1b536bb2b7f3f4078ca80f9750458bd8e30191c7dda9c12e280aaff213510d09`.
+- [Evidence and proposed flow](../quality/CBG_WE20261107_REVIEW.md): raw Core
+  A13:N270 has 258 detail records; saved Core preserves all detail but copied
+  invoice formulas resolve to REG instead of 074504. Pivot selects four
+  departments and REG/OT; independent Decimal totals 1466.10 / 27.92 match.
+  SSI native dates establish 2026-11-07; code-filtered 62.65 / 0 produces
+  combined 1528.75 / 27.92, matching saved constants.
+- Validation-only `factoryprep.engine.run` calls for week ending 2026-11-07:
+  Core automatic selection FAILED (two matching tabs); explicit Starline Core2
+  FAILED (N273 monetary footer); explicit Core VALIDATED with provisional
+  warning; explicit SSI VALIDATED with two missing-CHARGECODE metric warnings.
+  Reports remain ignored in `data/cbg_review_20261203/`; no prepared output.
+- Updated process/state/EP-0001 evidence, TD-009/021 and new TD-022/023.
+  Runtime and both YAML sets unchanged; source is not a sanitized fixture and
+  no destination approval/production certification is claimed.
+- Workspace-local `UV_CACHE_DIR=.uv-cache`: `uv run --offline pytest -q`
+  **571 passed, 2 skipped in 18.46s**; `uv run --offline python scripts/check_docs.py`
+  **PASS**, 61 Markdown files / 10 mirrored profiles;
+  `uv run --offline ruff check src tests` **PASS**; `git diff --check` **PASS**.
+
+## 2026-12-03 - Requested cbg.xlsx preparation and validation
+
+- User requested running the prep tool on Downloads `cbg.xlsx` and validating
+  results. Source hash before/after:
+  `8fe792a9ea760fcde4fa972fc4ab9a794d5a25c625c7aac5da6ba822a013226f`.
+- Bundled CLI prepare failed: Core N287 footer (2 errors/1 warning); SSI
+  invoice/supplementary rows plus header mismatch (36 errors/2 warnings).
+  Baseline reports retained in ignored `data/cbg_20261121_run/baseline/`.
+- Used existing per-file `--config-dir` support, inspected Core rows 13–284
+  and SSI rows 18–25, actual Charge Code diagnostic spelling, date formats,
+  Pay Rate/BRD `0.00` display and provisional four-department Core weekly
+  diagnostics. No runtime or bundled profile changes. Core contract remains
+  unconfirmed; no accepted combined reconciliation artifact was generated.
+- CLI commands `uv run --offline factoryprep prepare` with explicit profile,
+  sheet, source, custom config directory, outputs/reports and week ending
+  2026-11-21 produced Core **272 rows/14 columns, 0 errors/1 warning** and
+  SSI **8 rows/22 columns, 0 errors/0 warnings**. Shift removed; prior-week
+  Core detail row 142 retained. See [review](../quality/CBG_WE20261107_REVIEW.md).
+- Independent `data/cbg_20261121_run/review_run.py validate`: **PASS**, all
+  3984 data cells checked, exact counts/order, dates/types/displays, invoice
+  values, no output formulas, source hash and independently calculated totals.
+  Numeric serialization differences at most 2.28e-13 (tolerance 1e-10).
+  Core REG/OT **2617.47/67.15**, SSI **112.82/0.31**; provisional combined
+  **2730.29/67.46**. Evidence in local `validation.json`.
+- Artifact Tool rendered representative numeric ranges on both outputs:
+  correct Number displays, some clipped headers due to tool default widths.
+  Junction creation was denied by filesystem permissions; rendering succeeded
+  using Node createRequire against the bundled dependency path. Source/output
+  workbooks were not changed by rendering. No Excel recalculation/UI verification.
+- Required checks with workspace-local UV_CACHE_DIR: `uv run --offline pytest -q`
+  **571 passed, 2 skipped in 35.02s**; docs **PASS**, 61 Markdown files/10
+  mirrored profiles; Ruff **PASS**; `git diff --check` **PASS**. No production
+  certification, approved destination comparison or executable rebuild claimed.
+
+## 2026-12-04 - CBG commit and PR preparation
+
+- User requested committing the CBG work and opening a PR with usage. Created
+  `codex/cbg-prep-validation` from current origin/main after confirming JZ PR #4
+  was merged. Added reviewed, file-specific example profiles under
+  `examples/cbg_20261121/profiles/` and explicit prepare/validate usage in the
+  CBG review, linked from both process runbooks. Bundled profiles/runtime unchanged.
+- Example bounds apply only to the inspected workbook; Core contract remains
+  unconfirmed. Source workbooks, outputs, reports and local analysis scripts
+  remain ignored and are not part of the commit.
+- Revalidated the source using both tracked example profiles: Core 272 rows,
+  0 errors/1 expected warning; SSI 8 rows, 0 errors/0 warnings. Reran the local
+  independent 3984-cell comparison: PASS, source hash unchanged.
+- Required checks with workspace-local UV_CACHE_DIR: `uv run --offline pytest -q`
+  **571 passed, 2 skipped in 26.09s**; documentation checker **PASS** (61 Markdown
+  files/10 mirrored profiles); Ruff **PASS**; `git diff --check` **PASS**.
+
+
+## 2026-12-04 — FAGL preparation planning and read-only evidence
+
+- User requested a plan for a new FAGL flow. Inspected only the relevant inventory-manual section for scope, including embedded screenshots 34–35; downstream SAP/BW actions were reference context, not executed instructions.
+- Read raw Sheet1, cleaned Sheet2 and prepared company tabs in four files under ignored `data/FAGL/input/`. Resolving custom indexed fills 43/13 removed 5/4/4 summary rows. Seven-column raw projections match cleaned sheets and reference data values in order: 16833 / 665 / 8224 rows. Decimal stock sums: USD 200183488.06, EUR 6158982.24, TWD 1375050969; each equals its raw grand total. Sources/reference hashes unchanged after inspection. No prepared output.
+- Initial diagnostic assumed RGB yellow and excluded zero rows; custom-palette inspection resolved the issue. A first inspection attempted an unsupported ReadOnlyCell.style_id attribute; corrected to read-only metadata. No source edits resulted.
+- Reference Material Stock data cells use General despite the manual requiring 0.00. EP-0011 records the intentional proposed formatting difference and prohibits 7600 amount scaling.
+- User confirmed full three-company rebuild and mandatory explicit YYYYMM. Added proposed EP-0011, plan index/state entry and TD-024. No runtime, profile or test changes; no implementation or production certification. Save/input operational details remain open.
+- Required checks with workspace-local UV_CACHE_DIR and offline mode: `uv run --offline pytest -q` -> **571 passed, 2 skipped in 32.34s** (exit 0); `uv run --offline python scripts/check_docs.py` -> **PASS**, 62 Markdown files / 10 mirrored profiles (exit 0); `uv run --offline ruff check src tests` -> **All checks passed!** (exit 0).
+
+
+## 2026-12-04 — FAGL implementation and supplied November comparison
+
+- User authorized implementation with "lets start". Added dedicated `prepare-fagl`, manifest-relative source loader, FAGL processor, mirrored profile and ordered multi-sheet writer. Existing single-file detection/prepare does not select FAGL. ADR-0007 records the multi-source boundary.
+- Required explicit YYYYMM, all three companies and raw sheets; guarded yellow/summary structure exclusions, one-currency Decimal subtotal/grand controls, text identifier/value preservation, atomic workbook gate, overwrite option, validate-only and complete same-period reference comparison. Source/report/output alias checks and before-publication source/reference/manifest hashes protect supplied files.
+- Added 44 synthetic tests including custom palettes, duplicate/zero/negative/fractional preservation, schema/period/manifest/source failures, report/output aliases, exact reference values/types/order/formats, changed-source/write/concurrent-target failure cleanup and replacement-input/month rebuilds. Existing profile list/matrix accommodate the dedicated eleventh workflow.
+- Initial targeted collection failed on an incorrectly named openpyxl COLOR_INDEX constant and unused import; corrected. Initial fresh publication failed with Windows Access Denied on hard-link creation; changed Windows publication to atomic no-replace rename and verified concurrent-target preservation. Final dedicated suite: 44 passed in 5.36s.
+- Ran `uv run --offline factoryprep prepare-fagl --manifest config/fagl-run.yaml --year-month 202611 --output data/fagl_output/FAGL_MM_RECON.XLSX --reference data/FAGL/input/FAGL_MM_RECON.XLSX` -> PREPARED, 25735 raw rows / 25722 detail rows, 0 errors / 0 warnings. All 231498 reference data cells match values and numeric/text types. INFO records the 25722 intentional General-to-0.00 stock display differences.
+- Independent saved-file openpyxl read: 231525 values/types including headers match; all 25722 stock formats are 0.00. Counts/totals: 3600 16833 / USD 200183488.06; 5600 665 / EUR 6158982.24; 7600 8224 / TWD 1375050969. Source/reference/manifest hashes match the run report and remain unchanged. Evidence JSON in ignored `data/fagl_review/saved_output_verification.json`; output hash 7db8e19cce996b8bfe68221b2ecf9c2d0bfdc28f539e2faf75a79526f9e8ddd2.
+- Updated plan, ADR/process/operations/profile/module/report contracts, manual evidence, state and TD-024. EP-0011 stays active for approved sanitized real-layout fixture and receiving-schema/operational acceptance. No production certification, SAP/BW action or EXE rebuild. Workbook checks used file inspection; Excel UI was not exercised.
+- Required checks, workspace-local UV_CACHE_DIR and offline runs: `uv run --offline pytest -q` -> **616 passed, 2 skipped in 29.78s** (exit 0); `uv run --offline python scripts/check_docs.py` -> **PASS**, 64 Markdown files / 11 profiles (exit 0); `uv run --offline ruff check src tests` -> **All checks passed!** (exit 0).
+
+
+## 2026-12-04 — Project documentation and active-plan status refresh
+
+- User requested docs/project docs/plans reflect latest status. Maintained under EP-0002 M1/M2: refreshed README, architecture/design/router, process index, operations/installation, quality score/strategy/gates, security/reliability, changelog, debt and all five active plans. Replaced the accumulated current-state timeline with a concise current snapshot; dated evidence remains in this append-only log. Completed plans and accepted ADR history were not rewritten.
+- Corrected stale assertions about profile/processor counts (eleven/four), unavailable real samples, JZ staging-only support, missing source hashes, Dayforce warning-only refresh behavior, generic versus FAGL reference checks and executable freshness. Recorded local JZ/CBG/CCB/FAGL evidence separately from unverified receiving-schema and operational acceptance. CBG per-file overrides remain distinct from bundled behavior.
+- Preserved open acceptance milestones: EP-0011 M1–M4 complete/M5 open; EP-0009 M1–M3 complete/M4 open; EP-0001 cross-profile certification and EP-0007 remaining real contracts open; EP-0002 M3–M5 remain open. No new production validation, integration or release claims.
+- Added TD-025 (P2, owner unassigned): `scripts/smoke_exe.py` enumerates ten legacy hours profiles and lacks FAGL/newer JZ weekly coverage; latest logged EXE build predates those changes. Acceptance requires extended synthetic standalone coverage and a current-source build before release claims. No rebuild was requested or performed.
+- No application, profile, test or source-workbook edits in this documentation refresh; pre-existing implementation changes remain in the working tree. Source version stays 0.1.0; tracked uv.lock confirmed.
+- Required checks with workspace-local UV_CACHE_DIR and offline mode: `uv run --offline pytest -q` -> **616 passed, 2 skipped in 29.90s** (exit 0); `uv run --offline python scripts/check_docs.py` -> **PASS**, 64 Markdown files / 11 profiles (exit 0); `uv run --offline ruff check src tests` -> **All checks passed!** (exit 0). Initial whitespace check flagged modified Markdown hard-break trailing spaces; metadata formatting was cleaned before final diff validation.
+
+## 2026-12-07 — CBG validation summaries in generated workbooks
+
+- User selected a generated validation summary rather than interactive Excel PivotTable controls. Completed EP-0012: CBG Core/SSI profiles (both mirrored copies and inspected example profiles) enable output.validation_sheet. Optional reconciliation labels provide readable sheet names for metrics without changing JSON metric keys, numeric semantics or filters.
+- Added validation.py to project existing report evidence into Validation: totals, contributing rows, readable filters, requested period and actual scope, source provenance, contract status and issues. Missing calculations are blank/UNAVAILABLE; unconfirmed/unscoped totals are PROVISIONAL; zero remains numeric zero. Summaries explicitly require regeneration after detail edits and do not compare destination data.
+- Extended the generic XLSX writer to append supporting sheets after the unchanged detail sheet, with readable widths/wrapping and literal strings. Preserved publication and strict/error/validate-only gates. Config guards reject invalid booleans, CSV/multi-source use and Validation detail-name collisions. No new runtime dependencies, source mutation, business mappings, BW action or EXE rebuild.
+- Added 14 synthetic summary tests and one shared label-validation test. Focused initial regression run: 73 passed in 3.67s. Initial full suite: 630 passed, 2 skipped in 25.65s. Final config review found malformed sheet names needed validation before string operations; added regression and reran: `uv run --offline pytest -q` -> **631 passed, 2 skipped in 26.58s** (exit 0). `uv run --offline ruff check src tests` -> **All checks passed!** (exit 0). `uv run --offline python scripts/check_docs.py` -> **PASS**, 65 Markdown files / 11 mirrored profiles (exit 0). Local UV_CACHE_DIR=.uv-cache used throughout.
+- Regenerated Downloads cbg.xlsx for 2026-11-21 using inspected example configs. Core: 272 rows, 2617.47 REG / 67.15 OT, provisional warning retained. SSI: 8 rows, 112.82 straight / 0.31 OT. Saved-file comparison against prior prepared outputs passes for all 3822 Core + 198 SSI cells including headers, values, types and formats. Source SHA-256 before/after remains 8fe792a9ea760fcde4fa972fc4ab9a794d5a25c625c7aac5da6ba822a013226f. Artifacts/evidence are ignored under data/cbg_20261207_validation/; no personal source data committed.
+- Artifact Tool inspection/render verified both new Validation views. Initial dependency junction creation was denied; direct resolution of the bundled public package succeeded. No Excel UI/recalculation claim; values are snapshots. Recurring CBG footer/header/department/date contracts and production/destination certification remain open under TD-019/021/022/023 and EP-0001.
+
+## 2026-12-07 — fail-closed operational audit (EP-0013)
+
+- Preserved the existing uncommitted CBG Validation-sheet work. Changed CLI/API
+  preparation and validation to block warnings by default; explicit exceptions
+  record `WARNINGS_ALLOWED` and quality policy. Existing candidates require
+  explicit overwrite. Dayforce twins require explicit profile, never filenames.
+- Reject duplicate/unknown/ignored YAML instructions, malformed batch types/dates
+  and cross-job path collisions before any job runs. Runtime job failures continue
+  after preflight; command+job opt-in is required for batch warnings.
+- Protect source/reference/overrides/profile/manifest paths, use unique staging,
+  refuse concurrent fresh targets, rehash inputs/evidence, atomically replace each
+  report, preserve literal XLSX strings and report emitted reference column order.
+- Block missing check columns, unheaded data, malformed CSV, nonfinite aggregates,
+  absent-key/wrong-profile corrections and correction-created duplicates. Reno
+  retains employee names starting Week/Date and blocks truncated day cells and
+  ambiguous Total columns. Reconciliation now requires complete warning-free,
+  internally consistent report evidence and checks component stability.
+- Updated the canonical failure matrix, all process runbooks and mirrored profile
+  annotations, profile/report contracts, operations/reliability/test docs, debt and
+  ADR-0008. TD-002/012 stay open; new TD-026 records host filesystem verification.
+- Initial integration exposed a missing schema key, then 93 expected failures
+  against the old warning defaults; later runs caught repeated-target assumptions
+  and sandbox-denied hard-link creation. These are recorded in EP-0013.
+- Required tests with workspace `UV_CACHE_DIR=.uv-cache`, `UV_OFFLINE=1`:
+  `uv run pytest -q -rs` -> **766 passed, 3 skipped in 45.72s**, exit 0.
+  Skips: two explicitly permitted SGP blank cases; one real hard-link test denied
+  by this sandbox. Exact/relative aliases and concurrent fresh publication passed.
+- `uv run ruff check src tests` -> **All checks passed**, exit 0.
+- `uv run python scripts/check_docs.py` -> **PASS**, 67 Markdown files / 11 mirrored
+  profiles, exit 0. No new EXE build, real-source rerun, signed business contract or
+  receiving-system validation. Output/report remain separate publications.
+
+## 2026-12-09 — proposed filename detection and interactive drop plan
+
+- User requested a plan first, with implementation guidance to follow. Added
+  proposed EP-0014 covering reviewed filename rules, compatible source/sheet
+  recognition, missing-run-input prompts, input validation, cancellation,
+  noninteractive behavior, provenance and future packaging acceptance.
+- Inspected current launcher/drop/detection/config/engine, executable tests,
+  smoke coverage and relevant runbooks. Existing console/drop support is present;
+  filename rules and missing-input questions are not implemented. Recorded
+  unresolved filename contracts as TD-027 and linked the plan from current state
+  and plan index. Multi-sheet CBG, Dayforce identity/evidence, date suggestions and
+  possible FAGL wizard scope await user guidance.
+- Planning/documentation edits only; preserved pre-existing uncommitted work.
+  No runtime/YAML/test/source-workbook changes or EXE build by this task.
+- Required checks with `UV_CACHE_DIR=.uv-cache`, `UV_OFFLINE=1`:
+  `uv run pytest -q` -> **766 passed, 3 skipped in 60.48s**, exit 0;
+  `uv run python scripts/check_docs.py` -> **PASS**, 68 Markdown files / 11
+  profiles, exit 0; `uv run ruff check src tests` -> **All checks passed**, exit 0.
+
+## 2026-12-09 — guided filename detection, questions and current EXE (EP-0014)
+
+- User resumed implementation after adding organized samples under `data/file`.
+  Inspected ten files read-only: CBG Core/SSI shared invoice, CCB FTE/Temp, GBR,
+  JZ matrix, multi-week Reno, Taiwan and three FAGL exports. SGP is genuine legacy
+  XLS, and real Dayforce twins remain absent. All ten supplied source hashes are
+  unchanged. Recorded current-layout detection evidence in ignored
+  `data/reports/input_inventory_20261209/detection_evidence.json`.
+- Added typed detection candidates and resolved drop options, mirrored normalized
+  basename regexes, compatible-layout checks, explicit overlap/conflict choices,
+  workflow/sheet/date/evidence questions with retry/skip/cancel/EOF handling,
+  noninteractive failure without stdin reads and fully specified no-prompt runs.
+  Reno can use one complete source week; other periods are explicit. No filename
+  dates, latest-week choice, arbitrary hours/units, new attestations or business
+  mappings are inferred. Only drop prompts; other commands remain noninteractive.
+- Reports record resolved inputs, origins/rules and hashes. Engine verifies
+  source/profile/evidence identity after questions; unchanged quality/publication
+  gates apply. Legacy XLS prints separate-XLSX export guidance. FAGL retains its
+  three-source manifest command. Updated process/profile/report/module/runbook
+  docs, state/plans/debt and ADR-0009; preserved all pre-existing working-tree work.
+- Focused initial run: 167 passed / one obsolete Dayforce-filename expectation
+  failed, then updated to the requested reviewed-rule behavior. One Ruff import
+  finding fixed. Final focused detection/CLI/config/JZ suite: **229 passed**.
+- Required checks with `UV_CACHE_DIR=.uv-cache`, `UV_OFFLINE=1`:
+  `uv run pytest -q` -> **806 passed, 3 skipped in 105.99s**, exit 0;
+  `uv run ruff check src tests` -> **All checks passed**, exit 0;
+  `uv run python scripts/check_docs.py` -> **PASS**, 69 Markdown files / 11 mirrored
+  profiles, exit 0. `git diff --check` exit 0 (Git emitted LF/CRLF normalization
+  notices; mirror equality passes). Existing three skips retain their known limits.
+- `scripts/build_exe.ps1` succeeded with PyInstaller 6.22.3 / Python 3.13.6 / Windows
+  x64, including extended standalone copied-EXE smoke: all eleven profiles, existing
+  commands, prompted retries/skip/cancel/EOF, noninteractive no-hang, Dayforce
+  name/evidence handling, JZ weekly matrix and three-company FAGL consolidation.
+  Optional hidden-import tzdata warning emitted; current workflows do not use ZoneInfo.
+  EXE: **17894919 bytes**, SHA-256
+  `dcad6b4b1f935b867be8291db779e7df1128e6f461ed03f92fa9f1feea071440`.
+- Real PTY default drop automatically prompted, rejected Sunday, accepted Saturday,
+  prepared a synthetic source and returned normally. A Windows new-console
+  subprocess stayed open after preparation until Enter, then exited 0. Actual
+  Explorer drag of synthetic Reno onto an identical copied EXE produced PREPARED
+  output/report with source-derived week and unchanged source hash. UI actions
+  targeted only the isolated Explorer; terminal UI was not automated. Ignored
+  console and Explorer evidence/helpers are beside detection evidence.
+- A non-shipped console probe confirmed Explorer launch has tty stdin/stdout and
+  frozen child/bootloader console processes. Sandbox CIM process lookup was denied;
+  it is not treated as evidence about process/console lifetime. Closed the isolated
+  Explorer test window; no user workbooks were processed or changed by UI testing.
+- TD-025 closed for stale-build/smoke coverage. EP-0014 stays active with TD-027
+  for receiving-desktop and missing real source/name acceptance. No production,
+  source-owner, destination-schema, external refresh or BW validation claimed.
+  Existing skips remain; no new operational or production acceptance claimed.
+
+## 2026-12-09 — collected input identification and missing-profile audit
+
+- User provided `data/file` and requested identification/gaps before adding more
+  samples. Implementation remains paused. Inventoried six files recursively,
+  inspected workbook sheets/first 60 rows and CSV headers read-only, compared
+  required headers/aliases plus JZ weekly labels and Reno date-header shapes.
+- Identified `ccb` (DSR workbook, both FTE/Temp sheets compatible), `gbr`
+  (WorkSegments CSV), `jz` (five-category 2026 matrix covering BUS/DAT), and
+  `fagl` (all three company filenames, exact raw Sheet1 headers). FAGL Sheet2
+  contains reduced seven-field copies. CCB SAP Earned Hours is a Date/cost-center
+  matrix, not the Taiwan schema. CCB sheet/load scope remains unconfirmed.
+- Missing from this collection: `sgp`, `cbg_core`, `cbg_starline`, `reno`,
+  `dayforce_ccb`, `dayforce_non_ccb`, `taiwan`. Header/layout identification does
+  not establish full data validity, reporting period or company certification.
+- Bundled Python has openpyxl but lacks PyYAML (initial import failed). Inspection
+  used bundled openpyxl plus the installed project's PyYAML for config reading.
+  Ignored helper/evidence live in `data/reports/input_inventory_20261209/`.
+  All six source SHA-256 hashes match before/after. No employee rows printed,
+  source workbooks changed, preparation performed or EXE built.
+- Updated EP-0014, plan index, state and TD-027 with evidence and gaps. Recorded
+  the earlier optional regex-schema draft accurately; matching/prompt behavior is
+  still absent. No application/profile/test code edits during this audit.
+- Required checks, `UV_CACHE_DIR=.uv-cache`, `UV_OFFLINE=1`:
+  `uv run pytest -q` -> **766 passed, 3 skipped in 76.82s**, exit 0;
+  `uv run python scripts/check_docs.py` -> **PASS**, 68 Markdown files / 11
+  profiles, exit 0; `uv run ruff check src tests` -> **All checks passed**, exit 0.
+
+## 2026-12-10 — guided prepare, CCB corrections and source-sheet config (EP-0015)
+
+- Implemented shared Rich panels, numbered choices, literal-safe messages and
+  terminal preparation status. prepare now guides terminal users like drop;
+  --interactive enables questions and --no-interactive preserves scripts.
+- CCB asks for existing reviewed corrections YAML or explicit none when no
+  --overrides was provided. Enter selects the displayed repository example only
+  when present; supplied overrides are reused. Preview keys and old/new values;
+  retain unique-row/old-value/number/arithmetic checks and source read-only rules.
+- User clarified that configured sheets must not prompt. Added exact optional
+  source_sheet: CLI --sheet > config > compatible layout. Detection and engine
+  honor it; absent/incompatible tabs never fall back. output.sheet continues to
+  name only the generated tab. No unapproved FTE/Temp default was invented.
+- Added direct Rich dependency and updated uv.lock using installed 15.0.0. Initial
+  <15 bound failed offline resolution; corrected to >=13,<16 without downloads.
+  One initial capture-stream test failed and was corrected before final checks.
+- Focused guided/drop/config suite: 169 passed in 18.70s. Earlier pre-source_sheet
+  full suite: 828 passed, 3 skipped in 81.32s. Final required commands with
+  UV_CACHE_DIR=.uv-cache and offline uv:
+  - uv run pytest -q: 840 passed, 3 skipped in 124.09s; exit 0.
+  - uv run python scripts/check_docs.py: PASS, 71 Markdown files / 11 identical
+    profile pairs; exit 0.
+  - uv run ruff check src tests: All checks passed; exit 0.
+- scripts/build_exe.ps1 passed. Extended copied-EXE standalone smoke passed all
+  eleven descriptions, existing routes, guided CCB prepare/drop corrections and
+  configured Temp selection with no sheet question. Optional tzdata hidden-import
+  warning persists; no workflow uses ZoneInfo. dist/factoryprep.exe: 17899515
+  bytes; SHA-256 787e502294e9a9167d0d6b1e45925e1ada2e39ffae82f613e76147ecd951c8cf.
+- Real terminal synthetic CCB: configured Temp selected without a sheet question;
+  entered missing Saturday, saw correction preview/Rich summary, PREPARED exit 0.
+  Saved source retained 65.75, candidate held 75.75 and source/report hashes matched.
+  Ignored local fixture/report: data/reports/guided_prepare_20261210/.
+- Updated CCB mirrored YAML comments/process, shared contracts/runbook/architecture,
+  ADR-0010, state and plan/debt navigation. EP-0015 engineering acceptance complete.
+  TD-005 real keys, TD-027 receiving-desktop and source/destination certification
+  remain open. No real user source was prepared/mutated or new Explorer check run.
+
+## 2026-12-10 — prompt-free unattended drops and all-profile audit (EP-0016)
+
+- User requires drag-and-process with no sheet/week/correction-location questions.
+  Added strict automation rules to all eleven mirrored profiles. Default prepare
+  and drop never read stdin; explicit --interactive retains legacy guided mode.
+  Automatic failures stop subsequent jobs/files; important causes appear before
+  INFO detail, with full audit retained in JSON.
+- CCB scope follows the saved Temp selection; latest source week is explicit
+  config policy and the designated corrections YAML is packaged. CBG companion
+  group resolves Core/SSI, filename WE dates checked against source periods.
+  JZ uses configured calendar/filename week or an explicitly mapped raw week cell.
+  Reno latest-header policy still rejects missing Saturday. Dayforce locates
+  per-source evidence sidecars; attestations are never invented.
+- Native read-only XLS support uses xlrd 2.0.2, preserving cached types/formats
+  and rejecting damaged files/reader warnings. Offline cache lacked xlrd and
+  sandbox DNS failed; escalated package installation succeeded. xlwt was used
+  once for a synthetic fixture and is not shipped as an application dependency.
+- FAGL drop maps configured sibling names/sheet into a generated manifest for
+  run_fagl. Actual month comes from automation.year_month or a source-folder
+  sidecar; conflicting/missing month fails. Config/period/source hashes protect
+  publication. External config beside EXE overrides bundled defaults.
+- Added 60 automatic regressions, including all eleven workflows, exact CCB
+  correction, no-stdin/EOF, ambiguous windows, source/filename conflicts, changed
+  assets/month, native XLS corruption/types, fail-fast order and monthly grouping.
+- First full run exposed 23 regressions: Core inference initially introduced an
+  unwanted required output-date field, and concise logs hid WARNINGS_ALLOWED.
+  Removed that output contract change, retained explicit inference locale and
+  restored important exception logs. Intermediate full run: 897 passed, 3 skipped.
+- Final required commands, UV_CACHE_DIR=.uv-cache and offline uv:
+  - uv run pytest -q: 900 passed, 3 skipped in 104.11s, exit 0.
+  - uv run python scripts/check_docs.py: PASS, 74 Markdown files / 11 identical
+    profile pairs, plus two identical packaged YAML assets, exit 0.
+  - uv run ruff check src tests: All checks passed, exit 0.
+  Focused automatic suite: 60 passed in 8.52s; broader focused suite: 175 passed.
+- scripts/audit_automatic.py validated all ten supplied files read-only, emitting
+  JSON reports only; all ten source hashes unchanged. Real CCB resolves Temp /
+  2026-11-14 and applies one configured correction, then a separate row-2244
+  total discrepancy blocks (73.0534 versus 73.5934 parts). GBR has blank DATEOUT
+  rows 122/332. CBG footer/mapping/contracts, Reno missing Saturday, SGP/Taiwan
+  multi-week periods, provisional JZ, missing real Dayforce evidence and FAGL
+  actual-month setup remain documented limits. No raw candidate/source changed.
+  Local evidence: data/reports/automatic_20261210/readiness.json.
+- Original dist/factoryprep.exe replacement failed with Windows WinError 5;
+  no process was terminated and lock/access owner was not established. Built an
+  isolated release using scripts/build_exe.ps1 -OutputDirectory dist/updated.
+  Build and extended copied-EXE smoke PASS: all eleven descriptions, existing
+  routes, automatic CCB with EOF/no checkout, native XLS, external config precedence,
+  grouped monthly drops and fail-fast behavior. Optional tzdata import warning
+  persists; no workflow uses ZoneInfo.
+- Verified artifact: dist/updated/factoryprep.exe, 18067108 bytes; SHA-256
+  c449905b7838d127d779757e278f26f3b0c48c2e5492c245a22d584d9268ad0c.
+  Adjacent editable config contains eleven profiles, corrections and month template.
+- Real PTY invocation of that exact EXE on synthetic CCB completed in 3.62s,
+  exited 0 with PREPARED and no input sent. Config selected Temp/date/correction
+  asset; source remained 65.75 and candidate was 75.75. Local fixture/report:
+  data/reports/automatic_terminal_20261210/.
+- Updated all eleven process docs, shared contracts, runbook, readiness audit,
+  ADR-0011, state/plan/debt navigation. EP-0016 engineering complete; TD-028 records
+  new source-readiness blockers. No production/destination or new Explorer/
+  receiving-desktop certification. The old root dist EXE is not this release.
+
+## 2026-12-11 — single EXE with embedded profiles/corrections (EP-0017)
+
+- User requested build output containing only the EXE, with all profiles and
+  approved corrections embedded and no generated external config folder.
+- Removed YAML/config export steps from scripts/build_exe.ps1. Default release
+  destination is dist/singlefile; added profile/asset mirror verification before
+  packaging. factoryprep.spec continues embedding all eleven profiles/assets.
+- Default profile discovery now uses embedded settings even if conflicting YAML
+  exists beside the frozen EXE. Explicit --config-dir/--overrides remain intentional
+  options. Source YAML, transformations, numerical gates and source-specific
+  freshness/reporting-month requirements are unchanged. Old releases untouched.
+- Updated meaningful frozen-config regression and copied-EXE smoke: default ignores
+  conflicting adjacent profiles/corrections, embedded CCB correction works outside
+  checkout with EOF stdin, and explicit config opt-in still works.
+- Focused automatic/executable suite: 74 passed in 9.28s. Final required checks
+  with UV_CACHE_DIR=.uv-cache and offline uv:
+  - uv run pytest -q: 900 passed, 3 skipped in 103.21s, exit 0.
+  - uv run python scripts/check_docs.py: PASS, 76 Markdown files / 11 identical
+    profile pairs plus two packaged YAML assets, exit 0.
+  - uv run ruff check src tests: All checks passed, exit 0.
+- Standard scripts/build_exe.ps1: PASS, including extended standalone smoke of a
+  copied EXE outside checkout. Optional tzdata hidden-import warning persists;
+  no workflow uses ZoneInfo. Release inventory confirmed exactly factoryprep.exe,
+  no external config folder or YAML files.
+- Artifact: dist/singlefile/factoryprep.exe, 18067131 bytes; SHA-256
+  fb96618732110ad0e33d05fa3475d4f680f20d11f48eeb366c4f193ac0a1abe0.
+- Updated current distribution docs/state/log, ADR-0012 and completed EP-0017.
+  No source workbooks changed and no new production/receiving-desktop claim.
+
+## 2026-12-11 — actual CCB test of the new singlefile EXE
+
+- Ran the exact new EXE (SHA-256
+  fb96618732110ad0e33d05fa3475d4f680f20d11f48eeb366c4f193ac0a1abe0)
+  copied alone to a temporary directory outside checkout. Working directory
+  contained only the EXE before/after; no external profile or corrections files.
+  Invoked with only the actual CCB workbook path, stdin DEVNULL, no answers,
+  no --profile/--sheet/--week-ending/--overrides/--allow-warnings flags.
+- Actual source: data/file/ccb/2026 DSR Time Data v2.xlsx. Source SHA-256 before
+  and after: f6d6c6234369e0a9a7e956c5cefff58d8f46abe874e4f6be7f44b9351af7b0f9.
+  EXE hash also unchanged. Elapsed 3.568s; no processing or closing prompt observed.
+- Resolved profile ccb, CCB 2026 Temp Data, week ending 2026-11-14. Provenance:
+  filename_and_layout / config_sheet_pattern / config_latest_source_week /
+  config_asset. Embedded profile and correction hashes equal repository assets.
+- Exactly one APPROVED_CORRECTION at source row 66: Sum of Reg Hr 65.75 to 75.75.
+  Independent read-only source inspection confirms original cell still 65.75.
+- Processing result FAILED, exit 2; rows 2622 -> 2622, zero ERRORs, one WARNING.
+  TOTAL_MISMATCH at row 2244, Sum of Total Hr: stored total 73.0534 versus
+  Reg + OT1.5 + OT2 = 73.5934 (difference 0.54). Default warning gate blocked
+  publication; no prepared XLSX/CSV created. No correction or gate was changed.
+- Full actual report: data/file/ccb/factoryprep-dcv70r6w/2026 DSR Time Data v2_ccb_prepared_quality.json.
+  Captured stdout/stderr and verification JSON:
+  data/reports/ccb_exe_20261211/actual-upi_k8g3/.
+- Test harness assertions PASS for embedding, no-input behavior, provenance,
+  exact correction audit, report/result, absence of candidate and unchanged inputs.
+  This is local real-source evidence; no destination/production approval implied.
+- Documentation/current-state updated only; application code and build unchanged.
+  Latest full source regression remains the prior 900-pass / 3-skipped run;
+  documentation verification rerun for this evidence update.
+
+
+## 2026-12-11 - actual-file unattended completion and EXE rebuild (EP-0018)
+
+- Baseline isolated no-stdin EXE: all other files asked no questions but blocked on
+  documented source/contract gaps. User explicitly approved Core's four departments:
+  BUSWAY FITTINGS, BUSWAY STRAIGHTS, BWP, SMALL PARTS ASSEMBLY.
+- Implemented mirrored config and strict primitives: active-hour date inference
+  retaining padding; inactive blank clock-out after correction checks; guarded
+  content-driven invoice table ends; optional date transform; approved Core filters
+  and source-week scope; SSI Charge Code alias preserving raw labels and MDY;
+  route-specific existing reviewed JZ weekly contract; exact-three-source FAGL
+  month binding from prior accepted202611 report. ADR-0013 records scope/limits.
+- Core Bill Amount detail differs from footer by0.25; it is reported diagnostically
+  without changing amounts or adding a monetary gate to an hours flow. No existing
+  hours warning/error gate was waived. Reno mixed locale/noncontiguous later headers
+  and unresolved status plus Taiwan incomplete weeks cannot be solved by guessing.
+  Dayforce real exports and owner attestations remain absent.
+- Targeted regressions300 pass; new policy negative cases and full regression:
+  UV_CACHE_DIR=.uv-cache uv run --offline pytest -q =>924 passed,3 skipped in84.96s.
+  Initial failures were outdated minimal-profile test assumptions; fixtures now
+  test optional-date presence and preserve provisional/invalid/ambiguous negatives.
+  uv run --offline ruff check src tests and additional evidence scripts =>PASS.
+  uv run --offline python scripts/check_docs.py =>PASS,78 Markdown/11 profile pairs.
+- UV_OFFLINE=1 ./scripts/build_exe.ps1 =>PASS. Extended copied-EXE smoke passes.
+  dist/singlefile contains only factoryprep.exe,18075580 bytes, SHA-256
+  460ce510f8440fafed4c051e069bc1a43524832685efe7070adb030365b58227.
+  PyInstaller warns optional hidden tzdata missing; tested paths pass.
+- scripts/test_actual_exe.py with --include-ccb copies EXE alone outside checkout,
+  uses stdin DEVNULL and only actual input paths, no flags or external config.
+  All ten sources unchanged; no processing/closing prompts; eight independent cases:
+  Core415+SSI8 rows/WE2026-11-28 (3.644s), GBR587/WE2026-12-05 (2.990s),
+  JZ5/WE2026-11-21 (3.538s), SGP348/WE2026-11-28 (3.305s), FAGL25722 rows/month202611
+  (10.779s) all PREPARED with zero warnings/errors. FAGL uses config_source_fingerprints.
+  CCB exit2 known row2244 mismatch (4.030s); Reno exit2 missing2026-07-18 evidence
+  (4.825s); Taiwan exit2 ambiguous2026-12-05/12 windows (2.645s). Failed outputs absent.
+- Embedded profile hashes and CCB asset hash independently match repository mirrors;
+  CCB records exactly one approved correction. No source bytes changed.
+- scripts/verify_actual_outputs.py independently checks saved Core5810/SSI176/GBR8805/
+  SGP6612 cells, JZ10 source hours+5 Sunday dates, and FAGL231525 values/types/formats
+  against previous accepted output:252943 cells PASS. Core REG1870.92/OT42.36,
+  SSI78.36/0 and JZ18717.99/69 independently reconcile. This is local sample evidence,
+  not sanitized-fixture, receiving-schema or production acceptance.
+- Reproducible evidence: data/reports/other_exe_20261211/{baseline,final}/;
+  final/verification.json, saved_output_verification.json and per-case stdout/stderr.
+  Readiness/process/state/plan/debt updated. Remaining blockers stay visible.
+
+
+## 2026-12-11 - Reno/Taiwan calendar and numeric completion (EP-0019)
+
+- Reinspected actual source cells. Reno's Aug18 row5/column5 in 2026  wk34 is
+  text4.5, not an unknown status: comma-only numeric parsing caused prior failure.
+  Valid Aug15-21/Aug22-28 actual headers cover a complete Aug16-22 Sunday-Saturday
+  week across adjacent sheets. Older malformed native dates remain unrepaired.
+- User explicitly confirmed Taiwan: Rolling export; Sundays excluded. Actual
+  Dec1-8 source omits only Sunday Dec6; filename November date is not authoritative.
+- Mirrored/embedded Reno config now uses contiguous_week header strategy,
+  combine_sheets/calendar_week/reno_calendar and unique dot/comma numeric parsing.
+  Selected source columns must be unique; missing/overlapping dates, invalid or
+  ambiguous hours, blanks/statuses, employee identity/truncation still block.
+  No earlier-week fallback after selected-cell errors. Source-day provenance and
+  omitted layouts/later incomplete dates are audited. Unlike employee Total
+  periods are not compared to partial selected days.
+- Taiwan config uses period none and source-span continuity excluding weekday6.
+  All observed rows, including Sundays if supplied, remain validated/retained;
+  missing working dates/duplicates/invalid hours still block, no filler rows.
+  ADR-0014 records decisions and explicit approval. Source/pipeline rules remain
+  outside CLI; default drops never ask questions.
+- UV_CACHE_DIR=.uv-cache uv run --offline pytest -q =>954 passed,3 skipped in120.70s.
+  Focused calendar/config tests include ambiguity/overlap/status/missing-day and
+  negative cases. Earlier stale weekly-assumption assertions were updated; final
+  full suite passes. uv run --offline ruff check src tests plus evidence scripts
+  PASS. uv run --offline python scripts/check_docs.py PASS80 Markdown/11 mirrors.
+- New EXE18082754 bytes, SHA-256
+  7caf922e77be306a559b447e31d01c8fa240bbc61a1d8e189d9804ca6d26e37a.
+  Compilation completed; extended standalone build smoke still finishing.
+- Actual isolated copied-EXE harness (stdin DEVNULL, no flags/config) passes
+  Reno7 rows/WE2026-08-22/178.5 paid/0 OT in10.742s, and Taiwan7 retained rows/
+  Dec1-8/earned814.4678333333333/paid1048/OT97 in2.889s. Both zero errors/warnings.
+  No prompts across all ten actual inputs; all input hashes unchanged. Seven of
+  eight cases pass; CCB retains known0.54 arithmetic mismatch. Embedded profile
+  hashes independently match repository mirrors. Other cases retain prior totals.
+- scripts/verify_actual_outputs.py independently checks56 Reno saved values from
+  actual employee/day cells and28 Taiwan values in original row order; all253027
+  checked cells across eight profiles PASS, including231525 FAGL reference cells.
+  Evidence: data/reports/reno_taiwan_20261211/final/{verification.json,
+  saved_output_verification.json,*.stdout.txt,*.stderr.txt}.
+- No source bytes changed, no date/hour invented and no warning gate waived.
+  Local sample checks do not establish sanitized/receiving/production acceptance.
+
+
+EP-0019 final build completion: scripts/build_exe.ps1 exits0. Extended copied-EXE
+smoke PASS (all eleven embedded descriptions, preparation/validation/no-input and
+explicit interactive routes, source protection, embedded corrections, ignored
+adjacent config/explicit overrides, native XLS, JZ/FAGL and fail-fast ordering).
+Release inventory contains only18082754-byte factoryprep.exe; SHA-256 unchanged
+from actual harness. Optional PyInstaller hidden tzdata warning remains nonblocking;
+tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
+
+## 2026-12-14 — weekly manual saved-output audit
+
+- Read the supplied weekly DOCX and ran `python main.py drop` with closed stdin on
+  isolated copies of the seven applicable source files from `data/file`. Prepared
+  seven files since Core and SSI share an input. Default CCB returned exit 2 after
+  auditing the authorized correction and the separate 0.54-hour mismatch. Source
+  and staged input hashes matched before and after. Outputs, report paths, source
+  hashes and CLI outcomes are under `data/reports/manual_20261214/run02/`.
+- Compared saved cells, row order, formats and independently derived weekly sums.
+  Recorded two manual discrepancies as strict expected failures, SGP labeled-code
+  reconciliation (TD-029) and Core Pay Rate Number display (TD-030). Added a
+  synthetic saved-file and combined-report test for the unavailable Dayforce pair.
+  See the [per-flow audit](../quality/MANUAL_OUTPUT_AUDIT.md).
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline pytest -q -rx
+  tests/test_manual_output_samples.py` gave 10 passed and 2 expected failures in
+  25.53s. `uv run --offline pytest -q` gave 955 passed and 14 skipped in 78.75s
+  (11 opt-in sample checks and the three existing skips).
+- `uv run --offline python scripts/check_docs.py` passed (81 Markdown documents,
+  11 mirrored profiles). `uv run --offline ruff check src tests` passed. The
+  audit did not change pipeline code, configured transformations, or source files.
+
+### 2026-12-14 — SGP reconciliation and Core Pay Rate fixes
+
+- Added `code_in` for SGP's weekly diagnostic filters. It matches the complete
+  number in a bare or `code - label` value. Both hour metrics use the same filter,
+  retain blanks in the selected-row counts and preserve detail rows. Core's
+  mirrored output profiles now display Pay Rate as Number (`0.00`).
+- Reran `python main.py drop` through the specialized suite on isolated copies
+  of the same seven weekly inputs. The SGP report now counts 209 rows, 1,272 paid
+  hours and 355 OT hours. All 415 Core Pay Rate cells use `0.00`. The 6,631 SGP and
+  5,824 Core saved values/types match the first run. Original and staged source
+  hashes match the first run. CCB failed on the existing 0.54-hour imbalance with
+  no candidate. Evidence is in `data/reports/manual_20261214/after_fixes/`.
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline pytest -q -ra
+  tests/test_manual_output_samples.py --basetemp data/reports/manual_20261214/after_fixes`
+  gave 12 passed in 29.80s, including the two former expected failures. The default
+  `uv run --offline pytest -q` gave 960 passed and 14 skipped in 115.37s. Ruff and
+  documentation/profile mirror checks passed. Closed TD-029/030. Evidence is from
+  the current CLI source, with the distribution build still dated 2026-12-11.
+
+### 2026-12-14 — standalone release and saved-output verification
+
+- Built with `scripts/build_exe.ps1 -OutputDirectory dist/manual-20261214-stage`
+  using the offline uv cache. PyInstaller completed and the standard standalone
+  smoke suite passed. The optional `tzdata` hidden-import warning remained
+  nonblocking in the tested routes.
+- Ran `scripts/test_actual_exe.py --include-ccb` on isolated copies of the seven
+  weekly sources from the manual audit. The standalone copy had closed stdin
+  and no external config. Seven outputs published without quality warnings.
+  CCB returned exit 2 on the existing row-2244 mismatch with no workbook.
+  No prompts. All seven original and staged source hashes matched the CLI run.
+- Compared 21,617 detail/header cells and 130 Validation cells against the
+  verified CLI, including numeric types and Excel formats. Taiwan CSV matched
+  byte for byte. Verified SGP 209 rows / 1,272 paid / 355 OT independently from
+  the source. Verified all 415 Core Pay Rate cells at `0.00` and CBG combined
+  1,949.28 paid / 42.36 OT. See `data/reports/manual_20261214/exe/verification.json`
+  and `saved_output_verification.json` in the same folder.
+- Published the tested binary alone to `dist/singlefile/factoryprep.exe`.
+  Size 18,083,239 bytes, SHA-256
+  `bd0957e01b94294f02a3c86d51f8765c09081fdd52149e8dcd56e696199fd098`.
+  `uv run --offline --no-sync pytest -q` gave 960 passed and 14 skipped in
+  96.61s. Documentation/profile-mirror checks and Ruff passed.
+
+### 2026-12-14 — Farmingdale merge with main and standalone EXE compatibility
+
+- Merged `main` into `farmingdale` and adapted the Farmingdale integration to `main`'s automation, strict-warning, and single-EXE architecture.
+- Updated `config/profiles/farmingdale.yaml` and mirrored `src/factoryprep/profiles/farmingdale.yaml` with `automation: {sheet_selection: unique, period: {strategy: none}}` and `detection.filename_patterns: ['farmingdale(?: .+)?']`.
+- Updated `src/factoryprep/config.py` (`_keys` for `columns.allow_duplicate_headers` and `dates[].fix_3digit_year_2xx`), `src/factoryprep/engine.py`, `src/factoryprep/io.py` (preserving multi-sheet/validation-sheet support alongside `positional_rows`), and `src/factoryprep/pipelines/tabular.py` (`_protected_columns` including `aliases` and `allow_blank_when_inactive`).
+- Renumbered the Farmingdale ExecPlan from `EP-0011` to `EP-0020` (`docs/exec-plans/active/EP-0020-farmingdale-load.md`) to avoid colliding with `EP-0011-fagl-workbook-preparation.md`.
+- Updated `tests/test_farmingdale.py` (covering `strict=True` clean drops, `DATE_TYPO_CORRECTED` strict blocks vs `strict=False`/`--allow-warnings`, and `drop` unattended resolution), `tests/test_profiles.py`, and `scripts/smoke_exe.py` (12 embedded profiles plus Farmingdale bare EXE drop and typo gate).
+- Built `dist/farmingdale-stage/factoryprep.exe` (18,656,919 bytes, SHA-256 `4b432bc446bf6de0b23a2385dc1741e37d99ac5108b25c180c23b5f520c37570`) via PyInstaller `--offline --no-sync` and ran `scripts/smoke_exe.py`: **PASS** (12 embedded profiles and Farmingdale positional CSV / typo gate). Replacing `dist/singlefile/factoryprep.exe` hit a host process file lock (`IOException`), so the verified binary remains in `dist/farmingdale-stage/factoryprep.exe`.
