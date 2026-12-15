@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-14. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-15. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -10,14 +10,16 @@ Historical checkpoints and exact commands remain in the append-only
 
 ## Implemented behavior
 
-- Twelve byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+- Thirteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`.
-- Four processing strategies: nine tabular profiles (including `farmingdale`
-  open orders with positional duplicate passthrough and opt-in `2xx` year-typo
-  audit warnings), Reno timecards, JZ category/weekly extraction, and monthly
-  FAGL consolidation. See the [process index](../processes/index.md) and
-  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md) for exact
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`.
+- Four processing strategies: ten tabular profiles (including `farmingdale`
+  and `ana` open orders with positional duplicate passthrough, opt-in `2xx`
+  year-typo audit warnings, and exact `clear_values` placeholder cleanup on
+  `ana`), Reno timecards, JZ category/weekly extraction, and monthly
+  FAGL consolidation. See the [process index](../processes/index.md),
+  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md), and
+  [EP-0021](../exec-plans/active/EP-0021-ana-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -37,11 +39,11 @@ Historical checkpoints and exact commands remain in the append-only
   checks are blank/UNAVAILABLE; unconfirmed or unscoped values are PROVISIONAL.
   These are generated snapshots; regenerate after detail edits. See
   [EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md).
-- Default prepare/drop never ask for processing inputs. Twelve mirrored
+- Default prepare/drop never ask for processing inputs. Thirteen mirrored
   automation policies resolve sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
   the packaged user-designated corrections file; CBG runs configured companions;
-  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale uses
+  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale and ANA use
   unique-sheet layout/filename detection with `period: {strategy: none}`. Dayforce evidence and
   FAGL month remain explicit contracts. The known November source set has an
   exact three-hash embedded month binding; unknown exports cannot reuse it.
@@ -53,19 +55,20 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Verified release: `dist/singlefile/factoryprep.exe`, 18,656,836 bytes (SHA-256
-  `1C15DD8FF2104975AC8D96551000FDC3E77F05EA630FD73C92A5F166B4BB2A71`), rebuilt
-  2026-12-14 on `farmingdale` (with `main` merged in). Standard build produces
-  only this EXE with all 12 profiles and approved corrections embedded,
+- Verified release: `dist/singlefile/factoryprep.exe`, 18,657,342 bytes (SHA-256
+  `682C27326EE5BF8E48C25223833A88264D8696E3B50791AD9728979C09A00C23`), rebuilt
+  2026-12-15 on `farmingdale`. Standard build produces
+  only this EXE with all 13 profiles and approved corrections embedded,
   exporting no config folder. Default runtime ignores adjacent YAML; intentional
-  overrides require explicit CLI options. Copied-EXE smoke passes all 12
-  profiles including Farmingdale positional CSV drops (`cp1252` and UTF-8),
-  `DATE_TYPO_CORRECTED` strict/`--allow-warnings` gating, embedded corrections,
+  overrides require explicit CLI options. Copied-EXE smoke passes all 13
+  profiles including Farmingdale and ANA positional CSV drops (`cp1252` and UTF-8),
+  `DATE_TYPO_CORRECTED` strict/`--allow-warnings` gating, ANA `clear_values` placeholder cleanup, embedded corrections,
   ignored adjacent config, explicit overrides, native XLS, FAGL grouping and
   existing routes. Earlier PTY/Explorer/new-console evidence remains historical;
   desktop acceptance and source/destination certification stay open. See
-  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md) and
-  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md).
+  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md),
+  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md), and
+  [EP-0021](../exec-plans/active/EP-0021-ana-load.md).
 - Reno now assembles the latest complete Sunday-Saturday week from unique actual
   date columns across sheets, using contiguous header interpretation and unique
   decimal dot/comma parsing. Taiwan uses the user-confirmed rolling source span

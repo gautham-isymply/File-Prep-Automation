@@ -35,7 +35,7 @@ def _protected_columns(profile: dict[str, Any]) -> set[str]:
         if profile.get(key):
             names.append(profile[key])
     names.extend(profile.get("output", {}).get("preserve_fill_columns", []))
-    for rule_key in ("dates", "exclude_rows", "manual_review"):
+    for rule_key in ("dates", "exclude_rows", "manual_review", "clear_values"):
         for item in profile.get(rule_key, []):
             names.append(item["column"])
     for item in profile.get("cross_field_sums", []):
@@ -217,6 +217,10 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
     allow_blank = set(cfg.get("allow_blank", []))
     conditional_blank = cfg.get("allow_blank_when_inactive", {})
     no_negative = set(cfg.get("negative_forbidden", []))
+    clear_values = {
+        rule["column"]: {v.strip() for v in rule["values"]}
+        for rule in profile.get("clear_values", [])
+    }
     if len(columns) != len(set(columns)):
         report.add("ERROR", "DUPLICATE_OUTPUT_COLUMN", "Output has nonunique column names")
     for col in [*dates, *numeric, *hours]:
@@ -228,6 +232,7 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
     checks.update(conditional_blank)
     checks.update(rule["column"] for rule in profile.get("manual_review", []))
     checks.update(rule["column"] for rule in profile.get("exclude_rows", []))
+    checks.update(clear_values)
     for rule in profile.get("cross_field_sums", []):
         checks.update([*rule["parts"], rule["total"]])
     if profile.get("date_continuity_column"):
@@ -306,6 +311,15 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                 report.add("ERROR", "EXCEL_CELL_ERROR", f"Excel cell error: {val}", row_index, name)
                 record[name] = val
                 continue
+            if name in clear_values and not is_blank(val) and str(val).strip() in clear_values[name]:
+                report.add(
+                    "INFO",
+                    "CLEARED_PLACEHOLDER_VALUE",
+                    f"Cleared placeholder {str(val).strip()!r} to blank",
+                    row_index,
+                    name,
+                )
+                val = None
             if is_blank(val):
                 if (name in strict_null or name in dates or name in hours or name in numeric) and name not in allow_blank and name not in conditional_blank:
                     report.add("ERROR", "NULL_VALUE", "Required numeric/date value is blank", row_index, name)

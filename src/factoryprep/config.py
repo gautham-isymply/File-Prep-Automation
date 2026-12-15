@@ -94,7 +94,7 @@ def _validate_structure(data: dict, location: str) -> None:
           "reconciliation_contract_confirmed manual_review cross_field_sums "
           "date_continuity_column date_continuity external_refresh source_schema_status output metadata "
           "defaults timecard source_mode raw_source weekly_source category_mapping exclude_rows "
-          "companies source_headers detection source_sheet automation", location)
+          "clear_values companies source_headers detection source_sheet automation", location)
     if "automation" in data:
         _validate_automation(data["automation"], location, data.get("processor", "tabular"))
     if "source_sheet" in data:
@@ -294,6 +294,12 @@ def _validate_structure(data: dict, location: str) -> None:
         _scalar(rule["equals"], f"{location}.manual_review.equals")
         if "message" in rule:
             _text(rule["message"], f"{location}.manual_review.message")
+    for rule in _rules(data, "clear_values", location):
+        _keys(rule, "column values", f"{location}.clear_values")
+        _text(rule.get("column"), f"{location}.clear_values.column")
+        _strings(rule.get("values"), f"{location}.clear_values.values")
+        if not rule["values"] or len(set(rule["values"])) != len(rule["values"]):
+            raise ConfigError(f"{location}.clear_values.values must be nonempty and unique")
     for rule in _rules(data, "cross_field_sums", location):
         _keys(rule, "parts total tolerance", f"{location}.cross_field_sums")
         _strings(rule.get("parts"), f"{location}.cross_field_sums.parts")
@@ -356,13 +362,16 @@ def _validate_structure(data: dict, location: str) -> None:
     for owner, keys in groups.items():
         if processor != owner and any(key in data for key in keys):
             raise ConfigError(f"{location}: {owner} options cannot be used by {processor}")
+    if "clear_values" in data and processor != "tabular":
+        raise ConfigError(f"{location}: clear_values is only supported by tabular")
     for key in ("required", "drop", "expected", "numeric", "numeric_if_present",
                 "negative_forbidden", "non_null", "duplicate_keys", "allow_blank"):
         items = columns.get(key, [])
         if len(items) != len(set(items)):
             raise ConfigError(f"{location}.columns.{key} contains duplicates")
     for rules, key in ((data.get("dates", []), "column"),
-                       (data.get("reconciliation", []), "name")):
+                       (data.get("reconciliation", []), "name"),
+                       (data.get("clear_values", []), "column")):
         names = [rule[key] for rule in rules]
         if len(names) != len(set(names)):
             raise ConfigError(f"{location}: duplicate rule {key}")

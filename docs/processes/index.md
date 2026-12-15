@@ -16,5 +16,6 @@
 | `dayforce_non_ccb` | Dayforce non-CCB | tabular | 32–35 | [Dayforce non-CCB](dayforce_non_ccb.md) |
 | `taiwan` | Taiwan | tabular | 36–39 | [Taiwan](taiwan.md) |
 | `farmingdale` | Farmingdale open orders | tabular | user screenshots | [Farmingdale](farmingdale.md) |
+| `ana` | ANA open orders | tabular | user screenshots | [ANA](ana.md) |
 
 **Date convention:** Sunday start → Saturday end per manual introduction. SQL example discrepancies are documented in [evidence map](../references/MANUAL_EVIDENCE.md). No BW execution. Run a profile with `uv run factoryprep prepare --profile <id> --input SOURCE.xlsx`; use `.csv` output for Taiwan. Weekly metrics require --week-ending; Dayforce requires source-bound refresh evidence. JZ supports the received 2026 weekly matrix as well as staging and approved cell mappings. FAGL uses `prepare-fagl --manifest ... --year-month YYYYMM --output ...` rather than generic single-source prepare; its period is monthly. See [operations](../OPERATIONS.md) for all correction contracts.
