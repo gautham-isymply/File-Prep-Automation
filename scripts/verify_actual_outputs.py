@@ -77,6 +77,11 @@ def verify(manifest: Path, reference: Path) -> dict:
             elif profile == "reno":
                 raw = load_workbook(source, data_only=True)
                 assert output.active.max_row == 8 and output.active.max_column == 8
+                current_layout = "reno_output_gate" in report["diagnostics"]
+                plant, company = (3601, 3600) if current_layout else ("3601", "3600")
+                if current_layout:
+                    assert report["diagnostics"]["reno_output_gate"] == "PASS"
+                    assert output.active["F2"].number_format == r"yyyy\-mm\-dd;@"
                 amounts = []
                 for offset, (sheet, col, last) in enumerate([
                     ("2026  wk34", col, 9) for col in range(3, 9)
@@ -85,7 +90,7 @@ def verify(manifest: Path, reference: Path) -> dict:
                     assert datetime.strptime(raw[sheet].cell(1, col).value, "%m/%d/%Y").date() == expected_day
                     total = sum(float(str(raw[sheet].cell(row, col).value).replace(",", "."))
                                 for row in range(3, last + 1))
-                    expected = ["PAC", "3601", "Reno, NV", "PDU", "3600", expected_day, total, 0]
+                    expected = ["PAC", plant, "Reno, NV", "PDU", company, expected_day, total, 0]
                     actual = [cell.value for cell in output.active[offset + 2]]
                     assert all(equal(a, e) for a, e in zip(actual, expected, strict=True))
                     provenance = report["diagnostics"]["source_days"][offset]

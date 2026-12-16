@@ -23,7 +23,7 @@ def sgp(tmp_path, name="Attendance 23 - 29 Nov 2026.csv"):
 
 
 def reports(tmp_path):
-    return [json.loads(p.read_text()) for p in tmp_path.glob("factoryprep-*/*_quality.json")]
+    return [json.loads(p.read_text()) for p in tmp_path.glob("factoryprep/*/*/*_quality.json")]
 
 
 @pytest.mark.parametrize("profile,name", [
@@ -60,7 +60,7 @@ def test_matching_name_does_not_override_wrong_layout(tmp_path):
         detect_profile(source)
     result = runner.invoke(app, ["drop", str(source), "--no-interactive"])
     assert result.exit_code == 2
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
     result = runner.invoke(app, ["drop", str(source), "--interactive", "--allow-warnings"],
                            input="1\n2026-12-05\n")
     assert result.exit_code == 0, result.output
@@ -80,6 +80,7 @@ def test_missing_week_reprompts_then_prepares_and_records_origin(tmp_path):
     assert resolution["origins"]["profile"] == "filename_and_layout"
     assert resolution["origins"]["week_ending"] == "operator"
     assert resolution["week_ending"] == "2026-12-05"
+    assert len(list(tmp_path.glob("factoryprep/sgp/*_WE-2026-12-05_*/*_quality.json"))) == 1
     assert source.read_bytes() == before
     assert "Quality report:" in result.output
 
@@ -121,7 +122,7 @@ def test_cancel_and_eof_do_not_loop_or_process_later_files(tmp_path, answer):
     result = runner.invoke(app, ["drop", str(first), str(second), "--interactive"], input=answer)
     assert result.exit_code == 2, result.output
     assert "Drop cancelled" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
     assert str(second) not in result.output
 
 
@@ -205,7 +206,7 @@ def test_source_changed_while_answering_blocks_output(tmp_path, monkeypatch):
     assert result.exit_code == 2
     assert "changed after input selection" in result.output
     assert reports(tmp_path)[0]["status"] == "FAILED"
-    assert not list(tmp_path.glob("factoryprep-*/*.xlsx"))
+    assert not list(tmp_path.glob("factoryprep/*/*/*.xlsx"))
 
 
 @pytest.mark.parametrize("detection", [
@@ -233,4 +234,4 @@ def test_damaged_legacy_xls_has_clear_error(tmp_path):
     result = runner.invoke(app, ["drop", str(source), "--interactive"])
     assert result.exit_code == 2
     assert "Invalid or unsupported legacy XLS" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()

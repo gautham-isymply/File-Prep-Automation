@@ -1,10 +1,11 @@
 """Unattended FAGL adapter with explicit company filenames and source-bound month."""
+from datetime import date
 from pathlib import Path
-from tempfile import mkdtemp
 
 import yaml
 
 from .config import load_profile, load_reporting_period, profiles_directory
+from .drop_paths import create_drop_folder
 from .fagl import run_fagl
 from .safety import file_hash, same_path
 from .terminal import message, preparing
@@ -24,7 +25,7 @@ def fagl_group(source: Path, profile: str, config_dir: Path | None) -> bool:
     return profile == "fagl" or source.name.casefold() in {n.casefold() for n in names.values()}
 
 
-def prepare_fagl_drop(source: Path, config_dir: Path | None, strict: bool):
+def prepare_fagl_drop(source: Path, config_dir: Path | None, strict: bool, run_date: date):
     profile_path = (config_dir or profiles_directory()) / "fagl.yaml"
     profile_hash = file_hash(profile_path)
     spec = load_profile("fagl", config_dir)
@@ -48,7 +49,7 @@ def prepare_fagl_drop(source: Path, config_dir: Path | None, strict: bool):
         entries.append({"company": company, "input": str(path), "sheet": auto["source_sheet"]})
     if not any(same_path(source, Path(entry["input"])) for entry in entries):
         raise ValueError("Dropped FAGL file is not one of the configured company exports")
-    folder = Path(mkdtemp(prefix="factoryprep-", dir=source.parent))
+    folder = create_drop_folder(source, "fagl", run_date, f"Month-{month[:4]}-{month[4:]}")
     manifest = folder / "resolved-fagl-run.yaml"
     manifest.write_text(yaml.safe_dump({"sources": entries}, sort_keys=False), encoding="utf-8")
     target = folder / "FAGL_MM_RECON.xlsx"

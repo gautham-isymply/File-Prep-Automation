@@ -17,8 +17,8 @@ failures exit before a report can safely be written. A failed run may retain an
 earlier workbook, reported as `PREVIOUS_OUTPUT_REMAINS`.
 
 Automatic FAGL drops also record `automation_inputs` (config/period/source paths
-and expected hashes). `period_source` is `profile_config` or
-`source_sidecar_config`; the explicit manifest command remains `operator_assertion`.
+and expected hashes). `period_source` is `profile_config`, `source_sidecar_config`
+or `config_source_fingerprints`. The explicit manifest command records `operator_assertion`.
 These describe operator-configured month/company assignments, not independently
 verified raw-export periods. Config/period changes block publication too.
 
@@ -46,6 +46,11 @@ corrections/exceptions, with other INFO events counted and retained in full JSON
 
 **Implementation:** `models.RunReport`, `engine.run`, `pipelines/*.py`. Default path: `<prepared_stem>_quality.json` beside target file, or `--report` override. This is an observed v0.1.0 shape, not a versioned external API.
 
+For a drop that reaches the engine, the run folder contains its quality JSON.
+On success, `output_path` identifies the prepared file in that folder. On
+quality-gate failure, `status` is `FAILED` and `output_path` is null. See the
+[drop folder examples](../OPERATIONS.md#find-drop-results).
+
 ```json
 {
   "profile": "sgp",
@@ -72,7 +77,7 @@ Illustrative values above; do not assume real row counts or diagnostics. `status
 | Value correctness | `FORMAT_MISMATCH`, `NULL_VALUE`, `NEGATIVE_VALUE`, `EXCEL_CELL_ERROR`, `AMBIGUOUS_TIME_FRACTION`, `LARGE_HOURS_VALUE` |
 | Data consistency | `TOTAL_MISMATCH`, `MISSING_DATES`, `DUPLICATE_KEY`, `EMPLOYEE_TOTAL_MISMATCH` |
 | Business labels | `UNKNOWN_BUSINESS_LABEL`, `MISSING_BUSINESS_CATEGORY`, `EXCLUDED_ROW_LABEL_MISMATCH` |
-| Controlled correction | `MANUAL_REVIEW_REQUIRED`, `APPROVED_CORRECTION`, `OVERRIDE_MATCH_FAILURE`, `OVERRIDE_OLD_VALUE_MISMATCH` |
+| Controlled correction | `MANUAL_REVIEW_REQUIRED`, `APPROVED_CORRECTION`, `DATE_TYPO_CORRECTED`, `OVERRIDE_MATCH_FAILURE`, `OVERRIDE_OLD_VALUE_MISMATCH` |
 | Destination | `DESTINATION_COLUMNS_MISSING`, `DESTINATION_COLUMNS_EXTRA`, `DESTINATION_COLUMN_ORDER` |
 | Environment/limits | `EXTERNAL_REFRESH_NOT_PERFORMED`, `PROVISIONAL_SOURCE_SCHEMA`, `PREVIOUS_OUTPUT_REMAINS`, `PREPARATION_FAILURE` |
 
@@ -88,6 +93,29 @@ New blocking conditions include `SOURCE_EVIDENCE_MISMATCH`, missing `EXTERNAL_RE
 
 
 ## 2026-12-11 calendar diagnostics
+
+The Reno desktop picker records the exact worksheet, dated source columns,
+`missing_week_dates`, and auxiliary `unmapped_edge_cells`. Its quality policy
+lists `MISSING_WEEK_DATES` among `nonblocking_warning_codes`. The warning remains
+in the warning count and issue list even when output is prepared.
+`rows_out` counts the seven Sunday–Saturday template rows. Dates without source
+columns appear in `missing_week_dates`. The defaulted Sunday has zero Paid Hours
+and its date appears in `defaulted_sunday_paid_hours_date`. That field is null
+when the default does not apply. Other missing dates have unresolved Paid Hours
+and block publication.
+`source_days` and `daily_observations` contain only dates mapped to source columns.
+
+`reno_output_gate` records `PASS` or `FAILED` for the assembled rows. A failure
+adds a blocking issue for the exact template order (`RENO_OUTPUT_COLUMNS`),
+Sunday–Saturday date sequence (`RENO_OUTPUT_WEEK`), or an invalid identifier or
+hours value (`RENO_OUTPUT_VALUE`). Reports for earlier source failures may have
+no assembled output to check.
+
+Reno lists `RENO_HOLIDAY_HOURS` as non-blocking when its holiday pattern is
+configured. The desktop review also allows `RENO_HOURS_CONFIRMED`. Each issue
+includes the Excel cell in its message, original cell text, counted hours,
+worksheet row and date. A numeric suggestion without approval retains
+`INVALID_TIMECARD_HOURS` and blocks publication.
 
 Reno multi-sheet source_sheet joins selected sheet names; input_resolution.sheet
 is null for combined selection, with sheets listing actual selected names. Each

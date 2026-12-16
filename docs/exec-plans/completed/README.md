@@ -1,5 +1,9 @@
 # Completed execution plans
 
+- [EP-0020 — drop results folders](EP-0020-drop-results-folders.md): completed
+  2026-12-14. Weekly, rolling and monthly folders verified with ten actual inputs
+  and a repeated drop that preserved previous results.
+
 - [EP-0017 — single EXE build](EP-0017-single-exe-build.md): completed
   2026-12-11; embedded-only defaults and no exported config folder. Release
   inventory is one EXE; 900 passed / 3 skipped, current build and standalone pass.

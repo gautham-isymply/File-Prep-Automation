@@ -151,5 +151,16 @@ def suggest_header(missing: str, seen: list[str]) -> str | None:
     return None
 
 
+def fix_three_digit_year(value: Any) -> tuple[Any, str | None]:
+    """Expand 3-digit 2xx year typos (e.g. '5/13/226' -> '5/13/2026')."""
+    if not isinstance(value, str):
+        return value, None
+    s = value.strip()
+    match = re.fullmatch(r"(\d{1,2})(?P<sep>[/-])(\d{1,2})(?P=sep)2(\d{2})", s)
+    if not match:
+        return value, None
+    return f"{match[1]}{match['sep']}{match[3]}{match['sep']}20{match[4]}", s
+
+
 def is_blank(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())

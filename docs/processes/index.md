@@ -1,6 +1,6 @@
 # Source preparation runbooks — one per CLI profile
 
-**Reviewed:** 2026-12-04. Eleven profiles from the original weekly manual and added inventory ECC extract FAGL section; current code remains version 0.1.0. Each runbook separates the stated manual procedure from implemented behavior and unverified assumptions. **Do not use a runbook alone as a production-certified schema.**
+**Reviewed:** 2026-12-16. Twelve profiles cover the original weekly manual, inventory ECC FAGL extracts, and Farmingdale open orders. Current code remains version 0.1.0. Each runbook separates the stated manual procedure from implemented behavior and unverified assumptions. **Do not use a runbook alone as a production-certified schema.**
 
 | CLI `--profile` | Source | Processor | Manual pages | Runbook |
 |---|---|---|---|---|
@@ -15,5 +15,6 @@
 | `dayforce_ccb` | Dayforce CCB | tabular | 32–35 | [Dayforce CCB](dayforce_ccb.md) |
 | `dayforce_non_ccb` | Dayforce non-CCB | tabular | 32–35 | [Dayforce non-CCB](dayforce_non_ccb.md) |
 | `taiwan` | Taiwan | tabular | 36–39 | [Taiwan](taiwan.md) |
+| `farmingdale` | Farmingdale open orders | tabular | user screenshots | [Farmingdale](farmingdale.md) |
 
-**Date convention:** Sunday start → Saturday end per manual introduction. SQL example discrepancies are documented in [evidence map](../references/MANUAL_EVIDENCE.md). No BW execution. Run a profile with `uv run factoryprep prepare --profile <id> --input SOURCE.xlsx`; use `.csv` output for Taiwan. Weekly metrics require --week-ending; Dayforce requires source-bound refresh evidence. JZ supports the received 2026 weekly matrix as well as staging and approved cell mappings. FAGL uses `prepare-fagl --manifest ... --year-month YYYYMM --output ...` rather than generic single-source prepare; its period is monthly. See [operations](../OPERATIONS.md) for all correction contracts.
+**Date convention:** Sunday start → Saturday end per manual introduction. SQL example discrepancies are documented in [evidence map](../references/MANUAL_EVIDENCE.md). No BW execution. Run a profile with `uv run factoryprep prepare --profile <id> --input SOURCE.xlsx`. Taiwan and Farmingdale produce CSV. Weekly metrics require `--week-ending`, and Dayforce requires source-bound refresh evidence. JZ supports the received 2026 weekly matrix as well as staging and approved cell mappings. FAGL uses `prepare-fagl --manifest ... --year-month YYYYMM --output ...` with its monthly period. See [operations](../OPERATIONS.md) for all correction contracts.

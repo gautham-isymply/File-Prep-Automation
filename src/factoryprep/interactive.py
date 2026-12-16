@@ -87,6 +87,7 @@ class ResolvedInput:
     overrides: Path | None
     spec: dict
     provenance: dict
+    source_span: tuple[date, date] | None = None
 
 
 def show_summary(request: ResolvedInput, strict: bool) -> None:

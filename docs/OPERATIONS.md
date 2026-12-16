@@ -28,9 +28,9 @@ checkout, using synthetic CSV/XLSX inputs, and fails if the smoke check fails.
 
 Copy `dist\singlefile\factoryprep.exe` to the receiving Windows PC; Python and uv are not
 required there. Build on the Windows architecture you intend to distribute.
-The spec bundles the entire embedded profile directory (currently eleven YAMLs) using
+The spec bundles the entire embedded profile directory (currently twelve YAMLs) using
 [PyInstaller's data-file support](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
-The smoke script checks all eleven profile descriptions, prompted/noninteractive
+The smoke script checks all twelve profile descriptions, prompted/noninteractive
 drops, JZ weekly extraction and three-company FAGL consolidation. Actual build
 results and platform acceptance limits are recorded in the execution log (TD-025).
 
@@ -52,11 +52,38 @@ logs show the resolution, important issues and output/report locations. The firs
 failure stops later files/jobs with exit 2; earlier successful outputs remain
 separate. Preflight failures occur before a results folder/report is created.
 
-Each resolved source gets a fresh factoryprep-... folder beside it. A configured
-CBG invoice resolves both Core and SSI jobs; only explicit companion groups
-permit multiple workflows. FAGL groups three configured sibling exports once
-and requires automation.year_month or a source-folder fagl-period.yaml. Company
-filenames and source tabs come from config; raw exports do not prove month.
+### Find drop results
+
+Open `factoryprep\<profile>` beside the source file, or use the `Results folder`
+path printed in the terminal. Each folder name starts with the workstation's
+local run date. The reporting period comes next, followed by a unique suffix.
+The prepared file and its `*_quality.json` sit together. Check the report status
+before using the prepared file. A quality-gate failure records `FAILED` and
+leaves the report in that attempt's folder.
+
+| Drop | Example folder relative to the source directory |
+|---|---|
+| Weekly SGP | `factoryprep\sgp\2026-12-14_WE-2026-11-28_<run-id>` |
+| Rolling Taiwan | `factoryprep\taiwan\2026-12-14_Span-2026-12-01_to_2026-12-08_<run-id>` |
+| Monthly FAGL | `factoryprep\fagl\2026-12-14_Month-2026-11_<run-id>` |
+| Farmingdale open orders | `factoryprep\farmingdale\2026-12-16_Unscoped_<run-id>` |
+
+This command lists SGP attempts for week ending November 28, newest first.
+
+```powershell
+Get-ChildItem -LiteralPath 'C:\Exports\factoryprep\sgp' -Directory -Filter '*_WE-2026-11-28_*' |
+    Sort-Object CreationTime -Descending
+```
+
+A CBG invoice writes to separate `cbg_core` and `cbg_starline` folders. Only
+configured companion groups resolve multiple profiles from one input. Explicitly
+scoped Taiwan drops use `WE-<date>`. Jobs without an available period use
+`Unscoped`. When inputs come from different directories, look beside each input.
+
+### Configure a drop
+
+FAGL groups three configured siblings and resolves its reporting month from a
+source-set binding, profile or `fagl-period.yaml` sidecar.
 
 The build produces only dist/singlefile/factoryprep.exe. All profiles and approved
 corrections are embedded; no external config folder is exported or required.
@@ -69,7 +96,7 @@ Sheet precedence is --sheet > exact source_sheet > automation sheet rule > uniqu
 layout. Week precedence is --week-ending > configured period strategy. Unknown
 or conflicting evidence fails with its cause and the required config setting;
 it never becomes a question. Configured defaults do not waive source quality.
-See the [all-eleven-flow audit](quality/DROP_READINESS.md) for rules, per-file
+See the [drop readiness audit](quality/DROP_READINESS.md) for rules, per-file
 blockers, exact setup paths and a reproducible read-only audit command.
 
 ```powershell
@@ -138,7 +165,14 @@ Weekly metrics need a resolved Saturday, from profile automation or `--week-endi
 
 Copy a complete profile into a reviewed custom directory and pass `--config-dir` to declare supported business contracts. Keep its id unchanged. GBR `hours_encoding` maps each hour column to `excel_days`, `decimal_hours` or default `cell_format`. The default handles explicit duration cells/clock text and treats unformatted values of at least one as decimal hours; unformatted fractions block. Review unformatted units against a real source before acceptance. Setting `excel_days` on already-converted numbers would double-convert them; prepared workbooks should retain numeric format/units.
 
-Reno defaults to uniquely interpreted contiguous date headers, actual cross-sheet calendar columns, unique dot/comma decimal parsing, blank_hours error and no zero_tokens. Latest complete Sunday-Saturday is selected without shifting source dates; invalid selected hours never trigger an older-week fallback. Explicit owner-approved zero handling can be declared in a custom profile, for example `blank_hours: zero` and `zero_tokens: [term]`; every use is audited. This example is **not** approval of those meanings. Missing source dates always block and are never filled. Table bounds use absolute one-based worksheet row numbers; summary_columns use canonical column names. Unknown trailers block numeric/date validation until the actual boundaries are reviewed.
+An Explorer drop of a Reno XLSX/XLSM opens the three most recent named week
+sheets. Choose a tab to prepare only its actual dates and see any missing dates
+as a non-blocking warning. Use `drop --reno-picker` to open the same desktop
+picker explicitly. Unattended Reno commands still use the latest complete
+Sunday–Saturday calendar supported by actual dated columns. Both routes use
+unique dot/comma decimal parsing and block blank hours or unapproved status text.
+Any owner-approved zero handling in a custom profile is audited. Table bounds use
+absolute one-based worksheet row numbers. See the [Reno runbook](processes/reno.md).
 
 Dayforce requires an overrides file with this structure (replace every illustrative value with the actual saved export's evidence):
 

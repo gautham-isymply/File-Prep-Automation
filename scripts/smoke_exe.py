@@ -37,7 +37,7 @@ def smoke(executable: Path) -> None:
         assert "prepare" in command("--help")
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
-                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl")
+                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -50,7 +50,8 @@ def smoke(executable: Path) -> None:
                                      str(sources[0]), "--strict", "--week-ending", "2026-03-14")
         for _ in range(2):
             assert "2 succeeded; 0 failed" in command(*map(str, sources), "--week-ending", "2026-03-14")
-        assert len(list(root.glob("factoryprep-*/*_quality.json"))) == 4
+        weekly = list(root.glob("factoryprep/sgp/*_WE-2026-03-14_*/*_quality.json"))
+        assert len(weekly) == len({audit.parent for audit in weekly}) == 4
         assert "0 succeeded; 1 failed; later files/jobs not processed" in command(
             "drop", str(root / "missing.csv"), str(sources[0]), "--week-ending", "2026-03-14", expected=2,
         )
@@ -65,7 +66,7 @@ def smoke(executable: Path) -> None:
         legacy_before = legacy.read_bytes()
         assert "PREPARED" in command(str(legacy), input_text="")
         assert legacy.read_bytes() == legacy_before
-        reports = [json.loads(p.read_text()) for p in root.glob("factoryprep-*/*_quality.json")]
+        reports = [json.loads(p.read_text()) for p in root.glob("factoryprep/*/*/*_quality.json")]
         assert {r["status"] for r in reports} == {"PREPARED", "FAILED"}
 
         guided = root / "Attendance 8 - 14 Mar 2026.csv"
@@ -130,7 +131,7 @@ def smoke(executable: Path) -> None:
         assert "jz" in command("detect", "--input", str(jz))
         assert "PREPARED" in command(str(jz), "--interactive", "--allow-warnings",
                                       input_text="2026-02-28\n")
-        jz_report = next(root.glob("factoryprep-*/*_jz_prepared_quality.json"))
+        jz_report = next(root.glob("factoryprep/jz/*/*_jz_prepared_quality.json"))
         assert json.loads(jz_report.read_text())["diagnostics"]["paid_total"] == 500
 
         import yaml
@@ -188,7 +189,7 @@ def smoke(executable: Path) -> None:
         auto_log = command(str(auto_ccb), input_text="")
         assert "APPROVED_CORRECTION" in auto_log
         assert "Choose worksheet" not in auto_log and "Path to" not in auto_log
-        auto_report = next(root.glob("factoryprep-*/*v2_ccb_prepared_quality.json"))
+        auto_report = next(root.glob("factoryprep/ccb/*/*v2_ccb_prepared_quality.json"))
         audit = json.loads(auto_report.read_text())
         assert audit["source_sheet"] == "CCB 2026 Temp Data"
         assert audit["diagnostics"]["input_resolution"]["week_ending"] == "2026-01-10"
@@ -233,6 +234,7 @@ def smoke(executable: Path) -> None:
         assert "1 succeeded" in command(str(root / "3600.xlsx"), str(root / "5600.xlsx"),
                                          str(root / "7600.xlsx"), "--config-dir", str(fagl_profiles),
                                          input_text="")
+        assert len(list(root.glob("factoryprep/fagl/*_Month-2026-11_*/FAGL_MM_RECON.xlsx"))) == 1
 
         # Adjacent config is ignored by default; overrides require explicit CLI opt-in.
         descriptions = {profile: command("describe", profile) for profile in profiles}
@@ -253,12 +255,48 @@ def smoke(executable: Path) -> None:
         assert "sheet_pattern" in command(str(auto_ccb), input_text="", expected=2)
         external_log = command(str(auto_ccb), "--config-dir", str(external), input_text="")
         assert "Portable Temp" in external_log and "APPROVED_CORRECTION" in external_log
-        print("PASS standalone EXE: help, 11 embedded profiles, prepare, validate, repeated "
+
+        # Farmingdale: bare EXE drop, Profit Center removal, positional duplicates, and 2xx typo gate.
+        farm_headers = [
+            "Sales Order", "Doc Date", "Goods Issue Date", "Description",
+            "Status", "Description", "Profit Center", "Original Promise Date",
+            "STATUS", "New Target Ship Date",
+        ]
+        farm_clean = root / "FAR-DailyOpenOrders (65).csv"
+        with farm_clean.open("w", newline="", encoding="cp1252") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(farm_headers)
+            writer.writerow(["245905", "08/07/26", "12/01/26", "FIRST \u2013 DESC",
+                             "A", "SECOND DESC", "CAB", "12/31/27", "RTS", ""])
+        farm_before = farm_clean.read_bytes()
+        assert b"\x96" in farm_before
+        farm_log = command(str(farm_clean), input_text="")
+        assert "PREPARED" in farm_log and "1 succeeded" in farm_log
+        farm_out = next(root.glob("factoryprep/farmingdale/*_Unscoped_*/*_farmingdale_prepared.csv"))
+        with farm_out.open("r", encoding="utf-8-sig", newline="") as stream:
+            farm_rows = list(csv.reader(stream))
+        assert farm_rows[0] == [
+            "Sales Order", "Doc Date", "Goods Issue Date", "Description",
+            "Status", "Description", "Original Promise Date", "STATUS", "New Target Ship Date",
+        ]
+        assert farm_rows[1] == ["245905", "08/07/2026", "12/01/2026", "FIRST \u2013 DESC",
+                                "A", "SECOND DESC", "12/31/2027", "RTS", ""]
+        assert farm_clean.read_bytes() == farm_before
+
+        farm_typo = root / "farmingdale_typo.csv"
+        with farm_typo.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(farm_headers)
+            writer.writerow(["263833", "5/7/226", "12/04/26", "D1",
+                             "B", "D2", "CON", "5/13/226", "ON TRACK", "12/03/26"])
+        assert "DATE_TYPO_CORRECTED" in command(str(farm_typo), expected=2, input_text="")
+        assert "PREPARED" in command(str(farm_typo), "--allow-warnings", input_text="")
+        print("PASS standalone EXE: help, 12 embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
               "interactive retry/cancel/EOF/skip, noninteractive no-hang, filename detection, "
               "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit, "
               "CCB embedded corrections, ignored adjacent config, explicit config opt-in, JZ weekly matrix, "
-              "FAGL command/automatic drops, native XLS and fail-fast ordering")
+              "FAGL command/automatic drops, Farmingdale positional CSV/typo gate, native XLS and fail-fast ordering")
 
 
 if __name__ == "__main__":

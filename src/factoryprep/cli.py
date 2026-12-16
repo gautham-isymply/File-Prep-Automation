@@ -244,10 +244,11 @@ def drop(
     strict: Annotated[bool, typer.Option("--strict/--allow-warnings")] = True,
     overrides: Annotated[Path | None, typer.Option("--overrides", help="Reviewed corrections/refresh evidence YAML")] = None,
     interactive: Annotated[bool | None, typer.Option("--interactive/--no-interactive", help="Legacy guided questions; default: automatic, no questions")] = None,
+    reno_picker: Annotated[bool, typer.Option("--reno-picker", help="Choose a recent Reno XLSX/XLSM sheet in a desktop window")] = False,
 ):
     """Resolve from files/config and prepare without questions; stop at the first failure."""
     if prepare_dropped(files, profile, config_dir, sheet, _parse_week_ending(week_ending),
-                       strict, overrides, interactive):
+                       strict, overrides, interactive, reno_picker=reno_picker):
         raise typer.Exit(2)
 
 

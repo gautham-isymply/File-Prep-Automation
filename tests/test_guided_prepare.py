@@ -54,7 +54,7 @@ def test_drop_enter_explicitly_selects_existing_repo_example(ccb_source, monkeyp
     result = runner.invoke(app, ["drop", str(ccb_source), "--interactive"],
                            input="2026-01-10\n\n")
     assert result.exit_code == 0, result.output
-    report = json.loads(next(ccb_source.parent.glob("factoryprep-*/*_quality.json")).read_text())
+    report = json.loads(next(ccb_source.parent.glob("factoryprep/ccb/*/*_quality.json")).read_text())
     assert Path(report["diagnostics"]["input_resolution"]["overrides"]) == EXAMPLE
 
 
@@ -213,7 +213,7 @@ def test_config_source_sheet_is_used_without_question(configured_ccb, command):
     assert result.exit_code == 0, result.output
     assert "Choose worksheet" not in result.output
     report = prepared_report(source) if command == "prepare" else json.loads(
-        next(source.parent.glob("factoryprep-*/*_quality.json")).read_text())
+        next(source.parent.glob("factoryprep/ccb/*/*_quality.json")).read_text())
     assert report["source_sheet"] == "Temp"
     assert report["diagnostics"]["input_resolution"]["origins"]["sheet"] == "config"
 

@@ -1,6 +1,6 @@
 # Architecture — FactoryPrep v0.1.0
 
-**Reviewed:** 2026-12-10; version 0.1.0, eleven profiles and four processing strategies. **Scope:** local source-file preparation, format validation, candidate output and JSON audit. Current verification and sample limits live in [current state](docs/progress/CURRENT_STATE.md). Detailed behavior lives in [design docs](docs/design-docs/index.md).
+**Reviewed:** 2026-12-16; version 0.1.0, twelve profiles and four processing strategies. **Scope:** local source-file preparation, format validation, candidate output and JSON audit. Current verification and sample limits live in [current state](docs/progress/CURRENT_STATE.md). Detailed behavior lives in [design docs](docs/design-docs/index.md).
 
 ## Dataflow and trust boundaries
 
@@ -14,7 +14,7 @@ read_book(): io.py -> SourceBook / RawSheet / CellValue
         |  [UNTRUSTED: files, headers, cell values]
         v
 engine.run() -> Context -> processor dispatch
-        |-- tabular: pipelines/tabular.py (8 profiles)
+        |-- tabular: pipelines/tabular.py (9 profiles)
         |-- reno:    pipelines/reno.py (1 profile)
         `-- jz:      pipelines/jz.py (staging, approved cells, 2026 weekly matrix)
         |  transform.py: parse dates, numeric/hours, label normalization
@@ -59,7 +59,7 @@ Intentional custom configuration requires explicit CLI options. See
 | `io.py` | Read xls/xlsx/xlsm/csv/tsv, palette metadata, single/multi-sheet XLSX or CSV writing, reference headers | models, openpyxl, xlrd |
 | `detect.py` | Filename regexes plus supported layout candidates; conflicts stay explicit | config, io, models, transform, safety, Reno header helper |
 | `automatic.py` | Resolve prompt-free companion jobs, sheets/periods, correction assets and evidence under explicit policy | config, detect, io, interactive validators/types, models, pipelines read helpers, safety, transform |
-| `fagl_drop.py` | Resolve configured monthly sibling sources/period, create manifest and invoke existing consolidation | config, fagl, safety, terminal |
+| `fagl_drop.py` | Resolve configured monthly sibling sources/period, create manifest and invoke existing consolidation | config, drop_paths, fagl, safety, terminal |
 | `interactive.py` | Resolve prepare/drop workflow/sheet/period/corrections/evidence with validated terminal questions; no transformations | config, detect, safety, terminal |
 | `terminal.py` | Literal-safe Rich panels, choices, messages and preparation status | Rich, stdlib |
 | `pipelines/tabular.py` | Header selection, row cleanup, validation, source metrics | models, transform |
@@ -71,7 +71,9 @@ Intentional custom configuration requires explicit CLI options. See
 | `fagl.py` | Three-source orchestration, full optional reference comparison and workbook publication | config, io, models, pipelines.fagl |
 | `reconcile.py` | Combine successful matching-week CBG/US source reports; validate component evidence | stdlib |
 | `cli.py` | Typer commands, CLI exit codes and sequential batch | config, detect, engine, fagl, drop, reconcile |
-| `launcher.py`, `drop.py` | Console/EXE dispatch, Explorer closing pause, automatic fail-fast drops; guided mode only by explicit opt-in | cli (launcher only), automatic, fagl_drop, interactive, engine |
+| `launcher.py`, `drop.py` | Console/EXE dispatch, Explorer closing pause, automatic fail-fast drops; guided mode only by explicit opt-in | cli (launcher only), automatic, drop_paths, fagl_drop, interactive, engine |
+| `reno_picker.py`, `reno_sheet.py` | Desktop Reno worksheet choice, sparse cached-cell reading, and projection through the existing Reno hours processor | config, io, detect, interactive, pipelines.reno, models, safety |
+| `drop_paths.py` | Allocate source-adjacent profile and period directories with a fresh leaf for each attempt | stdlib |
 
 Rule for new work: extend a YAML profile when behavior fits the tabular primitives; create a pipeline module only for distinct input shape/aggregation. Do not add business-specific parsing to `cli.py` or `io.py`. **This is a documented target boundary, not yet enforced by an import linter** ([TD-006](docs/exec-plans/tech-debt-tracker.md)).
 
@@ -85,8 +87,9 @@ sheet; `RunReport` remains one run with additive per-company diagnostics.
 selects a sheet and exposes formulas; existing default reads remain cached-value
 reads. Single-file detection/engine deliberately exclude consolidation.
 See [ADR-0007](docs/decisions/ADR-0007-fagl-consolidation.md) and
-[FAGL contract](docs/processes/fagl.md). There are now eleven profiles; the ten
-hours profiles retain their original route.
+[FAGL contract](docs/processes/fagl.md). The tabular processor also handles
+[Farmingdale open orders](docs/processes/farmingdale.md) with positional duplicate
+headers and audited date corrections.
 
 1. Source is never overwritten; existing target is **not** deleted on failure.
 2. `RunReport` is the only public result contract; it records `status`, issues, counts, output columns and diagnostics.

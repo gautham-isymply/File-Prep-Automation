@@ -45,12 +45,12 @@ def _parent_is_bootloader() -> bool:
 
 def main() -> None:
     args = sys.argv[1:]
+    pause = _owns_console()
     # Explorer supplies bare file paths. Commands/options retain normal Typer parsing.
     if args and (Path(args[0]).is_file() or Path(args[0]).suffix.lower() in {
         ".xlsx", ".xlsm", ".csv", ".tsv", ".xls",
     }):
-        args = ["drop", *args]
-    pause = _owns_console()
+        args = ["drop", *(["--reno-picker"] if pause else []), *args]
     try:
         app(args=args or ["--help"], prog_name="factoryprep")
     finally:

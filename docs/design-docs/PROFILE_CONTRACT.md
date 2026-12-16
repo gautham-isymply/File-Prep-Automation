@@ -15,7 +15,8 @@
 | `columns.numeric` / `negative_forbidden` | parse floats; block negatives for specified columns |
 | `columns.allow_blank` | optional list of numeric/hours columns permitted to have blank/empty cells on unworked/off days |
 | `columns.non_null` / `duplicate_keys` | optional strict nulls / duplicate-key WARN |
-| `dates` | list of `{column, input: DMY|MDY|YMD|auto, excel_format, split_delimiter?}` |
+| `columns.allow_duplicate_headers` | boolean, default false; allows non-rule passthrough columns with repeated or `norm()`-colliding headers to be retained positionally (`Prepared.positional_rows`); rule columns still block on duplicates |
+| `dates` | list of `{column, input: DMY|MDY|YMD|auto, excel_format, split_delimiter?, fix_3digit_year_2xx?}`; `fix_3digit_year_2xx` (default false) expands `M/D/2xx` typos to `20xx` with `DATE_TYPO_CORRECTED` warning |
 | `time_to_hours`, `hours_encoding` | Per-column `cell_format`, `excel_days` or `decimal_hours`; unformatted fractional values block in cell_format mode |
 | `header_scan_rows`, `skip_summary_rows`, `table` | Detection budget; summary labels in first mapped column by default, or declared summary_columns; explicit first_data_row/last_data_row and summary_labels; row-removal audit |
 | `exclude_rows` | *actual source row exclusion*, with optional expected label safeguard |
@@ -27,12 +28,13 @@
 | `external_refresh` | Requires hash-bound source_evidence attestation in overrides; absent/mismatched evidence blocks; no automatic refresh |
 | `source_schema_status: provisional` | risk warning for incomplete raw-source specification |
 | `output.format`, `output.sheet`, `output.columns`, `output.date_format` | output destination; explicit fixed columns are used by `reno` and `jz` processors |
+| `output.xlsx_layout` | `reno_load` for Reno XLSX, matching the supplied load tab's visual format |
 | `source_sheet` | Optional exact input worksheet for single-source profiles. `--sheet` takes precedence. Detection and preparation honor it; absent/incompatible configured tabs fail without fallback. Distinct from `output.sheet`, which only names the generated tab. FAGL uses manifest sheets. |
 | `output.number_formats`, `output.preserve_fill_columns`, `output.auto_filter` | Tabular XLSX presentation: canonical column-to-format mapping; static fills follow retained source rows; full-table filter dropdowns without active criteria. Date formats take precedence. CSV has no styling. |
 | `output.preserve_source_headers` | Boolean, default false. Tabular output retains trimmed source labels/order after canonical validation and reconciliation; row keys and date/number/fill mappings follow the labels. References must use emitted labels. Enabled for GBR to retain angle brackets. |
 | `output.validation_sheet` | Boolean, default false; enabled for CBG Core/SSI. Single-source XLSX only, with a detail tab other than Validation. Appends a Validation snapshot of existing report metrics, filters, scope/provenance and issues. Missing metrics stay blank/UNAVAILABLE; unconfirmed or unscoped values stay PROVISIONAL. Regenerate after editing details. Does not create a native PivotTable or alter JSON metrics/quality gates. |
 | `defaults`, `category_mapping` | processor-specific Reno/JZ fields |
-| `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens; default DMY/comma/error/no status coercion |
+| `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens, optional holiday_pattern (full match on trimmed text), optional missing_sunday_zero (boolean, applies only to an absent Sunday date on the desktop route) |
 | `source_mode`, `raw_source` | JZ staging default; raw_cells requires sheet, approval, week_ending_cell, explicit date_input and categories with distinct label_cell/paid_cell/ot_cell addresses |
 | `weekly_source` | Optional JZ exact sheet/year, year_row/week_row, anchor_week/anchor_sunday and category_rows mapping. Requires unique source week and category labels; next row must be OT. Paid is direct alone, OT separate. Bundled anchor supports 2026 only; explicit Saturday required. |
 | `companies`, `source_headers` | FAGL ordered company set and exact raw 17-column contract; requires dedicated manifest command, not generic single-file prepare |
@@ -46,6 +48,9 @@ of the dash and a nonblank label. The comparison uses the full code and leaves
 the saved detail intact. SGP uses this operator for `DAYFORCEUC1`.
 Fields unsupported by the selected processor fail instead of being ignored.
 Reno/JZ output schemas are exact; tabular dates use `dates[].excel_format`.
+Reno Plant and Companycode are written as integers. Their defaults accept a
+positive integer or digit string. The Reno output gate requires a complete
+Sunday–Saturday week with finite numeric Paid Hours and zero OT Hours.
 Invalid/overlong configured sheet names fail instead of being truncated.
 
 FAGL's `exclude_rows` rule uses `match: resolved_fill_rgb`, `in: [FFFF99, FFFF00]`

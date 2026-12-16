@@ -60,6 +60,8 @@ profile (`automation.year_month`) or explicit source-folder period sidecar.
 Conflicts with a known binding fail. All source/config hashes are rechecked before
 publication; raw exports do not independently prove a month. See
 [readiness](../quality/DROP_READINESS.md) and `tests/test_source_policies.py`.
+Each drop puts the workbook, JSON and resolved manifest together under
+`factoryprep\fagl`, in a folder labeled with the local run date and `Month-YYYY-MM`.
 
 Edit only path/sheet mappings in [the manifest example](../../config/fagl-run.yaml)
 or copy it beside another set of files. Replace paths with each new monthly

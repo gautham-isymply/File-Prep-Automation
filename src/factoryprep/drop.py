@@ -3,29 +3,48 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from tempfile import mkdtemp
 
 import typer
 
+from . import reno_picker
 from .automatic import resolve_automatic
+from .drop_paths import create_drop_folder
 from .engine import format_report, run
 from .fagl_drop import fagl_group, prepare_fagl_drop
-from .interactive import CancelRun, SkipFile, resolve_input, show_summary
+from .interactive import CancelRun, ResolvedInput, SkipFile, resolve_input, show_summary
 from .terminal import panel, preparing
 
 
 def prepare_dropped(
     files: list[Path], profile: str, config_dir: Path | None,
     sheet: str | None, week_ending: date | None, strict: bool,
-    overrides: Path | None = None, interactive: bool | None = None,
+    overrides: Path | None = None, interactive: bool | None = None, *, reno_picker: bool = False,
 ) -> int:
-    # Questions are an explicit legacy opt-in, never the drag/drop default.
+    run_date = date.today()
     if interactive is not True:
-        return _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, overrides)
-    return _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, overrides)
+        return _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, overrides,
+                                  run_date, reno_picker)
+    if reno_picker:
+        raise typer.BadParameter("Choose either --interactive or --reno-picker")
+    return _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, overrides,
+                           run_date)
 
 
-def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, overrides) -> int:
+def _results_folder(source: Path, request: ResolvedInput, run_date: date) -> Path:
+    if request.week_ending:
+        period = f"WE-{request.week_ending}"
+    elif request.source_span:
+        start, end = request.source_span
+        period = f"Span-{start}_to_{end}"
+    else:
+        period = "Unscoped"
+    folder = create_drop_folder(source, request.profile, run_date, period)
+    typer.echo(f"Results folder: {folder}")
+    return folder
+
+
+def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, overrides,
+                       run_date, use_reno_picker) -> int:
     succeeded = 0
     monthly_groups = set()
     for index, item in enumerate(files, 1):
@@ -40,17 +59,17 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                 if overrides or week_ending or sheet:
                     raise ValueError("FAGL drops use automation source mappings and fagl-period.yaml, not hours options")
                 monthly_groups.add(source.parent)
-                result, report_path = prepare_fagl_drop(source, config_dir, strict)
+                result, report_path = prepare_fagl_drop(source, config_dir, strict, run_date)
                 typer.echo(format_report(result, concise=True))
                 typer.echo(f"Quality report: {report_path}")
                 if result.status == "FAILED":
                     raise ValueError("FAGL quality gate failed; see the causes above and JSON report")
                 succeeded += 1
                 continue
-            requests = resolve_automatic(source, profile, config_dir, sheet, week_ending, overrides)
-            # Resolve every companion before creating outputs for this file.
-            folder = Path(mkdtemp(prefix="factoryprep-", dir=source.parent))
-            typer.echo(f"Results folder: {folder}")
+            selected = (reno_picker.resolve_picked_reno(source, profile, config_dir, sheet, week_ending,
+                                                        overrides, run_date) if use_reno_picker else None)
+            requests = ([selected] if selected else
+                        resolve_automatic(source, profile, config_dir, sheet, week_ending, overrides))
             for request in requests:
                 sheet_label = " + ".join(request.provenance.get("sheets", [])) or request.sheet
                 typer.echo(f"Resolved: {request.profile} | sheet: {sheet_label} | "
@@ -60,6 +79,7 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                     from .config import load_overrides
                     count = len(load_overrides(request.overrides).get("corrections", []))
                     typer.echo(f"Corrections/evidence: {request.overrides} | {count} correction(s)")
+                folder = _results_folder(source, request, run_date)
                 fmt = request.spec.get("output", {}).get("format", "xlsx")
                 target = folder / f"{source.stem}_{request.profile}_prepared.{fmt}"
                 with preparing(True):
@@ -67,13 +87,15 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                         profile=request.profile, source=source, output=target, config_dir=config_dir,
                         sheet=request.sheet, week_ending=request.week_ending, strict=strict,
                         overrides=request.overrides, input_resolution=request.provenance,
+                        reno_picked=selected is not None,
+                        reno_hours_review=reno_picker.confirm_hours if selected is not None else None,
                     )
                 typer.echo(format_report(result, concise=True))
                 typer.echo(f"Quality report: {target.with_name(target.stem + '_quality.json')}")
                 if result.status == "FAILED":
                     raise ValueError(f"{request.profile} quality gate failed; see the causes above and JSON report")
                 succeeded += 1
-        except (ValueError, OSError, KeyboardInterrupt) as exc:
+        except (ValueError, OSError, CancelRun, KeyboardInterrupt) as exc:
             typer.echo(f"[FAILED] {exc or 'Cancelled by operator'}", err=True)
             typer.echo(f"Stopped immediately: {succeeded} succeeded; 1 failed; later files/jobs not processed.")
             return 1
@@ -81,7 +103,8 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
     return 0
 
 
-def _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, overrides) -> int:
+def _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, overrides,
+                    run_date) -> int:
     enabled = True
     failed = 0
     skipped = 0
@@ -101,10 +124,9 @@ def _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, over
                                     overrides, strict, enabled)
             if enabled:
                 show_summary(request, strict)
-            folder = Path(mkdtemp(prefix="factoryprep-", dir=source.parent))
+            folder = _results_folder(source, request, run_date)
             fmt = request.spec.get("output", {}).get("format", "xlsx")
             target = folder / f"{source.stem}_{request.profile}_prepared.{fmt}"
-            typer.echo(f"Results folder: {folder}")
             with preparing(enabled):
                 result = run(
                     profile=request.profile, source=source, output=target, config_dir=config_dir,

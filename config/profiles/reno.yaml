@@ -8,25 +8,29 @@ detection:
   filename_patterns:
     - 'reno(?: .+)?'
     - 'temps timecards \d{6}'
-description: Reno (3601) - sum weekly employee timecard rows into seven daily template records
+description: Reno (3601) - sum weekly employee timecard rows into daily template records
 processor: reno
 timecard:
   date_input: contiguous_week
   combine_sheets: true
+  picker_week_pattern: '(?i)(?P<year>\d{4})\s+wk\s*(?P<week>\d{1,2})'
   decimal_separator: unique
   blank_hours: error
+  holiday_pattern: '(?i)holiday'
+  missing_sunday_zero: true
   zero_tokens: []
 defaults:
   segment: PAC
-  plant: '3601'
+  plant: 3601
   plant_name: 'Reno, NV'
   profit_center: PDU
-  company_code: '3600'
+  company_code: 3600
 output:
   format: xlsx
   sheet: Reno
-  date_format: yyyy-mm-dd
-  columns: [Segment, Plant, Plant name, Profitcent, Companycode, Date, Paid Hours, OT Hours]
+  date_format: 'yyyy\-mm\-dd;@'
+  xlsx_layout: reno_load
+  columns: [Segment, Plant, Plant name, Profitcenter, Companycode, Date, Paid Hours, OT Hours]
 
 # Truncated daily cells and ambiguous Total columns block; employee prefixes are retained.
 

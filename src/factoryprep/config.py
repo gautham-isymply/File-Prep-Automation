@@ -119,7 +119,8 @@ def _validate_structure(data: dict, location: str) -> None:
         _mapping(data["metadata"], f"{location}.metadata")
     columns = _mapping(data.get("columns", {}), f"{location}.columns")
     _keys(columns, "required drop expected numeric negative_forbidden non_null duplicate_keys "
-          "allow_blank allow_blank_when_inactive aliases numeric_if_present", f"{location}.columns")
+          "allow_blank allow_blank_when_inactive allow_duplicate_headers aliases numeric_if_present",
+          f"{location}.columns")
     for key in ("required", "drop", "expected", "numeric", "negative_forbidden",
                 "non_null", "duplicate_keys", "allow_blank"):
         if key in columns:
@@ -128,6 +129,8 @@ def _validate_structure(data: dict, location: str) -> None:
     for key in ("numeric_if_present",):
         if key in columns:
             _strings(columns[key], f"{location}.columns.{key}")
+    if "allow_duplicate_headers" in columns and type(columns["allow_duplicate_headers"]) is not bool:
+        raise ConfigError(f"{location}.columns.allow_duplicate_headers must be boolean")
     encodings = _mapping(data.get("hours_encoding", {}), f"{location}.hours_encoding")
     inactive = _mapping(columns.get("allow_blank_when_inactive", {}), f"{location}.columns.allow_blank_when_inactive")
     if "time_to_hours" in data:
@@ -182,7 +185,26 @@ def _validate_structure(data: dict, location: str) -> None:
     if "reconciliation_contract_confirmed" in data and type(data["reconciliation_contract_confirmed"]) is not bool:
         raise ConfigError(f"{location}.reconciliation_contract_confirmed must be boolean")
     reno = _mapping(data.get("timecard", {}), f"{location}.timecard")
-    _keys(reno, "date_input decimal_separator blank_hours zero_tokens combine_sheets", f"{location}.timecard")
+    _keys(reno, "date_input decimal_separator blank_hours zero_tokens combine_sheets "
+          "picker_week_pattern holiday_pattern missing_sunday_zero", f"{location}.timecard")
+    if "picker_week_pattern" in reno:
+        pattern = reno["picker_week_pattern"]
+        _text(pattern, f"{location}.timecard.picker_week_pattern")
+        try:
+            expression = re.compile(pattern)
+        except re.error as exc:
+            raise ConfigError(f"{location}.timecard.picker_week_pattern invalid regex: {exc}") from exc
+        if set(expression.groupindex) != {"year", "week"} or expression.fullmatch(""):
+            raise ConfigError("timecard.picker_week_pattern requires named year and week groups")
+    if "holiday_pattern" in reno:
+        field = f"{location}.timecard.holiday_pattern"
+        _text(reno["holiday_pattern"], field)
+        try:
+            holiday = re.compile(reno["holiday_pattern"])
+        except re.error as exc:
+            raise ConfigError(f"{field} invalid regex: {exc}") from exc
+        if holiday.fullmatch(""):
+            raise ConfigError(f"{field} must not match blank hours")
     for key, choices in {"date_input": ("DMY", "MDY", "YMD", "auto", "contiguous_week"),
                          "decimal_separator": (".", ",", "unique"),
                          "blank_hours": ("error", "zero")}.items():
@@ -190,6 +212,8 @@ def _validate_structure(data: dict, location: str) -> None:
             raise ConfigError(f"{location}.timecard.{key} must be one of {choices}")
     if "zero_tokens" in reno:
         _strings(reno["zero_tokens"], f"{location}.timecard.zero_tokens")
+    if "missing_sunday_zero" in reno and type(reno["missing_sunday_zero"]) is not bool:
+        raise ConfigError("timecard.missing_sunday_zero must be boolean")
     if "combine_sheets" in reno and type(reno["combine_sheets"]) is not bool:
         raise ConfigError("timecard.combine_sheets must be boolean")
     if reno.get("combine_sheets") and reno.get("date_input") != "contiguous_week":
@@ -211,7 +235,7 @@ def _validate_structure(data: dict, location: str) -> None:
         _text(key, f"{location}.columns.aliases key")
         _strings(names, f"{location}.columns.aliases.{key}")
     output = _mapping(data.get("output", {}), f"{location}.output")
-    _keys(output, "format sheet columns date_format number_formats preserve_fill_columns "
+    _keys(output, "format sheet columns date_format number_formats preserve_fill_columns xlsx_layout "
           "auto_filter preserve_source_headers validation_sheet", f"{location}.output")
     for column, fmt in _mapping(output.get("number_formats", {}),
                                 f"{location}.output.number_formats").items():
@@ -227,6 +251,11 @@ def _validate_structure(data: dict, location: str) -> None:
         raise ConfigError(f"{location}.output.validation_sheet must be boolean")
     if output.get("format", "xlsx") not in ("xlsx", "csv"):
         raise ConfigError(f"{location}: output format must be xlsx or csv")
+    if "xlsx_layout" in output and (
+        data.get("processor") != "reno" or output.get("format", "xlsx") != "xlsx"
+        or output["xlsx_layout"] != "reno_load"
+    ):
+        raise ConfigError(f"{location}.output.xlsx_layout must be reno_load for Reno XLSX")
     for key in ("sheet", "date_format"):
         if key in output:
             _text(output[key], f"{location}.output.{key}")
@@ -252,7 +281,7 @@ def _validate_structure(data: dict, location: str) -> None:
         if key in data:
             _text(data[key], f"{location}.{key}")
     for rule in _rules(data, "dates", location):
-        _keys(rule, "column input excel_format split_delimiter if_present", f"{location}.dates")
+        _keys(rule, "column input excel_format split_delimiter if_present fix_3digit_year_2xx", f"{location}.dates")
         if "if_present" in rule and type(rule["if_present"]) is not bool:
             raise ConfigError("dates.if_present must be boolean")
         _text(rule.get("column"), f"{location}.dates.column")
@@ -261,6 +290,8 @@ def _validate_structure(data: dict, location: str) -> None:
         for key in ("excel_format", "split_delimiter"):
             if key in rule:
                 _text(rule[key], f"{location}.dates.{key}")
+        if "fix_3digit_year_2xx" in rule and type(rule["fix_3digit_year_2xx"]) is not bool:
+            raise ConfigError(f"{location}.dates.fix_3digit_year_2xx must be boolean")
     for rule in _rules(data, "exclude_rows", location):
         allowed = "column equals contains in cost_center_code expect_label expect_label_contains"
         if data.get("processor") == "fagl":
@@ -336,7 +367,7 @@ def _validate_structure(data: dict, location: str) -> None:
         _keys(data, "id description processor metadata defaults timecard table output "
               "source_schema_status external_refresh detection source_sheet automation", location)
         _keys(table, "first_data_row last_data_row", f"{location}.table")
-        _keys(output, "format sheet columns date_format validation_sheet", f"{location}.output")
+        _keys(output, "format sheet columns date_format validation_sheet xlsx_layout", f"{location}.output")
     elif processor == "fagl":
         _keys(data, "id description processor metadata companies source_headers columns exclude_rows output automation", location)
         _keys(columns, "required", f"{location}.columns")
@@ -374,9 +405,15 @@ def _validate_structure(data: dict, location: str) -> None:
     if processor == "reno":
         defaults = _mapping(data.get("defaults"), f"{location}.defaults")
         _keys(defaults, "segment plant plant_name profit_center company_code", "defaults")
-        for key in ("segment", "plant", "plant_name", "profit_center", "company_code"):
+        for key in ("segment", "plant_name", "profit_center"):
             _text(defaults.get(key), f"{location}.defaults.{key}")
-        if output.get("columns") != ["Segment", "Plant", "Plant name", "Profitcent",
+        for key in ("plant", "company_code"):
+            code = defaults.get(key)
+            if type(code) is not int and not (isinstance(code, str) and re.fullmatch(r"[0-9]+", code)):
+                raise ConfigError(f"{location}.defaults.{key} must be a positive integer code")
+            if int(code) <= 0:
+                raise ConfigError(f"{location}.defaults.{key} must be a positive integer code")
+        if output.get("columns") != ["Segment", "Plant", "Plant name", "Profitcenter",
                                      "Companycode", "Date", "Paid Hours", "OT Hours"]:
             raise ConfigError(f"{location}: Reno requires its exact output columns")
     if data.get("processor") == "jz":

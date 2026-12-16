@@ -4,6 +4,10 @@ A decision is not a work ticket. Keep historical accepted decisions immutable; a
 
 | ADR | Decision |
 |---|---|
+| [ADR-0018](ADR-0018-reno-load-gate.md) | Validate the full Reno load week and match the supplied workbook formatting |
+| [ADR-0017](ADR-0017-reno-missing-sunday.md) | Operator-approved zero Paid Hours for a missing Reno Sunday |
+| [ADR-0016](ADR-0016-reno-week-template.md) | Seven Sunday–Saturday Reno output rows and the supplied template headings |
+| [ADR-0015](ADR-0015-reno-picked-sheet.md) | Desktop picker and partial date coverage on the operator-selected Reno sheet |
 | [ADR-0014](ADR-0014-reno-and-taiwan-calendars.md) | Reno uniquely dated cross-sheet weeks and dual decimal evidence; user-confirmed rolling Taiwan calendar |
 | [ADR-0013](ADR-0013-evidenced-source-policies.md) | Conditional inactive-row/footer rules, approved Core scope, reviewed JZ route and exact-source FAGL month |
 | [ADR-0012](ADR-0012-embedded-default-distribution.md) | Single EXE with embedded profiles/corrections; adjacent YAML ignored unless explicitly selected |

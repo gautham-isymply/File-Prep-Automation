@@ -1,13 +1,13 @@
-# Drag-and-process readiness — all eleven workflows
+# Drag-and-process readiness — all twelve workflows
 
-**Updated 2026-12-11.** Automatic drops never ask for workflow, worksheet, week
+**Updated 2026-12-14.** Automatic drops never ask for workflow, worksheet, week
 or corrections location. They resolve explicit YAML policy and source evidence,
 then stop on the first failed job/file. Questions are a legacy `--interactive`
 opt-in. A closing Explorer console still waits for Enter so its result is visible.
 
 ## Configure once
 
-The standard build creates only `dist/singlefile/factoryprep.exe`. All eleven
+The standard build creates only `dist/singlefile/factoryprep.exe`. All twelve
 profiles and the approved corrections YAML are embedded. Copy only the EXE;
 no external config folder is produced or required. Explorer's working directory
 and leftover adjacent YAML do not affect the embedded defaults.
@@ -41,8 +41,9 @@ staging sources need a configured period or a declared source date column.
 
 This table separates **implemented automatic rules** from **actual sample
 validation**. Successful resolution does not mean a workbook passes quality gates.
-All ten supplied source hashes were unchanged by the audit; it created JSON reports
-only. Raw sources and employee detail are not committed.
+All ten supplied source hashes matched after both the validation-only audit and
+the standalone rerun. The [folder verification plan](../exec-plans/completed/EP-0020-drop-results-folders.md)
+records the latter run's saved-file checks.
 
 | Profile | File evidence and implemented config | Supplied sample result / remaining setup or source issue |
 |---|---|---|
@@ -57,6 +58,7 @@ only. Raw sources and employee detail are not committed.
 | `dayforce_ccb` | Exclusive CCB filename + layout; Pay_Date unique-week rule; source-relative `{stem}.evidence.yaml` configured in YAML. | Synthetic route passes; real source absent. Needs refreshed saved export plus owner-provided SHA-256/timestamp/approval evidence. Missing/stale evidence fails with its exact expected path. Monthly multi-week exports need an explicit configured period policy. |
 | `dayforce_non_ccb` | Exclusive non-CCB filename + same layout, Pay_Date and sidecar rules. Unknown names cannot resolve the two business-identical schemas. | Synthetic route passes; real source/evidence absent. Same freshness/period requirements; never create attestations automatically. |
 | `fagl` | Maps 3600/5600/7600 XLSX siblings and Sheet1. Embedded source_periods binds the three exact hashes from the earlier accepted report to 202611. | Actual isolated EXE prepares all three tabs: **16833 / 665 / 8224 rows, 202611 without sidecar**. Changed/unknown exports require an actual month in rebuilt config or explicit source period file. Conflicting month fails; no month is guessed from raw values. |
+| `farmingdale` | `FAR-DailyOpenOrders` or compatible layout, no reporting period, CSV output. Windows-1252 exports are accepted. | Reference CSV and synthetic tests cover column order and audited date fixes. A typo warning blocks publication by default. Receiving schema acceptance remains open. See the [Farmingdale runbook](../processes/farmingdale.md). |
 
 ## Example policy edits
 
@@ -84,6 +86,10 @@ recurring supported strategy. This is a setup example, not approval for every fl
 Changing a period does not waive missing-date, negative-hour or arithmetic gates.
 
 ## Logs and reproducible audit
+
+Drop results sit under `factoryprep/<profile>` beside each input, with local run
+date and period in the folder name. The [operations guide](../OPERATIONS.md#find-drop-results)
+shows weekly, rolling and monthly paths.
 
 Automatic logs show the file, selected workflow/sheet/week and origin, corrections
 count, result folder, important errors/warnings and candidate/report paths. INFO

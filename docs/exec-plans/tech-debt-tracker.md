@@ -30,7 +30,7 @@ All owners below are **unassigned**. Evidence and per-process acceptance are det
 
 | ID | Priority/status | Scope / evidence | Closure test |
 |---|---|---|---|
-| TD-018 | P0 in-progress | DMY/comma parsing, explicit blank/status policies, ambiguous-week and missing-day blocks implemented/tested 2026-11-26. Real screenshot Saturday–Friday versus Sunday–Saturday coverage and approved status meanings remain unresolved. | Approved raw timecard/expected-output pair; explicit locale/status/blank/date-coverage contract; no fabricated missing Saturday or mis-scaled hours; independent seven-day totals. |
+| TD-018 | P0 in-progress | DMY/comma parsing, explicit blank/status policies and calendar checks implemented. On 2026-12-16 the operator approved holiday matches as zero and per-cell review of suggested hours in notes. Status meanings beyond the holiday rule remain unconfirmed. | Approved raw timecard/expected-output pair; explicit locale/status/blank/date-coverage contract; no fabricated missing Saturday or mis-scaled hours; independent seven-day totals. |
 | TD-019 | P1 in-progress | First/declared-column summaries, repeated-header/table-boundary audit, stronger Core header and numeric hours/metrics implemented/tested 2026-11-26. Actual invoice boundaries and missing Core department evidence remain unapproved. | Real-layout fixtures retain all detail and omit only identified nondata rows; independent approved Core+SSI reconciliation. |
 | TD-020 | P1 in-progress | Requested-week date predicates, exact code filters and combined component audits implemented with monthly-retention tests on 2026-11-26. Real-source/filter certification remains under TD-001/007/016. | Real monthly files retained except explicit CCB exclusion; weekly and combined totals match independent approved sums; real code/label grammar accepted. |
 | TD-021 | P1 in-progress | Owner: unassigned. DOCX Core images remain missing. Received 2026-12-03 workbook supplies raw headers/boundaries and saved pivot selection of four departments; recurring approval and fixtures remain open. See [CBG review](../quality/CBG_WE20261107_REVIEW.md). | Repaired source evidence or owner-approved complete Core header, boundary and department contracts recorded and exercised in fixtures. |
@@ -70,6 +70,19 @@ All owners below are **unassigned**. Evidence and per-process acceptance are det
 | TD-030 | P2 closed | Owner: unassigned. The original Core audit showed General on 415 numeric Pay Rate cells. The mirrored profiles now use Number (`0.00`). | The former expected failure now passes for all 415 cells. All 5,824 saved values and types match the first run, and a synthetic Pay Rate with four decimals retains precision. |
 
 See the [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md) for the comparison and the existing CCB and Dayforce blockers.
+
+## 2026-12-14 Reno Explorer drop stalls during input detection
+
+| ID | Priority/status | Scope / evidence | Closure test |
+|---|---|---|---|
+| TD-031 | P1 open | Owner: unassigned. Explorer launched the current single-file EXE with the named Reno workbook and displayed only the file banner. The read-only inspection found 16 stored rows on `2026 wk 50`, with formulas at `XFD5:XFD13` and `G1048576`. The shared XLSX reader expands the declared full-sheet rectangle before detection, and the run produced neither a report nor a prepared file. Week 50 has date headers for December 7–11. Header-only inspection under the current rule selected August 22. | A synthetic workbook with formulas at both worksheet limits yields a bounded read or a prompt, durable diagnostic with the exact sheet and cells. Repeat the Explorer drop against the named local workbook, verify its unchanged hash and visible outcome, and resolve the expected behavior for a newer incomplete calendar with the operator. |
+
+The operator approved a picker for the three newest tabs and a non-blocking warning
+for missing dates on the selected tab. The replacement EXE is in `dist/singlefile`.
+The operator has supplied the seven-day template and approved a zero Paid Hours
+default when Sunday lacks a date column. Other missing dates block publication
+through the load gate. The Explorer test remains open under
+[EP-0021](active/EP-0021-reno-sheet-picker.md).
 
 ## Plan ownership
 

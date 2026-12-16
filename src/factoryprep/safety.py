@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -24,7 +25,37 @@ def temporary_path(target: Path) -> Path:
         return Path(handle.name)
 
 
+def _extended_windows_path(path: str) -> Path:
+    if path.startswith(("\\\\?\\", "\\\\.\\")):
+        return Path(path)
+    if path.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + path[2:])
+    return Path("\\\\?\\" + path)
+
+
+def _publish_long_windows_path(source: str, destination: str, overwrite: bool) -> None:
+    temporary = _extended_windows_path(source)
+    target = _extended_windows_path(destination)
+    move = temporary.replace if overwrite else temporary.rename
+    for delay in (0.05, 0.1, 0.2, 0.4):
+        try:
+            move(target)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 32:
+                raise
+            # A local scanner can briefly lock the ZIP immediately after it closes.
+            time.sleep(delay)
+        else:
+            return
+    move(target)
+
+
 def publish(temporary: Path, target: Path, overwrite: bool = False) -> None:
+    if os.name == "nt":
+        source_name, target_name = os.path.abspath(temporary), os.path.abspath(target)
+        if max(len(source_name), len(target_name)) >= 260:
+            _publish_long_windows_path(source_name, target_name, overwrite)
+            return
     if overwrite:
         temporary.replace(target)
     elif os.name == "nt":

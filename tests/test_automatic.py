@@ -42,7 +42,7 @@ def workbook(tmp_path, name, sheets):
 
 
 def audits(tmp_path):
-    return [json.loads(p.read_text()) for p in sorted(tmp_path.glob("factoryprep-*/*_quality.json"))]
+    return [json.loads(p.read_text()) for p in sorted(tmp_path.glob("factoryprep/*/*/*_quality.json"))]
 
 
 def ccb(tmp_path, **extra):
@@ -94,7 +94,7 @@ def test_configured_sheet_missing_fails_without_asking_or_fallback(tmp_path):
     result = runner.invoke(app, ["drop", str(source)])
     assert result.exit_code == 2
     assert "sheet_pattern" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def test_multiple_configured_sheet_matches_fail(tmp_path):
@@ -125,7 +125,7 @@ def test_unique_week_policy_rejects_multiple_windows(tmp_path):
     assert result.exit_code == 2
     assert "span 2 reporting weeks" in result.output
     assert "No week was guessed" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def test_supplied_week_overrides_inference(tmp_path):
@@ -179,7 +179,13 @@ def test_approved_cbg_default_runs_both_and_unconfirmed_contract_still_blocks(tm
     result = runner.invoke(app, ["drop", str(source)])
     assert result.exit_code == 0, result.output
     assert "2 succeeded" in result.output
-    assert len([r for r in audits(tmp_path) if r["status"] == "PREPARED"]) == 2
+    prepared = [r for r in audits(tmp_path) if r["status"] == "PREPARED"]
+    assert {r["profile"] for r in prepared} == {"cbg_core", "cbg_starline"}
+    for report in prepared:
+        folder = Path(report["output_path"]).parent
+        assert folder.parent == tmp_path / "factoryprep" / report["profile"]
+        assert "_WE-2026-01-10_" in folder.name
+        assert f"Results folder: {folder}" in result.output
 
 
 def test_cbg_filename_conflicting_with_source_date_fails_before_output(tmp_path):
@@ -189,7 +195,7 @@ def test_cbg_filename_conflicting_with_source_date_fails_before_output(tmp_path)
     result = runner.invoke(app, ["drop", str(renamed)])
     assert result.exit_code == 2
     assert "conflicts with source" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def test_cbg_renamed_invoice_falls_back_only_to_unique_week_ending(tmp_path):
@@ -220,7 +226,7 @@ def test_reno_saturday_friday_header_never_fabricates_missing_saturday(tmp_path)
     result = runner.invoke(app, ["drop", str(source)])
     assert result.exit_code == 2
     assert "MISSING_WEEK_DATES" in result.output
-    assert not list(tmp_path.glob("factoryprep-*/*prepared.xlsx"))
+    assert not list(tmp_path.glob("factoryprep/*/*/*prepared.xlsx"))
 
 
 def test_taiwan_uses_confirmed_rolling_span_and_retains_observed_sunday(tmp_path):
@@ -233,6 +239,20 @@ def test_taiwan_uses_confirmed_rolling_span_and_retains_observed_sunday(tmp_path
     assert report["diagnostics"]["input_resolution"]["week_ending"] is None
     assert report["rows_out"] == 7
     assert report["diagnostics"]["date_continuity"]["observed_excluded_dates"] == ["2026-01-04"]
+    folder = Path(report["output_path"]).parent
+    assert folder.parent == tmp_path / "factoryprep" / "taiwan"
+    assert "_Span-2026-01-04_to_2026-01-10_" in folder.name
+
+
+def test_taiwan_unreadable_span_still_writes_a_quality_report(tmp_path):
+    source = tmp_path / "taiwan.csv"
+    source.write_text("Date,Earn_Hours,Paid_Hours,Overtime_Hours\ninvalid,8,8,0\n")
+    result = runner.invoke(app, ["drop", str(source)])
+    assert result.exit_code == 2, result.output
+    report_path, = tmp_path.glob("factoryprep/taiwan/*_Unscoped_*/*_quality.json")
+    report = json.loads(report_path.read_text())
+    assert report["status"] == "FAILED" and report["output_path"] is None
+    assert report["summary"]["errors"] > 0
 
 
 @pytest.mark.parametrize("name,code,location", [
@@ -262,7 +282,7 @@ def test_missing_dayforce_evidence_reports_exact_configured_path(tmp_path):
     result = runner.invoke(app, ["drop", str(source)])
     assert result.exit_code == 2
     assert "dayforce_ccb.evidence.yaml" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def jz(tmp_path, year="2026", week="8"):
@@ -291,7 +311,7 @@ def test_jz_never_guesses_calendar_or_last_populated_column(tmp_path, year, week
     result = runner.invoke(app, ["drop", str(jz(tmp_path, year, week))])
     assert result.exit_code == 2
     assert reason in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def test_fail_fast_preserves_success_and_stops_later_files(tmp_path):
@@ -331,7 +351,7 @@ def test_external_asset_changed_after_resolution_is_rejected(tmp_path, monkeypat
     result = runner.invoke(app, ["drop", str(source), "--config-dir", str(config)])
     assert result.exit_code == 2
     assert "changed after input selection" in result.output
-    assert not list(tmp_path.glob("factoryprep-*/*prepared.xlsx"))
+    assert not list(tmp_path.glob("factoryprep/*/*/*prepared.xlsx"))
 
 
 def test_unknown_dayforce_names_remain_ambiguous(tmp_path):
@@ -412,6 +432,10 @@ def test_fagl_drop_groups_companies_once_and_uses_explicit_period_sidecar(tmp_pa
     report = audits(tmp_path)[0]
     assert report["diagnostics"]["year_month"] == "202611"
     assert report["diagnostics"]["period_source"] == "source_sidecar_config"
+    folder = Path(report["output_path"]).parent
+    assert folder.parent == tmp_path / "factoryprep" / "fagl"
+    assert "_Month-2026-11_" in folder.name
+    assert (folder / "resolved-fagl-run.yaml").is_file()
     book = load_workbook(report["output_path"])
     assert book.sheetnames == ["3600", "5600", "7600"]
     book.close()
@@ -424,7 +448,7 @@ def test_fagl_missing_month_never_uses_today_or_folder_date(tmp_path):
     assert result.exit_code == 2
     assert "fagl-period.yaml" in result.output
     assert "no month was guessed" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def test_fagl_missing_company_fails_before_output(tmp_path):
@@ -434,7 +458,7 @@ def test_fagl_missing_company_fails_before_output(tmp_path):
     result = runner.invoke(app, ["drop", str(paths[0])])
     assert result.exit_code == 2
     assert "missing company 7600" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 def test_fagl_changed_month_config_blocks_publication(tmp_path, monkeypatch):
@@ -449,7 +473,7 @@ def test_fagl_changed_month_config_blocks_publication(tmp_path, monkeypatch):
     result = runner.invoke(app, ["drop", str(paths[0])])
     assert result.exit_code == 2
     assert "Source changed during preparation" in result.output
-    assert not list(tmp_path.glob("factoryprep-*/FAGL_MM_RECON.xlsx"))
+    assert not list(tmp_path.glob("factoryprep/fagl/*/FAGL_MM_RECON.xlsx"))
 
 
 @pytest.mark.parametrize("value", [None, "", "202613", True, "26-11", "000011"])
@@ -483,7 +507,7 @@ def test_fagl_conflicting_profile_and_sidecar_month_fails(tmp_path):
     result = runner.invoke(app, ["drop", str(paths[0]), "--config-dir", str(config)])
     assert result.exit_code == 2
     assert "month conflicts" in result.output
-    assert not list(tmp_path.glob("factoryprep-*"))
+    assert not (tmp_path / "factoryprep").exists()
 
 
 @pytest.mark.parametrize("length", [0, 8, 128, 1024])
@@ -529,4 +553,4 @@ def test_reviewed_jz_raw_mapping_infers_its_week_cell(tmp_path, day, success):
     if success:
         assert audits(tmp_path)[0]["diagnostics"]["input_resolution"]["origins"]["week_ending"] == "source_mapped_week_cell"
     else:
-        assert not list(tmp_path.glob("factoryprep-*"))
+        assert not (tmp_path / "factoryprep").exists()

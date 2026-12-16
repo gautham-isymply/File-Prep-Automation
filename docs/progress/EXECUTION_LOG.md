@@ -233,6 +233,14 @@ Logs are append-only summaries of work performed locally. **Not** actual plant f
   `git diff --check`: **PASS**. Source workbooks and generated outputs remain
   excluded from Git. No executable rebuild or production certification claimed.
 
+## 2026-12-03 - Farmingdale open-orders load (`farmingdale`)
+
+- Added `farmingdale` profile (mirrored in `config/profiles/farmingdale.yaml` and `src/factoryprep/profiles/farmingdale.yaml`), runbook (`docs/processes/farmingdale.md`), and ExecPlan (`docs/exec-plans/active/EP-0020-farmingdale-load.md`, originally `EP-0011` prior to merging `main`) based on user-uploaded step screenshots and 48-column SAP open-orders reference CSV.
+- Extended `models.py` (`Prepared.positional_rows`), `config.py`, `transform.py` (`fix_three_digit_year`), `pipelines/tabular.py`, `io.py`, and `engine.py` with opt-in `columns.allow_duplicate_headers` (retaining non-rule positional passthrough duplicates like `Description` x2 and `Status`/`STATUS` while keeping rule columns strict) and opt-in `dates[].fix_3digit_year_2xx` (auto-correcting `M/D/2xx` typos with `WARNING: DATE_TYPO_CORRECTED`; impossible dates still fail `FORMAT_MISMATCH`).
+- Added `tests/test_farmingdale.py` and updated `tests/test_profiles.py`, `tests/test_validation_matrix.py`, `tests/test_config_failures.py`, and `scripts/smoke_exe.py`.
+- Verified sample 8-row reference CSV via `uv run --offline factoryprep prepare --profile auto`: `PREPARED`, 47 output columns (`Profit Center` dropped), 4 MDY date columns normalized to `MM/DD/YYYY`, positional duplicates preserved.
+- Required checks: `uv run --offline pytest -q` (**607 passed, 3 skipped in 18.56s**; skips cover `allow_blank` null checks for SGP and Farmingdale), `uv run --offline ruff check src tests scripts/smoke_exe.py` (**PASS**), `uv run --offline python scripts/check_docs.py` (**PASS**, 62 Markdown files / 11 profiles). Windows EXE not rebuilt; formal destination template acceptance remains open under TD-001.
+
 ## 2026-12-03 - CBG invoice read-only flow review
 
 - User supplied `Legrand Starline Invoice 1408 WE 11072026 (1).xlsx` to
@@ -798,3 +806,152 @@ tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
   `bd0957e01b94294f02a3c86d51f8765c09081fdd52149e8dcd56e696199fd098`.
   `uv run --offline --no-sync pytest -q` gave 960 passed and 14 skipped in
   96.61s. Documentation/profile-mirror checks and Ruff passed.
+
+### 2026-12-14 — profile and period folders for EXE drops
+
+- Automatic, guided and FAGL drops now place each candidate and quality report
+  under `factoryprep/<profile>/<local run date>_<period>_<run-id>` beside the
+  source. Weekly folders use the resolved Saturday. Rolling Taiwan uses its
+  available source span and FAGL uses the resolved reporting month.
+- Long nested paths exposed a Windows sharing violation during candidate rename.
+  The publication path now uses extended Windows names and a bounded retry for
+  sharing violations. Tests cover separate CBG folders, month and span labels,
+  same-day reruns, failure reports and long Windows paths with a transient lock.
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline --no-sync pytest -q` gave
+  973 passed and 3 skipped in 188.53s. `uv run --offline --no-sync python
+  scripts/check_docs.py` and `uv run --offline --no-sync ruff check src tests`
+  passed. The Windows build and copied standalone smoke passed.
+- Both builds processed the same ten staged inputs. The final run produced
+  eight outputs and the CCB report for the existing 0.54-hour
+  mismatch. Verified 253,027 saved cells, SGP reconciliation and all 415 Core
+  Pay Rate formats. All source hashes and 18 files from the prior run matched.
+  See `data/reports/drop_layout_20261214/final/folder_verification.json`.
+- Published the tested `dist/singlefile/factoryprep.exe` (18,085,291 bytes),
+  SHA-256 `274623b0cdc4cbad1c8bb124b6963fee32a5eea1a870ce9cc05465a249ba6ccd`.
+
+### 2026-12-14 — drop documentation and verification follow-up
+
+- Added [drop folder examples and a PowerShell lookup](../OPERATIONS.md#find-drop-results)
+  and linked them from the docs index, readiness audit and JSON report contract.
+  The lookup returned both saved SGP attempts for the example week, newest first.
+  Clarified which executable the earlier manual audit verified and documented
+  the commands for the opt-in sample suite and standalone smoke check.
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline --no-sync pytest -q
+  --basetemp data/reports/drop_layout_20261214/docs-recheck` gave 973 passed and
+  3 skipped in 128.89s. Smoke against `dist/singlefile/factoryprep.exe`,
+  `uv run --offline --no-sync python scripts/check_docs.py` (82 Markdown files,
+  11 profiles) and `uv run --offline --no-sync ruff check src tests` passed.
+
+### 2026-12-14 — Reno worksheet picker handoff
+
+- Published `dist/singlefile/factoryprep.exe` with the three-sheet desktop picker.
+  SHA-256 `ba6c0cdb3bf8edd4c5133d07c8e8a6d1268a79c6af22a8a1e5855c2194544e8b`.
+  The compiled drop help advertises the picker. Removed the previous executable
+  after confirming its finished CCB run had saved its outputs.
+- `uv run --offline --no-sync pytest -q` returned 968 passed and 14 skipped in
+  151.82 seconds. Ruff, the docs check and `uv run --offline --no-sync python
+  scripts/smoke_exe.py dist/singlefile/factoryprep.exe` passed.
+- Source-level validation found five week-50 dates and 378.15 paid hours, with
+  missing December 6 and 12 reported as a warning. The named source workbook
+  retained its original SHA-256. The operator will perform the desktop drop
+  against the new build. [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md)
+
+### 2026-12-14 — Farmingdale merge with main and standalone EXE compatibility
+
+- Merged `main` into `farmingdale` and adapted the Farmingdale integration to `main`'s automation, strict-warning, and single-EXE architecture.
+- Updated `config/profiles/farmingdale.yaml` and mirrored `src/factoryprep/profiles/farmingdale.yaml` with `automation: {sheet_selection: unique, period: {strategy: none}}` and `detection.filename_patterns: ['farmingdale(?: .+)?']`.
+- Updated `src/factoryprep/config.py` (`_keys` for `columns.allow_duplicate_headers` and `dates[].fix_3digit_year_2xx`), `src/factoryprep/engine.py`, `src/factoryprep/io.py` (preserving multi-sheet/validation-sheet support alongside `positional_rows`), and `src/factoryprep/pipelines/tabular.py` (`_protected_columns` including `aliases` and `allow_blank_when_inactive`).
+- Renumbered the Farmingdale ExecPlan from `EP-0011` to `EP-0020` (`docs/exec-plans/active/EP-0020-farmingdale-load.md`) to avoid colliding with `EP-0011-fagl-workbook-preparation.md`.
+- Updated `tests/test_farmingdale.py` (covering `strict=True` clean drops, `DATE_TYPO_CORRECTED` strict blocks vs `strict=False`/`--allow-warnings`, and `drop` unattended resolution), `tests/test_profiles.py`, and `scripts/smoke_exe.py` (12 embedded profiles plus Farmingdale bare EXE drop and typo gate).
+- Built `dist/farmingdale-stage/factoryprep.exe` (18,656,919 bytes, SHA-256 `4b432bc446bf6de0b23a2385dc1741e37d99ac5108b25c180c23b5f520c37570`) via PyInstaller `--offline --no-sync` and ran `scripts/smoke_exe.py`: **PASS** (12 embedded profiles and Farmingdale positional CSV / typo gate). Replacing `dist/singlefile/factoryprep.exe` hit a host process file lock (`IOException`), so the verified binary remains in `dist/farmingdale-stage/factoryprep.exe`.
+- Follow-up after testing `FAR-DailyOpenOrders (65).csv` drag-and-drop (`UnicodeDecodeError` at byte `0x96`): added `_read_delimited_text` in `src/factoryprep/io.py` (UTF-16 BOM, `utf-8-sig`, then `cp1252` fallback; invalid bytes still fail with `SourceError`), added `'far dailyopenorders(?: .+)?'` to `detection.filename_patterns` in both `farmingdale.yaml` copies, and added regression tests in `tests/test_farmingdale.py` and `scripts/smoke_exe.py`.
+- Rebuilt `dist/singlefile/factoryprep.exe` (`18,656,836` bytes, SHA-256 `1C15DD8FF2104975AC8D96551000FDC3E77F05EA630FD73C92A5F166B4BB2A71`) directly via PyInstaller and passed `scripts/smoke_exe.py dist/singlefile/factoryprep.exe` (including `cp1252` `FAR-DailyOpenOrders (65).csv` with `0x96` en-dash). `uv run --offline --no-sync pytest -q` passed (`998 passed, 15 skipped in 51.34s`); `scripts/check_docs.py` and `ruff` passed.
+
+### 2026-12-16 — Farmingdale integrated with the local drop updates
+
+- Fast-forwarded `codex/manual-output-validation` from `1f6be8a` to `bdb0741`
+  and reapplied the existing drop-folder and Reno picker edits. Resolved the
+  documentation conflicts and assigned [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md)
+  to Farmingdale because the completed drop-folder plan already used EP-0020.
+- Verified Farmingdale's `Unscoped` results folders and the date-warning gate.
+  `uv run pytest -q` returned **1006 passed, 15 skipped** in 143.40 seconds.
+  Documentation passed for 86 Markdown files and 12 mirrored profiles, and Ruff
+  passed for source, tests, and the standalone smoke script.
+- Built `dist/farmingdale-integrated/factoryprep.exe` (21,106,222 bytes,
+  SHA-256 `e785376f0d8483ea1a8f9c581aa543691cbeeb5b418e2cca165fbb3651007430`).
+  The full copied-EXE smoke suite passed across all 12 profiles.
+  A synthetic Windows-1252 `FAR-DailyOpenOrders` drop against the copied binary
+  returned exit 2 for a date typo and exit 0 with `--allow-warnings`. The saved
+  CSV preserved duplicate headers, normalized dates and source characters, and
+  the input bytes matched before and after the runs.
+
+### 2026-12-16 — Reno holiday hours and operator review
+
+- The week 48 quality report traced 23 invalid cells to 22 holiday labels and
+  `C4` containing `0 walked out`. The two holiday-only dates then had no accepted
+  observations. The Nov 22 missing-date warning was independent of those errors.
+- Reno now warns for each whole-cell holiday match counted as zero. The desktop
+  picker asks before applying the single unambiguous numeric value from a note.
+  Unattended runs report the suggestion and block publication for that cell.
+- With simulated approval on a copy of the original workbook, the drop saved
+  six dates and 188 paid hours, with 24 warnings and zero errors. Simulated refusal
+  blocked publication. Both copies matched the original failed-run source hash.
+- `uv run --offline --no-sync pytest -q --basetemp build/reno-full-tests`
+  returned **1015 passed, 15 skipped**. Ruff and the docs check passed, including
+  all 12 YAML mirrors. A copied EXE processed synthetic holiday rows under the
+  default gate and reported a numeric note suggestion under closed stdin.
+- The full copied-EXE smoke suite passed for all 12 profiles. Replaced
+  `dist/singlefile/factoryprep.exe` with the tested 21,113,214-byte build and
+  verified SHA-256 `0f4ffeee25998ce41d851e283c0cbb71bd9ac80f13040e81d5b0e545cbe47f57`.
+  All three source hashes beside the EXE still match. The graphical confirmation
+  remains an Explorer acceptance check in [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md).
+
+### 2026-12-16 — Reno Sunday–Saturday template
+
+- The supplied template established the `Profitcenter` heading and seven dated
+  rows. Desktop output leaves Paid Hours blank when the selected tab has no date
+  column. The warning and actual source observation counts are retained.
+- Verification on copies of the named workbook preserved week 48's 188 paid
+  hours and week 50's 378.15 paid hours. Each saved workbook had seven dates and
+  the exact eight headers. Week 48 used simulated approval of `C4`.
+- Pytest passed with **1015 passed, 15 skipped**. The opt-in local Reno sample
+  test passed separately. Ruff and the docs check passed across all YAML mirrors.
+  A copied-executable Reno smoke reproduced the supplied February template using
+  synthetic employee hours and confirmed the picker command is packaged.
+- Replaced `dist/singlefile/factoryprep.exe` with the verified 21,112,758-byte
+  build, SHA-256 `3952c157f03705289f62059a6b34d1f55556ddd37bc0b8b89230e79f6e6eea9b`.
+  The 14 neighboring files retained their hashes.
+
+### 2026-12-16 — Reno missing-Sunday default
+
+- The operator confirmed a missing Sunday date should show zero Paid Hours.
+  The warning names the defaulted date and the JSON records it without adding a
+  source observation. A Sunday that has actual hours uses the source total.
+- Tests on isolated copies saved Sunday zero in weeks 48 and 50 while preserving
+  188 and 378.15 weekly paid hours respectively. Week 50's missing Saturday
+  kept blank Paid Hours. The staged and original source hashes matched.
+- Pytest reported **1016 passed, 15 skipped**. Ruff, docs, and a targeted
+  copied-EXE Reno smoke passed. The installed 21,113,889-byte EXE has SHA-256
+  `46de8b006d31c60403c09ffda346866719be103a561b0646ecd1500abb38e19c`.
+  The 15 readable neighboring files retained their hashes. An existing prepared
+  workbook was open in another process during the installation hash check.
+
+### 2026-12-16 — Reno load gate and reference worksheet
+
+- The supplied workbook's `Reno 2026 wk 9!A1:H8` is the February example. The
+  default output uses numeric Plant and Companycode, the reference Excel date
+  format, General-format hours and the reference header and column presentation.
+- The prepublication gate checks the exact column order, seven resolved dates,
+  configured identifiers, finite nonnegative Paid Hours and numeric zero OT.
+  The approved absent-Sunday zero remains valid. A week 48 copy produced seven
+  rows and 188 paid hours with simulated approval of `C4`. A week 50 copy failed
+  on December 12 even when warnings were allowed. No source hours were invented.
+- Saved-cell comparison matched all 64 values, types and number formats with
+  the reference. The comparison also checked fill, alignment, fonts and layout.
+  Pytest returned **1026 passed, 15 skipped**. The opt-in local Reno sample,
+  documentation and Ruff passed. The copied EXE matched the reference cells
+  and rejected a requested week with no Saturday date.
+- Installed `dist/singlefile/factoryprep.exe` (21,115,919 bytes), SHA-256
+  `feeaf8568cb9acdac7a19877f58dc408522f38c017954c3de6cdec36ef16794b`.
+  All 16 neighboring file hashes matched. The attached workbook and named
+  timecard retained their source hashes.
