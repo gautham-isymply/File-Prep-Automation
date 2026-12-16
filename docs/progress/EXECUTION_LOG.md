@@ -884,3 +884,74 @@ tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
   returned exit 2 for a date typo and exit 0 with `--allow-warnings`. The saved
   CSV preserved duplicate headers, normalized dates and source characters, and
   the input bytes matched before and after the runs.
+
+### 2026-12-16 — Reno holiday hours and operator review
+
+- The week 48 quality report traced 23 invalid cells to 22 holiday labels and
+  `C4` containing `0 walked out`. The two holiday-only dates then had no accepted
+  observations. The Nov 22 missing-date warning was independent of those errors.
+- Reno now warns for each whole-cell holiday match counted as zero. The desktop
+  picker asks before applying the single unambiguous numeric value from a note.
+  Unattended runs report the suggestion and block publication for that cell.
+- With simulated approval on a copy of the original workbook, the drop saved
+  six dates and 188 paid hours, with 24 warnings and zero errors. Simulated refusal
+  blocked publication. Both copies matched the original failed-run source hash.
+- `uv run --offline --no-sync pytest -q --basetemp build/reno-full-tests`
+  returned **1015 passed, 15 skipped**. Ruff and the docs check passed, including
+  all 12 YAML mirrors. A copied EXE processed synthetic holiday rows under the
+  default gate and reported a numeric note suggestion under closed stdin.
+- The full copied-EXE smoke suite passed for all 12 profiles. Replaced
+  `dist/singlefile/factoryprep.exe` with the tested 21,113,214-byte build and
+  verified SHA-256 `0f4ffeee25998ce41d851e283c0cbb71bd9ac80f13040e81d5b0e545cbe47f57`.
+  All three source hashes beside the EXE still match. The graphical confirmation
+  remains an Explorer acceptance check in [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md).
+
+### 2026-12-16 — Reno Sunday–Saturday template
+
+- The supplied template established the `Profitcenter` heading and seven dated
+  rows. Desktop output leaves Paid Hours blank when the selected tab has no date
+  column. The warning and actual source observation counts are retained.
+- Verification on copies of the named workbook preserved week 48's 188 paid
+  hours and week 50's 378.15 paid hours. Each saved workbook had seven dates and
+  the exact eight headers. Week 48 used simulated approval of `C4`.
+- Pytest passed with **1015 passed, 15 skipped**. The opt-in local Reno sample
+  test passed separately. Ruff and the docs check passed across all YAML mirrors.
+  A copied-executable Reno smoke reproduced the supplied February template using
+  synthetic employee hours and confirmed the picker command is packaged.
+- Replaced `dist/singlefile/factoryprep.exe` with the verified 21,112,758-byte
+  build, SHA-256 `3952c157f03705289f62059a6b34d1f55556ddd37bc0b8b89230e79f6e6eea9b`.
+  The 14 neighboring files retained their hashes.
+
+### 2026-12-16 — Reno missing-Sunday default
+
+- The operator confirmed a missing Sunday date should show zero Paid Hours.
+  The warning names the defaulted date and the JSON records it without adding a
+  source observation. A Sunday that has actual hours uses the source total.
+- Tests on isolated copies saved Sunday zero in weeks 48 and 50 while preserving
+  188 and 378.15 weekly paid hours respectively. Week 50's missing Saturday
+  kept blank Paid Hours. The staged and original source hashes matched.
+- Pytest reported **1016 passed, 15 skipped**. Ruff, docs, and a targeted
+  copied-EXE Reno smoke passed. The installed 21,113,889-byte EXE has SHA-256
+  `46de8b006d31c60403c09ffda346866719be103a561b0646ecd1500abb38e19c`.
+  The 15 readable neighboring files retained their hashes. An existing prepared
+  workbook was open in another process during the installation hash check.
+
+### 2026-12-16 — Reno load gate and reference worksheet
+
+- The supplied workbook's `Reno 2026 wk 9!A1:H8` is the February example. The
+  default output uses numeric Plant and Companycode, the reference Excel date
+  format, General-format hours and the reference header and column presentation.
+- The prepublication gate checks the exact column order, seven resolved dates,
+  configured identifiers, finite nonnegative Paid Hours and numeric zero OT.
+  The approved absent-Sunday zero remains valid. A week 48 copy produced seven
+  rows and 188 paid hours with simulated approval of `C4`. A week 50 copy failed
+  on December 12 even when warnings were allowed. No source hours were invented.
+- Saved-cell comparison matched all 64 values, types and number formats with
+  the reference. The comparison also checked fill, alignment, fonts and layout.
+  Pytest returned **1026 passed, 15 skipped**. The opt-in local Reno sample,
+  documentation and Ruff passed. The copied EXE matched the reference cells
+  and rejected a requested week with no Saturday date.
+- Installed `dist/singlefile/factoryprep.exe` (21,115,919 bytes), SHA-256
+  `feeaf8568cb9acdac7a19877f58dc408522f38c017954c3de6cdec36ef16794b`.
+  All 16 neighboring file hashes matched. The attached workbook and named
+  timecard retained their source hashes.

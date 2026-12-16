@@ -288,7 +288,7 @@ def test_ccb_approved_correction_does_not_publish_inconsistent_source(run_sample
 def test_reno_saved_daily_sums_and_template_fields(run_sample):
     source, _, reports = run_sample("reno")
     report = reports["reno"]
-    expected = [["Segment", "Plant", "Plant name", "Profitcent", "Companycode", "Date",
+    expected = [["Segment", "Plant", "Plant name", "Profitcenter", "Companycode", "Date",
                  "Paid Hours", "OT Hours"]]
     ranges = [("2026  wk34", column, 9) for column in range(3, 9)] + [("2026  wk35", 2, 10)]
     with closing(load_workbook(source, read_only=True, data_only=True)) as book:
@@ -298,10 +298,10 @@ def test_reno_saved_daily_sums_and_template_fields(run_sample):
             date = datetime.strptime(cells[0][0], "%m/%d/%Y")
             assert date == datetime(2026, 8, 16) + timedelta(days=offset)
             hours = sum(float(str(value).replace(",", ".")) for (value,) in cells[2:])
-            expected.append(["PAC", "3601", "Reno, NV", "PDU", "3600", date, hours, 0])
+            expected.append(["PAC", 3601, "Reno, NV", "PDU", 3600, date, hours, 0])
     with closing(load_workbook(report["output_path"], read_only=True)) as book:
         assert book.sheetnames == ["Reno"]
-        assert_saved_rows(book["Reno"], expected, {"Date": ("d", "yyyy-mm-dd")})
+        assert_saved_rows(book["Reno"], expected, {"Date": ("d", r"yyyy\-mm\-dd;@")})
     assert [row[6] for row in expected[1:]] == [0, 27, 37.5, 36, 36, 24, 18]
     assert report["diagnostics"]["weekly_paid_hours"] == 178.5
 

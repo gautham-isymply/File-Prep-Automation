@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 from openpyxl.utils.cell import get_column_letter
 
 from .io import XLSX_LAST_COLUMN, XLSX_LAST_ROW, open_xlsx, sparse_xlsx_rows
 from .models import CellValue, Context, Prepared, RawSheet, RunReport
-from .pipelines.reno import _dates_in_row, prepare_reno
+from .pipelines.reno import ReviewRenoHours, _dates_in_row, prepare_reno, reno_week_dates
 from .transform import is_blank, norm
 
 MISSING_PICKED_DATES = "MISSING_WEEK_DATES"
@@ -29,11 +29,7 @@ class RenoSheetOption:
 
     @property
     def missing(self) -> list[str]:
-        return [str(day) for day in week_dates(self.week) if day not in self.dates]
-
-
-def week_dates(week: date) -> list[date]:
-    return [week - timedelta(days=offset) for offset in range(6, -1, -1)]
+        return [str(day) for day in reno_week_dates(self.week) if day not in self.dates]
 
 
 def _sheet_week(name: str, pattern: str) -> date | None:
@@ -61,7 +57,7 @@ def _header(rows: dict[int, dict[int, CellValue]], week: date) -> tuple[int, dic
     possible = [_dates_in_row(cells, locale) for locale in ("DMY", "MDY", "YMD")]
     dated = {offset for mapping in possible for offset in mapping}
     options = []
-    expected = week_dates(week)
+    expected = reno_week_dates(week)
     for mapping in possible:
         dates = list(mapping.values())
         if not dates or set(mapping) != dated or dates != sorted(set(dates)):
@@ -101,8 +97,10 @@ def recent_reno_sheets(source: Path, pattern: str) -> list[RenoSheetOption]:
         return options
 
 
-def prepare_picked_reno(source: Path, ctx: Context, report: RunReport) -> Prepared:
-    pattern = ctx.profile["timecard"]["picker_week_pattern"]
+def prepare_picked_reno(source: Path, ctx: Context, report: RunReport,
+                        review_hours: ReviewRenoHours | None = None) -> Prepared:
+    timecard = ctx.profile["timecard"]
+    pattern = timecard["picker_week_pattern"]
     name, week = ctx.sheet_override, ctx.week_ending
     if not name or week is None or _sheet_week(name, pattern) != week:
         raise ValueError("The selected Reno sheet does not match the requested week")
@@ -142,23 +140,31 @@ def prepare_picked_reno(source: Path, ctx: Context, report: RunReport) -> Prepar
         rows.append([cells.get(col, BLANK) for col in columns])
         row_numbers.append(index)
 
-    days = sorted(dates.values())
-    result = prepare_reno(RawSheet(name, rows), 0, mapped, ctx, report, days,
-                          source_row_numbers=row_numbers, reconcile_employee_totals=not undated)
-    missing = [str(day) for day in week_dates(week) if day not in days]
+    week_days = reno_week_dates(week)
+    days = set(dates.values())
+    sunday = week_days[0]
+    defaulted_sunday = sunday not in days and timecard.get("missing_sunday_zero", False)
+    missing = [str(day) for day in week_days if day not in days]
     if missing:
-        report.add("WARNING", MISSING_PICKED_DATES,
-                   f"{name.strip()} is missing date columns for {', '.join(missing)}. "
-                   "Only dates present on the selected sheet are eligible.")
+        detail = [f"{name.strip()} is missing date columns for {', '.join(missing)}."]
+        if defaulted_sunday:
+            detail.append(f"Paid Hours for Sunday {sunday} was set to 0 by the Reno Sunday rule.")
+        if not defaulted_sunday or len(missing) > 1:
+            detail.append("Each remaining date needs source hours before a workbook can be published.")
+        report.add("WARNING", MISSING_PICKED_DATES, " ".join(detail))
+    result = prepare_reno(RawSheet(name, rows), 0, mapped, ctx, report, sorted(days),
+                          output_days=week_days,
+                          source_row_numbers=row_numbers, source_columns=columns,
+                          review_hours=review_hours, reconcile_employee_totals=not undated)
+    if defaulted_sunday:
+        result.rows[0]["Paid Hours"] = 0.0
     report.source_sheet = name
     report.rows_in = result.diagnostics["employee_rows_examined"]
-    for entry in result.diagnostics["row_audit"]:
-        if "column" in entry:
-            entry["column"] = columns[entry["column"] - 1] + 1
     result.diagnostics["row_audit"].extend(audit)
     result.diagnostics.update({
-        "week_start": str(week_dates(week)[0]),
+        "week_start": str(sunday),
         "missing_week_dates": missing,
+        "defaulted_sunday_paid_hours_date": str(sunday) if defaulted_sunday else None,
         "source_days": [{"date": str(day), "sheet": name, "header_row": header,
                          "column": col + 1,
                          "observations": result.diagnostics["daily_observations"][str(day)]}

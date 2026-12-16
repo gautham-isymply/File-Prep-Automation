@@ -7,6 +7,7 @@ import yaml
 from openpyxl import Workbook, load_workbook
 from typer.testing import CliRunner
 
+from factoryprep import engine
 from factoryprep.automatic import resolve_automatic
 from factoryprep.cli import app
 from factoryprep.config import ConfigError, load_profile
@@ -49,7 +50,9 @@ def test_reno_cross_sheet_real_dates_and_mixed_numeric_text(tmp_path, monkeypatc
     report = run("reno", source, target, week_ending=job.week_ending, input_resolution=job.provenance)
     assert report.status == "PREPARED" and report.warnings == report.errors == 0
     book = load_workbook(target)
-    rows = list(book.active.values)[1:]
+    headers, *rows = book.active.values
+    assert headers == ("Segment", "Plant", "Plant name", "Profitcenter", "Companycode",
+                       "Date", "Paid Hours", "OT Hours")
     assert [row[5].date() for row in rows] == [date(2026, 8, 16) + timedelta(days=n) for n in range(7)]
     assert [row[6] for row in rows] == [2, 4.5, 3.25, 5, 6, 7, 1]
     assert all(row[7] == 0 for row in rows)
@@ -60,6 +63,52 @@ def test_reno_cross_sheet_real_dates_and_mixed_numeric_text(tmp_path, monkeypatc
     assert "EMPLOYEE_TOTAL_MISMATCH" not in {i.code for i in report.issues}
     book.close()
     assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("fault,code", [
+    ("missing_date", "RENO_OUTPUT_WEEK"),
+    ("shifted_date", "RENO_OUTPUT_WEEK"),
+    ("duplicate_date", "RENO_OUTPUT_WEEK"),
+    ("swapped_headers", "RENO_OUTPUT_COLUMNS"),
+    ("text_plant", "RENO_OUTPUT_VALUE"),
+    ("text_paid", "RENO_OUTPUT_VALUE"),
+    ("negative_paid", "RENO_OUTPUT_VALUE"),
+    ("infinite_paid", "RENO_OUTPUT_VALUE"),
+    ("nonzero_ot", "RENO_OUTPUT_VALUE"),
+])
+def test_reno_output_gate_blocks_a_malformed_candidate(tmp_path, monkeypatch, fault, code):
+    source = timecards(tmp_path)
+    target = tmp_path / "blocked.xlsx"
+    prepare = engine.prepare_reno_calendar
+
+    def malformed(*args):
+        candidate = prepare(*args)
+        row = candidate.rows[0]
+        if fault == "missing_date":
+            candidate.rows.pop()
+        elif fault == "shifted_date":
+            row["Date"] -= timedelta(days=7)
+        elif fault == "duplicate_date":
+            row["Date"] = candidate.rows[1]["Date"]
+        elif fault == "swapped_headers":
+            candidate.columns = [*candidate.columns[:-2], "OT Hours", "Paid Hours"]
+        elif fault == "text_plant":
+            row["Plant"] = "3601"
+        elif fault == "text_paid":
+            row["Paid Hours"] = "0"
+        elif fault == "negative_paid":
+            row["Paid Hours"] = -1
+        elif fault == "infinite_paid":
+            row["Paid Hours"] = float("inf")
+        else:
+            row["OT Hours"] = 1
+        return candidate
+
+    monkeypatch.setattr(engine, "prepare_reno_calendar", malformed)
+    report = run("reno", source, target, week_ending=date(2026, 8, 22), strict=False)
+    assert report.status == "FAILED" and not target.exists()
+    assert report.diagnostics["reno_output_gate"] == "FAILED"
+    assert code in {issue.code for issue in report.issues}
 
 
 @pytest.mark.parametrize("fault,code", [("blank", "UNRESOLVED_BLANK_HOURS"),
@@ -105,6 +154,30 @@ def test_unique_decimal_requires_one_interpretation(value, expected):
 def test_ambiguous_or_invalid_decimal_never_becomes_hours(value):
     with pytest.raises(ValueError):
         _hours(value, "unique")
+
+
+@pytest.mark.parametrize("text,suggested", [
+    ("0 walked out", "0"), ("Worked: 7,5", "7.5"), ("0 or 4 hours", None),
+    ("1,234 hours", None), ("-2 hours", None), ("25 hours", None), ("Holiday pay", None),
+])
+def test_reno_unattended_suggests_hours_without_using_them(tmp_path, text, suggested):
+    source = timecards(tmp_path)
+    book = load_workbook(source)
+    book["First"]["E3"] = "holiday"
+    book["First"]["F3"] = text
+    book.save(source)
+    book.close()
+    target = tmp_path / "prepared.xlsx"
+    report = run("reno", source, target, week_ending=date(2026, 8, 22))
+    assert report.status == "FAILED" and not target.exists()
+    assert report.diagnostics["source_days"][2]["observations"] == 1
+    assert any(i.code == "RENO_HOLIDAY_HOURS" and "E3" in i.message for i in report.issues)
+    issue, = [i for i in report.issues if i.code == "INVALID_TIMECARD_HOURS"]
+    assert "F3" in issue.message
+    if suggested is not None:
+        assert f"suggested {suggested} hours" in issue.message
+    else:
+        assert "suggested" not in issue.message
 
 
 def taiwan(tmp_path, missing=None, extra=None):

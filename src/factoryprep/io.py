@@ -269,7 +269,8 @@ def write_prepared(prepared: Prepared, path: Path, output_format: str, *,
             for item in sheets:
                 sh = wb.create_sheet(item.sheet_name[:31])
                 sh.append(item.columns)
-                sh.freeze_panes = "A2"
+                if item.xlsx_layout != "reno_load":
+                    sh.freeze_panes = "A2"
                 item_rows = (
                     item.positional_rows
                     if item.positional_rows is not None
@@ -293,9 +294,41 @@ def write_prepared(prepared: Prepared, path: Path, output_format: str, *,
                             sh.cell(row_index, index).fill = copy(fills[name])
                 if item is not prepared:
                     _format_supporting_sheet(sh)
+                elif item.xlsx_layout == "reno_load":
+                    _format_reno_load_sheet(sh)
             wb.save(path)
         finally:
             wb.close()
+
+
+def _format_reno_load_sheet(sh) -> None:
+    """Match the supplied Reno load tab's header and column presentation."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    sh.sheet_format.defaultColWidth = 8.85546875
+    sh.sheet_format.defaultRowHeight = 14.45
+    sh.column_dimensions["E"].width = 12.28515625
+    sh.column_dimensions["F"].width = 13.85546875
+
+    header = Font(name="Calibri", size=11, bold=True)
+    fill = PatternFill("solid", fgColor="FFFFFF00")
+    body = Font(name="Calibri", size=11)
+    plant_name = Font(name="Calibri", size=11, color="FF242424")
+    paid = Font(name="Aptos Narrow", size=11)
+    left = Alignment(horizontal="left")
+    for cell in sh[1]:
+        cell.font = header
+        cell.fill = fill
+    for row in sh.iter_rows(min_row=2):
+        for cell in row:
+            cell.font = body
+        row[2].font = plant_name
+        row[6].font = paid
+    for column in ("B", "E", "F"):
+        for cell in sh[column]:
+            cell.alignment = left
+    sh["C1"].alignment = left
+    sh["F1"].number_format = sh["F2"].number_format
 
 
 def _format_supporting_sheet(sh) -> None:

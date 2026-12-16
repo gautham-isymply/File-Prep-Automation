@@ -54,9 +54,9 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Operator build: `dist/singlefile/factoryprep.exe`, 21,099,960 bytes, built
-  2026-12-14 with the Reno worksheet picker. SHA-256
-  `ba6c0cdb3bf8edd4c5133d07c8e8a6d1268a79c6af22a8a1e5855c2194544e8b`.
+- Operator build: `dist/singlefile/factoryprep.exe`, 21,115,919 bytes, built
+  2026-12-16 with the Reno load gate and reference formatting. SHA-256
+  `feeaf8568cb9acdac7a19877f58dc408522f38c017954c3de6cdec36ef16794b`.
   The operator will verify the Explorer action on the named workbook under
   [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
   source embeds all twelve profiles and the approved corrections. Default runtime
@@ -69,12 +69,20 @@ Historical checkpoints and exact commands remain in the append-only
   [EP-0020](../exec-plans/completed/EP-0020-drop-results-folders.md).
 - Reno now assembles the latest complete Sunday-Saturday week from unique actual
   date columns across sheets, using contiguous header interpretation and unique
-  decimal dot/comma parsing in unattended runs. A chosen desktop tab uses only
-  the dates present and warns about missing dates without blocking output.
+  decimal dot/comma parsing in unattended runs. Desktop preparation renders all
+  seven Sunday–Saturday dates for the chosen tab using the `Profitcenter`
+  template. It warns about missing source dates. A missing Sunday gets zero Paid
+  Hours under the operator's rule. Other unresolved days block publication. The
+  output gate checks the full date sequence and the load template's numeric
+  values. The default XLSX follows the attached Reno reference tab's formatting.
   The picked route reads sparse XLSX cells and preserves original coordinates.
+  Reno holiday matches count as zero with one warning per cell. On the desktop,
+  the operator can approve an unambiguous number from an otherwise invalid note
+  for the current run. The source workbook is read-only and approvals are recorded.
   Taiwan uses the user-confirmed rolling source span
   with Sundays excluded from required dates. No source dates/hours are invented.
-  See [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md).
+  See [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md) and
+  [ADR-0018](../decisions/ADR-0018-reno-load-gate.md).
 
 ## Verified local sample evidence
 
@@ -95,6 +103,38 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-16 Reno load gate: the copied EXE reproduced the 64 cells of the
+February example on `Reno 2026 wk 9!A1:H8` and rejected an incomplete week.
+A Week 48 copy passed at 188 paid hours with simulated approval of `C4`. The
+Week 50 copy blocked on December 12 even with warnings allowed. Pytest returned
+**1026 passed, 15 skipped**. The local Reno sample audit, docs and Ruff passed.
+The template, timecard and 16 files next to the installed EXE kept their hashes.
+
+2026-12-16 Reno missing-Sunday default: isolated copies of weeks 48 and 50 saved
+numeric zero on November 22 and December 6. The report identified both defaults
+and the weekly totals remained 188 and 378.15 paid hours. A picked-sheet test
+preserved positive hours on a sourced Sunday. Pytest reported **1016 passed,
+15 skipped**. Ruff, docs and a copied-EXE Reno smoke passed. The source workbook
+hash matched before and after installation.
+
+2026-12-16 Reno template: copied-executable smoke reproduced all eight columns
+and the seven February 22–28 dates and hours in the operator's example. Picker
+tests on copies of the named workbook saved seven rows for weeks 48 and 50, with
+blank Paid Hours on dates missing from the tab and total paid hours of 188 and
+378.15 respectively. Pytest reported **1015 passed, 15 skipped**. The separate
+local Reno sample comparison, Ruff and the documentation check passed.
+Installation preserved the hashes of all 14 neighboring files.
+
+2026-12-16 Reno hours review: an isolated drop of the named week 48 workbook
+with simulated approval at `C4` saved November 23–28 at 188 paid hours with
+22 holiday warnings, one approval warning and one missing-date warning.
+Simulated decline blocked publication. The source hash matched the failed run.
+Pytest reported **1015 passed, 15 skipped**. Ruff and the documentation check
+passed. A copied standalone build also verified strict holiday-zero publication
+and unattended numeric-note rejection against synthetic workbooks. The full
+standalone smoke suite passed for all 12 profiles before the operator EXE was
+replaced. The three inputs beside the EXE retained their hashes.
 
 2026-12-16 Farmingdale integration: the active branch was fast-forwarded to
 `origin/farmingdale` at `bdb0741`. The working tree combines the new open-orders

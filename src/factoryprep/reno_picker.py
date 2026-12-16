@@ -9,6 +9,7 @@ from .detect import filename_rule
 from .drop_paths import create_drop_folder
 from .interactive import CancelRun, ResolvedInput
 from .models import RunReport
+from .pipelines.reno import RenoHoursSuggestion
 from .reno_sheet import RenoSheetOption, recent_reno_sheets
 from .safety import file_hash, write_json
 
@@ -48,7 +49,7 @@ def choose_sheet(source_name: str, options: list[RenoSheetOption]) -> RenoSheetO
         else:
             detail = f"Dates present: {', '.join(map(str, option.dates))}"
             if option.missing:
-                detail += f"\nMissing: {', '.join(option.missing)}"
+                detail += f"\nMissing source dates: {', '.join(option.missing)}"
         ttk.Label(content, text=detail, wraplength=480, justify="left").grid(
             padx=(23, 0), pady=(1, 12), sticky="w")
 
@@ -70,6 +71,29 @@ def choose_sheet(source_name: str, options: list[RenoSheetOption]) -> RenoSheetO
     if result is None:
         raise CancelRun("Reno worksheet selection cancelled")
     return result
+
+
+def confirm_hours(suggestion: RenoHoursSuggestion) -> bool:
+    import tkinter as tk
+    from tkinter import messagebox
+
+    try:
+        window = tk.Tk()
+    except tk.TclError as exc:
+        raise ValueError(f"Could not open the Reno hours review: {exc}") from exc
+    try:
+        window.withdraw()
+        window.attributes("-topmost", True)
+        return messagebox.askyesno(
+            "FactoryPrep - Review Reno hours",
+            f"{suggestion.sheet.strip()} | Cell {suggestion.cell}\n"
+            f"Source text: {suggestion.text!r}\n\n"
+            f"Use {suggestion.hours:g} hours for this preparation?\n\n"
+            "Choose No to correct the source workbook manually.",
+            parent=window, default=messagebox.NO,
+        )
+    finally:
+        window.destroy()
 
 
 def resolve_picked_reno(source: Path, profile: str, config_dir: Path | None, sheet: str | None,

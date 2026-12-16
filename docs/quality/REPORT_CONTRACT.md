@@ -98,6 +98,24 @@ The Reno desktop picker records the exact worksheet, dated source columns,
 `missing_week_dates`, and auxiliary `unmapped_edge_cells`. Its quality policy
 lists `MISSING_WEEK_DATES` among `nonblocking_warning_codes`. The warning remains
 in the warning count and issue list even when output is prepared.
+`rows_out` counts the seven Sunday–Saturday template rows. Dates without source
+columns appear in `missing_week_dates`. The defaulted Sunday has zero Paid Hours
+and its date appears in `defaulted_sunday_paid_hours_date`. That field is null
+when the default does not apply. Other missing dates have unresolved Paid Hours
+and block publication.
+`source_days` and `daily_observations` contain only dates mapped to source columns.
+
+`reno_output_gate` records `PASS` or `FAILED` for the assembled rows. A failure
+adds a blocking issue for the exact template order (`RENO_OUTPUT_COLUMNS`),
+Sunday–Saturday date sequence (`RENO_OUTPUT_WEEK`), or an invalid identifier or
+hours value (`RENO_OUTPUT_VALUE`). Reports for earlier source failures may have
+no assembled output to check.
+
+Reno lists `RENO_HOLIDAY_HOURS` as non-blocking when its holiday pattern is
+configured. The desktop review also allows `RENO_HOURS_CONFIRMED`. Each issue
+includes the Excel cell in its message, original cell text, counted hours,
+worksheet row and date. A numeric suggestion without approval retains
+`INVALID_TIMECARD_HOURS` and blocks publication.
 
 Reno multi-sheet source_sheet joins selected sheet names; input_resolution.sheet
 is null for combined selection, with sheets listing actual selected names. Each

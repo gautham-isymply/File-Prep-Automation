@@ -6,12 +6,12 @@ from pathlib import Path
 
 import typer
 
+from . import reno_picker
 from .automatic import resolve_automatic
 from .drop_paths import create_drop_folder
 from .engine import format_report, run
 from .fagl_drop import fagl_group, prepare_fagl_drop
 from .interactive import CancelRun, ResolvedInput, SkipFile, resolve_input, show_summary
-from .reno_picker import resolve_picked_reno
 from .terminal import panel, preparing
 
 
@@ -44,7 +44,7 @@ def _results_folder(source: Path, request: ResolvedInput, run_date: date) -> Pat
 
 
 def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, overrides,
-                       run_date, reno_picker) -> int:
+                       run_date, use_reno_picker) -> int:
     succeeded = 0
     monthly_groups = set()
     for index, item in enumerate(files, 1):
@@ -66,8 +66,8 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                     raise ValueError("FAGL quality gate failed; see the causes above and JSON report")
                 succeeded += 1
                 continue
-            selected = (resolve_picked_reno(source, profile, config_dir, sheet, week_ending,
-                                            overrides, run_date) if reno_picker else None)
+            selected = (reno_picker.resolve_picked_reno(source, profile, config_dir, sheet, week_ending,
+                                                        overrides, run_date) if use_reno_picker else None)
             requests = ([selected] if selected else
                         resolve_automatic(source, profile, config_dir, sheet, week_ending, overrides))
             for request in requests:
@@ -88,6 +88,7 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                         sheet=request.sheet, week_ending=request.week_ending, strict=strict,
                         overrides=request.overrides, input_resolution=request.provenance,
                         reno_picked=selected is not None,
+                        reno_hours_review=reno_picker.confirm_hours if selected is not None else None,
                     )
                 typer.echo(format_report(result, concise=True))
                 typer.echo(f"Quality report: {target.with_name(target.stem + '_quality.json')}")

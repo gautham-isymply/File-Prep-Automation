@@ -11,7 +11,16 @@ from .detect import detect_profile
 from .io import read_book, read_reference_columns, write_prepared
 from .models import Context, Prepared, RunReport
 from .pipelines.jz import prepare_jz, prepare_raw_jz, prepare_weekly_jz
-from .pipelines.reno import MissingWeekDates, choose_reno_sheet, prepare_reno, prepare_reno_calendar
+from .pipelines.reno import (
+    CONFIRMED_HOURS,
+    HOLIDAY_HOURS,
+    MissingWeekDates,
+    ReviewRenoHours,
+    choose_reno_sheet,
+    prepare_reno,
+    prepare_reno_calendar,
+    validate_reno_output,
+)
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
 from .reno_sheet import MISSING_PICKED_DATES, prepare_picked_reno
 from .safety import file_hash, publish, same_path, temporary_path, write_json
@@ -24,7 +33,8 @@ def run(profile: str, source: Path, output: Path | None = None,
         overrides: Path | None = None, strict: bool = True,
         validate_only: bool = False, report_path: Path | None = None,
         overwrite: bool = False, protected_paths: list[Path] | None = None,
-        input_resolution: dict | None = None, *, reno_picked: bool = False) -> RunReport:
+        input_resolution: dict | None = None, *, reno_picked: bool = False,
+        reno_hours_review: ReviewRenoHours | None = None) -> RunReport:
     if any(type(flag) is not bool for flag in (strict, validate_only, overwrite)):
         raise ValueError("strict, validate_only and overwrite must be booleans")
     if week_ending is not None and type(week_ending) is not date:
@@ -37,6 +47,8 @@ def run(profile: str, source: Path, output: Path | None = None,
         raise ValueError("FAGL requires prepare-fagl with a three-company manifest")
     if reno_picked and (profile != "reno" or sheet is None or week_ending is None):
         raise ValueError("A Reno picker run requires a Reno sheet and week ending")
+    if reno_hours_review is not None and not reno_picked:
+        raise ValueError("Reviewing Reno hours requires the desktop sheet picker")
     if sheet is None:
         sheet = spec.get("source_sheet")
     fmt = spec.get("output", {}).get("format", "xlsx")
@@ -104,7 +116,7 @@ def run(profile: str, source: Path, output: Path | None = None,
                        "Excel linked/Power Query data is NOT refreshed by this program; "
                        "supply an already refreshed export")
         if reno_picked:
-            prepared = prepare_picked_reno(source, ctx, result)
+            prepared = prepare_picked_reno(source, ctx, result, reno_hours_review)
         elif spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":
             prepared = prepare_raw_jz(book.sheets, ctx, result)
         elif use_weekly:
@@ -133,6 +145,10 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.diagnostics["input_resolution"] = resolution
         result.diagnostics["quality_policy"] = {"warnings_block": strict}
         nonblocking_warnings = {MISSING_PICKED_DATES} if reno_picked else set()
+        if spec.get("processor") == "reno" and spec.get("timecard", {}).get("holiday_pattern"):
+            nonblocking_warnings.add(HOLIDAY_HOURS)
+        if reno_hours_review is not None:
+            nonblocking_warnings.add(CONFIRMED_HOURS)
         if nonblocking_warnings:
             result.diagnostics["quality_policy"]["nonblocking_warning_codes"] = sorted(nonblocking_warnings)
         result.diagnostics["source_sha256"] = source_hash
@@ -149,6 +165,8 @@ def run(profile: str, source: Path, output: Path | None = None,
                 allow_duplicates=bool(spec.get("columns", {}).get("allow_duplicate_headers", False)),
             )
             result.columns_out = prepared.columns
+        if spec.get("processor") == "reno":
+            validate_reno_output(prepared, ctx, result)
         # A report containing nonfinite totals is not usable evidence. Check before publication.
         try:
             json.dumps(result.as_dict(), default=str, allow_nan=False)
@@ -225,12 +243,13 @@ def format_report(r: RunReport, *, concise: bool = False) -> str:
         issues += [i for i in r.issues if i.code in {
             "APPROVED_CORRECTION", "WARNINGS_ALLOWED", "EXTERNAL_REFRESH_ATTESTED"}]
         limit = 8
-    for issue in issues[:limit]:
+    displayed = issues[:limit] + [i for i in issues[limit:] if i.code in {HOLIDAY_HOURS, CONFIRMED_HOURS}]
+    for issue in displayed:
         location = f" (row {issue.row}, {issue.column})" if issue.row else (
             f" ({issue.column})" if issue.column else "")
         lines.append(f"  {issue.severity}: {issue.code}{location}: {issue.message}")
-    if len(issues) > limit:
-        lines.append(f"  ... {len(issues) - limit} further issues in JSON report")
+    if len(issues) > len(displayed):
+        lines.append(f"  ... {len(issues) - len(displayed)} further issues in JSON report")
     if concise:
         count = sum(i.severity == "INFO" for i in r.issues)
         if count:
