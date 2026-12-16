@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-14. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-16. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -17,7 +17,7 @@ Historical checkpoints and exact commands remain in the append-only
   open orders with positional duplicate passthrough and opt-in `2xx` year-typo
   audit warnings), Reno timecards, JZ category/weekly extraction, and monthly
   FAGL consolidation. See the [process index](../processes/index.md) and
-  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md) for exact
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -37,8 +37,8 @@ Historical checkpoints and exact commands remain in the append-only
   checks are blank/UNAVAILABLE; unconfirmed or unscoped values are PROVISIONAL.
   These are generated snapshots; regenerate after detail edits. See
   [EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md).
-- Default prepare/drop never ask for processing inputs. Twelve mirrored
-  automation policies resolve sheets, periods and correction/evidence locations;
+- Scripted prepare/drop use twelve mirrored automation policies to resolve
+  sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
   the packaged user-designated corrections file; CBG runs configured companions;
   JZ uses its reviewed calendar or mapped raw week cell; Farmingdale uses
@@ -46,29 +46,33 @@ Historical checkpoints and exact commands remain in the append-only
   FAGL month remain explicit contracts. The known November source set has an
   exact three-hash embedded month binding; unknown exports cannot reuse it.
   Rich logs prioritize causes; the first failed automatic job stops later work.
-  Guided operation remains explicit --interactive only. See
+  Explorer drops of recognized Reno Excel files open the three-sheet picker.
+  Other guided operation uses explicit `--interactive`. See
   [readiness audit](../quality/DROP_READINESS.md) and
   [EP-0016](../exec-plans/completed/EP-0016-prompt-free-drops.md).
 - Native cached XLS values/types/formats are read-only via xlrd; damaged inputs
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Verified release: `dist/singlefile/factoryprep.exe`, 18,656,836 bytes (SHA-256
-  `1C15DD8FF2104975AC8D96551000FDC3E77F05EA630FD73C92A5F166B4BB2A71`), rebuilt
-  2026-12-14 on `farmingdale` (with `main` merged in). Standard build produces
-  only this EXE with all 12 profiles and approved corrections embedded,
-  exporting no config folder. Default runtime ignores adjacent YAML; intentional
-  overrides require explicit CLI options. Copied-EXE smoke passes all 12
-  profiles including Farmingdale positional CSV drops (`cp1252` and UTF-8),
-  `DATE_TYPO_CORRECTED` strict/`--allow-warnings` gating, embedded corrections,
-  ignored adjacent config, explicit overrides, native XLS, FAGL grouping and
-  existing routes. Earlier PTY/Explorer/new-console evidence remains historical;
-  desktop acceptance and source/destination certification stay open. See
-  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md) and
-  [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md).
+- Operator build: `dist/singlefile/factoryprep.exe`, 21,099,960 bytes, built
+  2026-12-14 with the Reno worksheet picker. SHA-256
+  `ba6c0cdb3bf8edd4c5133d07c8e8a6d1268a79c6af22a8a1e5855c2194544e8b`.
+  The operator will verify the Explorer action on the named workbook under
+  [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
+  source embeds all twelve profiles and the approved corrections. Default runtime
+  ignores adjacent YAML; intentional overrides require explicit CLI options.
+  Source and destination certification stays open. See
+  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md).
+- Drops allocate a fresh folder under `factoryprep/<profile>` beside the source.
+  Folder names include the local run date and the resolved week ending, month
+  or rolling source span. Farmingdale uses `Unscoped`. See
+  [EP-0020](../exec-plans/completed/EP-0020-drop-results-folders.md).
 - Reno now assembles the latest complete Sunday-Saturday week from unique actual
   date columns across sheets, using contiguous header interpretation and unique
-  decimal dot/comma parsing. Taiwan uses the user-confirmed rolling source span
+  decimal dot/comma parsing in unattended runs. A chosen desktop tab uses only
+  the dates present and warns about missing dates without blocking output.
+  The picked route reads sparse XLSX cells and preserves original coordinates.
+  Taiwan uses the user-confirmed rolling source span
   with Sundays excluded from required dates. No source dates/hours are invented.
   See [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md).
 
@@ -91,6 +95,38 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-16 Farmingdale integration: the active branch was fast-forwarded to
+`origin/farmingdale` at `bdb0741`. The working tree combines the new open-orders
+profile with the Reno worksheet picker and profile-specific drop folders.
+The full pytest run recorded **1006 passed, 15 skipped**. Ruff and the
+documentation check passed, including all 12 profile mirrors. The integrated
+build passed the standalone smoke suite for all 12 profiles. The executable is
+`dist/farmingdale-integrated/factoryprep.exe`, 21,106,222 bytes, SHA-256
+`e785376f0d8483ea1a8f9c581aa543691cbeeb5b418e2cca165fbb3651007430`.
+A copied-binary Farmingdale drop verified Windows-1252, positional headers,
+normalized dates, `Unscoped` results and both warning outcomes with the source
+unchanged. Receiving schema acceptance remains open under
+[EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md).
+
+2026-12-14 Reno picker build: **968 passed, 14 skipped**. Ruff, the documentation
+check and the copied standalone EXE smoke suite passed. The installed single-file
+EXE advertises `drop --reno-picker`. Source-level validation of the named Reno
+workbook's week 50 found December 7–11, 378.15 paid hours, and a single warning
+for December 6 and 12. Explorer verification of the rebuilt EXE is pending the
+operator's test.
+
+2026-12-14 drop layout release: **973 passed, 3 skipped** with the real-sample
+audit enabled. Ruff, docs/profile mirrors and standalone smoke passed. A copied
+EXE reran ten inputs and generated eight prepared files. The CCB mismatch again
+blocked publication and its report went into the CCB week folder. The rerun
+preserved all ten source hashes and 18 prior result files. Verified nine folder
+names and 253,027 saved cells. Release SHA-256
+`274623b0cdc4cbad1c8bb124b6963fee32a5eea1a870ce9cc05465a249ba6ccd`.
+Evidence is in `data/reports/drop_layout_20261214/final/`.
+The documentation follow-up verified the [PowerShell lookup](../OPERATIONS.md#find-drop-results)
+against two saved runs. Its fresh pytest run recorded **973 passed, 3 skipped**,
+and the standalone smoke, documentation and Ruff checks passed again.
 
 2026-12-14 [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md): after the fixes,
 reran the current CLI on the same seven inputs from `data/file`. Original and
@@ -214,12 +250,12 @@ Guided-drop engineering is ready under
 [EP-0014](../exec-plans/active/EP-0014-interactive-file-drop.md). The ten-file
 collection now includes CBG Core/SSI, CCB, GBR, JZ, Reno, Taiwan and all three FAGL
 exports. SGP XLS now passes with active-hour period inference; real Dayforce twins are still
-absent. CBG/CCB/Reno selection is now configured, with no default questions.
+absent. CBG and CCB use configured selection. Reno has a desktop sheet picker.
 TD-028 tracks actual source/calendar blockers; TD-025's stale-build issue is
 closed for the singlefile/ release. TD-027 retains naming/desktop acceptance limits.
 
 1. [EP-0001](../exec-plans/active/EP-0001-source-contract-certification.md): obtain
-   approved sanitized fixtures and receiving contracts across all eleven profiles.
+   approved sanitized fixtures and receiving contracts across all twelve profiles.
    Use existing JZ/FAGL comparisons rather than reopening resolved sample semantics.
 2. [EP-0011](../exec-plans/active/EP-0011-fagl-workbook-preparation.md): M1–M4 done;
    M5 operational/sanitized-fixture acceptance remains open. No BW work is planned.

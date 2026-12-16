@@ -4,6 +4,7 @@ A decision is not a work ticket. Keep historical accepted decisions immutable; a
 
 | ADR | Decision |
 |---|---|
+| [ADR-0015](ADR-0015-reno-picked-sheet.md) | Desktop picker and partial date coverage on the operator-selected Reno sheet |
 | [ADR-0014](ADR-0014-reno-and-taiwan-calendars.md) | Reno uniquely dated cross-sheet weeks and dual decimal evidence; user-confirmed rolling Taiwan calendar |
 | [ADR-0013](ADR-0013-evidenced-source-policies.md) | Conditional inactive-row/footer rules, approved Core scope, reviewed JZ route and exact-source FAGL month |
 | [ADR-0012](ADR-0012-embedded-default-distribution.md) | Single EXE with embedded profiles/corrections; adjacent YAML ignored unless explicitly selected |

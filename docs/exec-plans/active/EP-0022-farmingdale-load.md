@@ -1,7 +1,7 @@
-# EP-0020 — Farmingdale open-orders load (`farmingdale`)
+# EP-0022 — Farmingdale open-orders load (`farmingdale`)
 
 **State:** active; synthetic + standalone EXE tests pass; real-destination signoff open  
-**Updated:** 2026-12-14  
+**Updated:** 2026-12-16\
 **Linked debt:** TD-001  
 **Owner:** unassigned
 
@@ -37,6 +37,7 @@ FactoryPrep 0.1.0 with 11 existing profiles on `main` (`sgp`, `gbr`, `cbg_core`,
 - [x] M2 — implement opt-in `allow_duplicate_headers` positional output and `fix_3digit_year_2xx` date typo warning/correction; add mirrored `farmingdale.yaml`.
 - [x] M3 — add unit, matrix, and reference-CSV tests; update runbooks, profile contract, state, and execution log; run full test, docs, and lint checks.
 - [x] M4 — merge `main` into `farmingdale`, add `automation`/`detection` policy (`period: {strategy: none}`), renumber ExecPlan from `EP-0011` to `EP-0020`, expand `scripts/smoke_exe.py`, and rebuild/verify standalone `factoryprep.exe`.
+- [x] M5 — integrate Farmingdale with the Reno picker and profile-specific drop results folders.
 
 ## Step-by-step design
 
@@ -61,11 +62,13 @@ FactoryPrep 0.1.0 with 11 existing profiles on `main` (`sgp`, `gbr`, `cbg_core`,
 - 2026-12-03: Plan authored after inspecting user screenshots, 48-column CSV snippet, and existing tabular/IO modules.
 - 2026-12-03: Implemented `Prepared.positional_rows`, `columns.allow_duplicate_headers`, `dates[].fix_3digit_year_2xx`, mirrored `farmingdale.yaml`, `docs/processes/farmingdale.md`, and `tests/test_farmingdale.py`. Full test suite: `607 passed, 3 skipped in 18.56s`; Ruff: PASS; `scripts/check_docs.py`: PASS (62 Markdown files / 11 profiles); sample 8-row reference CSV CLI run: `PREPARED` (47 columns, `Profit Center` removed, positional `Description` x2 and `Status`/`STATUS` preserved). Real destination template acceptance remains open under TD-001.
 - 2026-12-14: Merged `main` into `farmingdale`, adapted config keys/automation/default-strict tests, renumbered plan to `EP-0020`, rebuilt `dist/singlefile/factoryprep.exe`, and verified with full pytest, docs, Ruff, and expanded standalone EXE smoke suite.
+- 2026-12-16: Integrated `bdb0741` and verified Farmingdale CLI drops under `factoryprep/farmingdale/*_Unscoped_*`. Pytest **1006 passed, 15 skipped**. Documentation, Ruff, and the standalone smoke suite against `dist/farmingdale-integrated/factoryprep.exe` passed.
 
 ## Decisions
 
 - 2026-12-03: Opt-in `columns.allow_duplicate_headers` and `dates[].fix_3digit_year_2xx` keep all existing profiles' strict duplicate-header and 4-digit/2-digit date rules untouched.
 - 2026-12-14: Configured `automation.period: {strategy: none}` (open-orders export has no weekly reporting window) and retained `DATE_TYPO_CORRECTED` as a default-blocking `WARNING` (requiring `--allow-warnings` to publish typo-repaired exports).
+- 2026-12-16: Renumbered Farmingdale to EP-0022 because the completed drop-folder plan already used EP-0020.
 
 ## Risks / rollback
 

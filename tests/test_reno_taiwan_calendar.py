@@ -123,7 +123,7 @@ def test_taiwan_rolling_export_skips_required_sunday_but_retains_observed_sunday
     before = source.read_bytes()
     result = CliRunner().invoke(app, ["drop", str(source)])
     assert result.exit_code == 0, result.output
-    report = json.loads(next(tmp_path.glob("factoryprep-*/*_quality.json")).read_text())
+    report = json.loads(next(tmp_path.glob("factoryprep/taiwan/*/*_quality.json")).read_text())
     assert report["rows_out"] == 8
     assert report["diagnostics"]["input_resolution"]["week_ending"] is None
     assert report["diagnostics"]["date_continuity"] == {

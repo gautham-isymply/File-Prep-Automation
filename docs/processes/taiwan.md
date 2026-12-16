@@ -50,7 +50,9 @@ Drag the CSV onto the EXE; no week/sheet/correction questions.
 uv run factoryprep drop SOURCE.csv
 ```
 
-Prepared CSV and JSON appear in a fresh source-adjacent factoryprep folder.
+Prepared CSV and JSON appear in `factoryprep\taiwan` beside the source. The
+run folder shows the local run date and the source date span, or the explicitly
+requested week ending.
 Errors/warnings block publication by default. See [quality gates](../design-docs/QUALITY_GATES.md),
 [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md) and
 [debt](../exec-plans/tech-debt-tracker.md).

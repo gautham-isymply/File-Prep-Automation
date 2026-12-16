@@ -2,7 +2,8 @@
 
 **Manual evidence:** FactoryInsights_MANUAL_LOAD_Process.docx, pp26-28.  
 **Config:** [editable YAML](../../config/profiles/reno.yaml), identical to embedded YAML.  
-**Code:** [pipeline](../../src/factoryprep/pipelines/reno.py); [calendar tests](../../tests/test_reno_taiwan_calendar.py).  
+**Code:** [pipeline](../../src/factoryprep/pipelines/reno.py), [selected sheet](../../src/factoryprep/reno_sheet.py), [calendar tests](../../tests/test_reno_taiwan_calendar.py), and [picker tests](../../tests/test_reno_picker.py).
+
 **Status:** implemented; actual sample validation passes. No production/destination certification or BW integration.
 
 ## Manual facts
@@ -39,6 +40,26 @@ ambiguous Total-column checks remain. Employee Total is compared only when its
 entire source date window equals the selected days. Custom single-sheet DMY/MDY
 contracts remain supported with combine_sheets disabled and compatible automation.
 
+## Operator-selected desktop contract (2026-12-14)
+
+An Explorer drop of a configured Reno XLSX/XLSM opens a picker. Tab names in
+`YYYY wk NN` form rank by their labeled year and week. The three newest options
+show each actual date and any missing date in the labeled Sunday–Saturday week.
+The user chooses one exact tab. A tab with an ambiguous native or text date,
+weekday label, or week mapping is unavailable. Cancel closes the picker without
+preparing the workbook.
+
+The selected route reads explicit cells and preserves worksheet coordinates.
+Daily values come from the chosen sheet's named employee rows and mapped date
+columns. A blank-name `Total` footer with no other dated value is audited. Distant
+auxiliary cells at the sheet limits are recorded when they are outside the timecard
+mapping. Only source dates produce output rows. `MISSING_WEEK_DATES` is a visible,
+non-blocking quality warning on this route. Other warnings and errors retain their
+configured gates. The selected sheet, missing dates, and per-date observations
+are recorded in JSON. A weekday column without a date also disables the employee
+Total comparison because its scope may include undated hours. Unattended CLI
+drops use the complete-calendar contract above.
+
 ## Actual evidence and remaining acceptance
 
 The collected workbook has actual Aug15-21 dates on `2026  wk34` and Aug22-28 on
@@ -49,21 +70,23 @@ Older malformed native headers remain unchanged. No filename year/date is assert
 See [readiness](../quality/DROP_READINESS.md) for final EXE evidence.
 
 Reports record source SHA-256, selected source sheets, dates, columns, header rows,
-observation counts, row audit and omitted layouts. Output is seven rows on Reno,
-with real Excel dates. Important resolution/result/failure logs remain clean.
+observation counts and row audit. Both routes output real Excel dates on `Reno`.
 
 Destination type/order approval, sanitized fixtures and wider real-layout/status
 acceptance remain TD-001/018. Do not generalize one sample into certification.
 
 ## Running
 
-Drag the workbook onto the EXE; no source-sheet/week/correction questions.
+Drag the workbook onto the EXE and choose a sheet, or open the same picker with
+`uv run factoryprep drop SOURCE.xlsx --reno-picker` on the desktop.
 
 ```powershell
 uv run factoryprep drop SOURCE.xlsx
 ```
 
-Prepared output and JSON appear in a fresh source-adjacent factoryprep folder.
-Errors/warnings block publication by default. See [quality gates](../design-docs/QUALITY_GATES.md),
-[ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md) and
+Prepared output and JSON appear in `factoryprep\reno` beside the source, under
+a fresh folder labeled with the run date and selected week ending.
+See [quality gates](../design-docs/QUALITY_GATES.md),
+[ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md),
+[ADR-0015](../decisions/ADR-0015-reno-picked-sheet.md) and
 [debt](../exec-plans/tech-debt-tracker.md).

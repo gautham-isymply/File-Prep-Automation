@@ -41,8 +41,11 @@ uv run factoryprep prepare --profile farmingdale --input SOURCE.csv --output far
 
 Inspect `farmingdale_quality.json` for `issues` (including any `DATE_TYPO_CORRECTED` warnings), `status`, and row counts; **do not** use stale output from a failed run. `--strict` (default) treats all warnings as blocking; pass `--allow-warnings` when permitting audited `DATE_TYPO_CORRECTED` fixes.
 
+A file drop saves the result and quality report beside the source under
+`factoryprep/farmingdale/<run-date>_Unscoped_<run-id>/`.
+
 ## Automated regression evidence
 
-Covered by `tests/test_farmingdale.py`, `tests/test_validation_matrix.py`, and `scripts/smoke_exe.py` (see [EP-0020](../exec-plans/active/EP-0020-farmingdale-load.md)). Real destination acceptance remains open under TD-001.
+Covered by `tests/test_farmingdale.py`, `tests/test_validation_matrix.py`, and `scripts/smoke_exe.py` (see [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md)). Real destination acceptance remains open under TD-001.
 
 **Tracked debt:** TD-001. See [debt tracker](../exec-plans/tech-debt-tracker.md), [test strategy](../quality/TEST_STRATEGY.md).

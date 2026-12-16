@@ -240,8 +240,8 @@ The week-ending date is needed to calculate this week's totals.
 Enter Saturday's date (YYYY-MM-DD), or type skip/cancel: 2026-12-05
 
 Preparing...
-Prepared: C:\Exports\factoryprep-...\SGP_attendance_sgp_prepared.xlsx
-Quality report: C:\Exports\factoryprep-...\SGP_attendance_sgp_prepared_quality.json
+Prepared: C:\Exports\factoryprep\sgp\2026-12-14_WE-2026-12-05_<run-id>\SGP_attendance_sgp_prepared.xlsx
+Quality report: C:\Exports\factoryprep\sgp\2026-12-14_WE-2026-12-05_<run-id>\SGP_attendance_sgp_prepared_quality.json
 Press Enter to close...
 ```
 

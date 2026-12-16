@@ -194,7 +194,7 @@ def test_farmingdale_automatic_drop_works_prompt_free_and_blocks_typos_until_all
     ok = runner.invoke(app, ["drop", str(clean)])
     assert ok.exit_code == 0, ok.output
     assert "week ending: not required (config_none)" in ok.output
-    prepared_csv = next(tmp_path.glob("factoryprep-*/*_farmingdale_prepared.csv"))
+    prepared_csv = next(tmp_path.glob("factoryprep/farmingdale/*_Unscoped_*/*_farmingdale_prepared.csv"))
     with prepared_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         out_rows = list(csv.reader(handle))
     assert len(out_rows[0]) == 47
@@ -225,7 +225,7 @@ def test_farmingdale_reads_cp1252_far_dailyopenorders_csv_with_endash(tmp_path):
 
     result = runner.invoke(app, ["drop", str(src)])
     assert result.exit_code == 0, result.output
-    prepared_csv = next(tmp_path.glob("factoryprep-*/*_farmingdale_prepared.csv"))
+    prepared_csv = next(tmp_path.glob("factoryprep/farmingdale/*_Unscoped_*/*_farmingdale_prepared.csv"))
     with prepared_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         out_rows = list(csv.reader(handle))
     assert out_rows[1][5] == "Acme \u2013 North"

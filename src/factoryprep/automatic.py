@@ -74,6 +74,17 @@ def _week(day: date) -> date:
     return day + timedelta(days=(5 - day.weekday()) % 7)
 
 
+def _rolling_span(sheet: RawSheet, spec: dict, week: date | None) -> tuple[date, date] | None:
+    if week is not None or spec.get("date_continuity", {}).get("scope") != "source_span":
+        return None
+    try:
+        dates = _source_dates(sheet, spec, spec["date_continuity_column"])
+    except ValueError:
+        # Missing or invalid dates still reach the engine and its quality report.
+        return None
+    return min(dates), max(dates)
+
+
 def _reno_end(sheet: RawSheet, spec: dict) -> date:
     rows = [_dates_in_row(row, spec.get("timecard", {}).get("date_input", "DMY"))
             for row in sheet.rows[:15]]
@@ -257,7 +268,8 @@ def resolve_automatic(source: Path, profile: str = "auto", config_dir: Path | No
             provenance["sheets"] = selected_sheets
         if digest:
             provenance["overrides_sha256"] = digest
-        jobs.append(ResolvedInput(name, resolved_sheet, week, asset, spec, provenance))
+        jobs.append(ResolvedInput(name, resolved_sheet, week, asset, spec, provenance,
+                                  source_span=_rolling_span(raw, spec, week)))
     if file_hash(source) != detection.source_sha256:
         raise ValueError("Source changed during automatic resolution; retry with a stable export")
     return jobs

@@ -50,7 +50,7 @@ uv run pytest -q
 
 Once a run establishes a safe report context, a `*_quality.json` report is generated next to the expected output, including handled preparation failures. Configuration, detection, manifest or unsafe-path failures can occur before a report is written. ERRORs and WARNINGs block output by default. An explicit `--allow-warnings` permits a reviewed candidate and records `WARNINGS_ALLOWED`; ERRORs always block. Existing outputs require `--overwrite`. Exit status `2` represents a validation/preparation failure.
 
-Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending`; monthly source rows remain in the candidate. Dayforce requires hash-bound refresh evidence using `--overrides`. Reno assembles the latest complete Sunday-Saturday week from uniquely dated columns, including adjacent source sheets, and rejects unresolved blank/status cells. Taiwan validates its confirmed rolling production span with Sundays excluded, retaining all observed rows. See [correction contracts](docs/OPERATIONS.md#manual-correction-contracts-2026-11-26) and [implementation plan](docs/exec-plans/active/EP-0007-manual-parsing-corrections.md).
+Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending`; monthly source rows remain in the candidate. Dayforce requires hash-bound refresh evidence using `--overrides`. Reno's unattended mode assembles the latest complete Sunday–Saturday week. An Explorer drop opens the three-sheet picker and uses the chosen sheet's actual dates. Taiwan validates its confirmed rolling production span with Sundays excluded, retaining all observed rows. See [correction contracts](docs/OPERATIONS.md#manual-correction-contracts-2026-11-26) and the [Reno runbook](docs/processes/reno.md).
 
 ## Workflow inventory
 
@@ -61,7 +61,7 @@ Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending
 | `cbg_core` | CBG Starline Core2 | Skip preamble/total rows; `Pay Rate` numeric; sheet `Core` | 12–13 |
 | `cbg_starline` | CBG Starline SSI | `W/E Date` normalization; delete `Shift`; numeric `BRD` | 13–16 |
 | `ccb` | CCB hours workbook | Numeric Reg/OT/Total; delete `Notes`; flag manual 65.8 example | 20–22 |
-| `reno` | Reno (3601) weekly employee timecards | Sum each Sunday–Saturday day's hours; seven daily template rows | 26–27 |
+| `reno` | Reno (3601) weekly employee timecards | Sum hours per date using the selected worksheet or the unattended complete week | 26–27 |
 | `jz` | Received 2026 weekly matrix, normalized staging or approved cell mapping | Five BUSWAY/COP/FIB/RAC/DAT rows; direct Paid and separate OT; template-based Sunday | 29–30; supplied 2026 template |
 | `dayforce_ccb` | Dayforce CCB export | Remove `3600172100 > Receiving Farmingdale`; audit category totals | 32–35 |
 | `dayforce_non_ccb` | Dayforce non-CCB export | Validate fields and compute Reg / OT totals by location + cost center | 32–35 |
@@ -92,7 +92,7 @@ factoryprep reconcile --group us|cbg --component A.json --component B.json --out
 
 FAGL uses its dedicated manifest command or an automatic drop adapter that groups configured company siblings and requires an explicit configured reporting month. Generic single-file prepare and batch do not consolidate it.
 
-Default prepare/drop use strict profile automation with **no processing questions**. Filename patterns must agree with supported layouts; configured sheet and period rules resolve the run. CCB selects Temp, latest source week and its packaged corrections YAML. The CBG invoice group resolves both components; Dayforce requires its configured source-owner evidence sidecar. A failure stops subsequent files/jobs immediately with important causes first and detailed JSON logs. Explicit --interactive keeps the legacy guided flow. See the [all-profile readiness/config audit](docs/quality/DROP_READINESS.md) for what is inferred and which supplied files still fail source-quality checks.
+Scripted prepare/drop use strict profile automation. A recognized Reno Excel workbook dropped from Explorer opens the [worksheet picker](docs/processes/reno.md#operator-selected-desktop-contract-2026-12-14). Filename patterns must agree with supported layouts. CCB selects Temp, latest source week and its packaged corrections YAML. The CBG invoice group resolves both components, and Dayforce requires its configured source-owner evidence sidecar. A failure stops subsequent files/jobs immediately with important causes first and detailed JSON logs. Explicit `--interactive` opens the legacy guided flow. See the [all-profile readiness/config audit](docs/quality/DROP_READINESS.md) for what is inferred and which supplied files still fail source-quality checks.
 
 The output filename extension must match the profile (`.csv` for Taiwan, `.xlsx` for the other profiles). CSV uses UTF-8 with BOM for Excel compatibility. Source `xls` files must first be exported to a separate `xlsx` copy because `openpyxl` does not read legacy `.xls`. Excel formulas, macros, OData/PowerQuery connections, and linked source refreshes are **never executed** by this CLI.
 
@@ -155,8 +155,9 @@ Default profiles and automation assets are embedded so installed/wheel/standalon
 Build on Windows with `.\scripts\build_exe.ps1` (Python 3.11+ and uv required).
 Distribute `dist\singlefile\factoryprep.exe`; the receiving PC needs no Python installation.
 Run `factoryprep.exe --help` for CLI commands, or drag one or more source files
-onto the EXE in Explorer. Each drop creates a fresh results folder beside its
-source, using conservative profile detection. See the
+onto the EXE in Explorer. Each drop saves results beside its source under
+`factoryprep\<profile>\<run date>_WE-<week ending>_<run-id>` for weekly jobs.
+Monthly and rolling jobs show their actual reporting period. See the
 [Windows runbook](docs/OPERATIONS.md#windows-executable-and-drag-and-drop) for options,
 output locations and ambiguous-input handling. The build exports no YAML or config folder; updating embedded defaults requires rebuilding. Current build/check evidence
 is maintained in [current state](docs/progress/CURRENT_STATE.md). FAGL drops use

@@ -13,6 +13,7 @@ from .models import Context, Prepared, RunReport
 from .pipelines.jz import prepare_jz, prepare_raw_jz, prepare_weekly_jz
 from .pipelines.reno import MissingWeekDates, choose_reno_sheet, prepare_reno, prepare_reno_calendar
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
+from .reno_sheet import MISSING_PICKED_DATES, prepare_picked_reno
 from .safety import file_hash, publish, same_path, temporary_path, write_json
 from .validation import build_validation_sheet
 
@@ -23,7 +24,7 @@ def run(profile: str, source: Path, output: Path | None = None,
         overrides: Path | None = None, strict: bool = True,
         validate_only: bool = False, report_path: Path | None = None,
         overwrite: bool = False, protected_paths: list[Path] | None = None,
-        input_resolution: dict | None = None) -> RunReport:
+        input_resolution: dict | None = None, *, reno_picked: bool = False) -> RunReport:
     if any(type(flag) is not bool for flag in (strict, validate_only, overwrite)):
         raise ValueError("strict, validate_only and overwrite must be booleans")
     if week_ending is not None and type(week_ending) is not date:
@@ -34,6 +35,8 @@ def run(profile: str, source: Path, output: Path | None = None,
     spec = load_profile(profile, config_dir)
     if spec.get("processor") == "fagl":
         raise ValueError("FAGL requires prepare-fagl with a three-company manifest")
+    if reno_picked and (profile != "reno" or sheet is None or week_ending is None):
+        raise ValueError("A Reno picker run requires a Reno sheet and week ending")
     if sheet is None:
         sheet = spec.get("source_sheet")
     fmt = spec.get("output", {}).get("format", "xlsx")
@@ -76,7 +79,7 @@ def run(profile: str, source: Path, output: Path | None = None,
         if week_ending and week_ending.weekday() != 5:
             result.add("ERROR", "INVALID_WEEK_END", "Global week-ending must be a Saturday")
         source_hash = hashes[source]
-        book = read_book(source)
+        book = None if reno_picked else read_book(source)
         if file_hash(source) != source_hash:
             raise ValueError("Source changed while being read; retry with a stable export")
         refresh = ctx.overrides.get("source_evidence")
@@ -100,7 +103,9 @@ def run(profile: str, source: Path, output: Path | None = None,
                 result.add("ERROR", "EXTERNAL_REFRESH_NOT_PERFORMED",
                        "Excel linked/Power Query data is NOT refreshed by this program; "
                        "supply an already refreshed export")
-        if spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":
+        if reno_picked:
+            prepared = prepare_picked_reno(source, ctx, result)
+        elif spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":
             prepared = prepare_raw_jz(book.sheets, ctx, result)
         elif use_weekly:
             prepared = prepare_weekly_jz(book.sheets, ctx, result)
@@ -127,13 +132,14 @@ def run(profile: str, source: Path, output: Path | None = None,
         if resolution is not None:
             result.diagnostics["input_resolution"] = resolution
         result.diagnostics["quality_policy"] = {"warnings_block": strict}
+        nonblocking_warnings = {MISSING_PICKED_DATES} if reno_picked else set()
+        if nonblocking_warnings:
+            result.diagnostics["quality_policy"]["nonblocking_warning_codes"] = sorted(nonblocking_warnings)
         result.diagnostics["source_sha256"] = source_hash
         if spec.get("external_refresh"):
             result.diagnostics["refresh_evidence"] = refresh if refresh and refresh["sha256"].lower() == source_hash else None
         if not prepared.rows:
             result.add("ERROR", "EMPTY_OUTPUT", "No usable rows in prepared output")
-        if reference and prepared.columns:
-            expected = read_reference_columns(reference)
         if reference and prepared.columns:
             expected = read_reference_columns(reference)
             _validate_reference(
@@ -150,7 +156,9 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.diagnostics = {"quality_policy": {"warnings_block": strict},
                                   "source_sha256": source_hash}
             result.add("ERROR", "INVALID_DIAGNOSTICS", "Nonfinite diagnostic totals were discarded")
-        blocked = bool(result.errors or (strict and result.warnings))
+        blocked = bool(result.errors or (strict and any(
+            issue.severity == "WARNING" and issue.code not in nonblocking_warnings
+            for issue in result.issues)))
         if not blocked and not validate_only:
             tmp = temporary_path(target)
             extra_sheets = [build_validation_sheet(ctx, result)] if spec.get(
@@ -162,8 +170,7 @@ def run(profile: str, source: Path, output: Path | None = None,
         if not blocked and not validate_only:
             publish(tmp, target, overwrite)
             result.output_path = str(target)
-        result.status = "FAILED" if result.errors or (strict and result.warnings) else (
-            "VALIDATED" if validate_only else "PREPARED")
+        result.status = "FAILED" if blocked else ("VALIDATED" if validate_only else "PREPARED")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         result.add("ERROR", "MISSING_WEEK_DATES" if isinstance(exc, MissingWeekDates) else "PREPARATION_FAILURE", str(exc))
         result.status = "FAILED"

@@ -807,6 +807,55 @@ tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
   `uv run --offline --no-sync pytest -q` gave 960 passed and 14 skipped in
   96.61s. Documentation/profile-mirror checks and Ruff passed.
 
+### 2026-12-14 — profile and period folders for EXE drops
+
+- Automatic, guided and FAGL drops now place each candidate and quality report
+  under `factoryprep/<profile>/<local run date>_<period>_<run-id>` beside the
+  source. Weekly folders use the resolved Saturday. Rolling Taiwan uses its
+  available source span and FAGL uses the resolved reporting month.
+- Long nested paths exposed a Windows sharing violation during candidate rename.
+  The publication path now uses extended Windows names and a bounded retry for
+  sharing violations. Tests cover separate CBG folders, month and span labels,
+  same-day reruns, failure reports and long Windows paths with a transient lock.
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline --no-sync pytest -q` gave
+  973 passed and 3 skipped in 188.53s. `uv run --offline --no-sync python
+  scripts/check_docs.py` and `uv run --offline --no-sync ruff check src tests`
+  passed. The Windows build and copied standalone smoke passed.
+- Both builds processed the same ten staged inputs. The final run produced
+  eight outputs and the CCB report for the existing 0.54-hour
+  mismatch. Verified 253,027 saved cells, SGP reconciliation and all 415 Core
+  Pay Rate formats. All source hashes and 18 files from the prior run matched.
+  See `data/reports/drop_layout_20261214/final/folder_verification.json`.
+- Published the tested `dist/singlefile/factoryprep.exe` (18,085,291 bytes),
+  SHA-256 `274623b0cdc4cbad1c8bb124b6963fee32a5eea1a870ce9cc05465a249ba6ccd`.
+
+### 2026-12-14 — drop documentation and verification follow-up
+
+- Added [drop folder examples and a PowerShell lookup](../OPERATIONS.md#find-drop-results)
+  and linked them from the docs index, readiness audit and JSON report contract.
+  The lookup returned both saved SGP attempts for the example week, newest first.
+  Clarified which executable the earlier manual audit verified and documented
+  the commands for the opt-in sample suite and standalone smoke check.
+- `FACTORYPREP_MANUAL_SAMPLES=1` with `uv run --offline --no-sync pytest -q
+  --basetemp data/reports/drop_layout_20261214/docs-recheck` gave 973 passed and
+  3 skipped in 128.89s. Smoke against `dist/singlefile/factoryprep.exe`,
+  `uv run --offline --no-sync python scripts/check_docs.py` (82 Markdown files,
+  11 profiles) and `uv run --offline --no-sync ruff check src tests` passed.
+
+### 2026-12-14 — Reno worksheet picker handoff
+
+- Published `dist/singlefile/factoryprep.exe` with the three-sheet desktop picker.
+  SHA-256 `ba6c0cdb3bf8edd4c5133d07c8e8a6d1268a79c6af22a8a1e5855c2194544e8b`.
+  The compiled drop help advertises the picker. Removed the previous executable
+  after confirming its finished CCB run had saved its outputs.
+- `uv run --offline --no-sync pytest -q` returned 968 passed and 14 skipped in
+  151.82 seconds. Ruff, the docs check and `uv run --offline --no-sync python
+  scripts/smoke_exe.py dist/singlefile/factoryprep.exe` passed.
+- Source-level validation found five week-50 dates and 378.15 paid hours, with
+  missing December 6 and 12 reported as a warning. The named source workbook
+  retained its original SHA-256. The operator will perform the desktop drop
+  against the new build. [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md)
+
 ### 2026-12-14 — Farmingdale merge with main and standalone EXE compatibility
 
 - Merged `main` into `farmingdale` and adapted the Farmingdale integration to `main`'s automation, strict-warning, and single-EXE architecture.
@@ -817,3 +866,21 @@ tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
 - Built `dist/farmingdale-stage/factoryprep.exe` (18,656,919 bytes, SHA-256 `4b432bc446bf6de0b23a2385dc1741e37d99ac5108b25c180c23b5f520c37570`) via PyInstaller `--offline --no-sync` and ran `scripts/smoke_exe.py`: **PASS** (12 embedded profiles and Farmingdale positional CSV / typo gate). Replacing `dist/singlefile/factoryprep.exe` hit a host process file lock (`IOException`), so the verified binary remains in `dist/farmingdale-stage/factoryprep.exe`.
 - Follow-up after testing `FAR-DailyOpenOrders (65).csv` drag-and-drop (`UnicodeDecodeError` at byte `0x96`): added `_read_delimited_text` in `src/factoryprep/io.py` (UTF-16 BOM, `utf-8-sig`, then `cp1252` fallback; invalid bytes still fail with `SourceError`), added `'far dailyopenorders(?: .+)?'` to `detection.filename_patterns` in both `farmingdale.yaml` copies, and added regression tests in `tests/test_farmingdale.py` and `scripts/smoke_exe.py`.
 - Rebuilt `dist/singlefile/factoryprep.exe` (`18,656,836` bytes, SHA-256 `1C15DD8FF2104975AC8D96551000FDC3E77F05EA630FD73C92A5F166B4BB2A71`) directly via PyInstaller and passed `scripts/smoke_exe.py dist/singlefile/factoryprep.exe` (including `cp1252` `FAR-DailyOpenOrders (65).csv` with `0x96` en-dash). `uv run --offline --no-sync pytest -q` passed (`998 passed, 15 skipped in 51.34s`); `scripts/check_docs.py` and `ruff` passed.
+
+### 2026-12-16 — Farmingdale integrated with the local drop updates
+
+- Fast-forwarded `codex/manual-output-validation` from `1f6be8a` to `bdb0741`
+  and reapplied the existing drop-folder and Reno picker edits. Resolved the
+  documentation conflicts and assigned [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md)
+  to Farmingdale because the completed drop-folder plan already used EP-0020.
+- Verified Farmingdale's `Unscoped` results folders and the date-warning gate.
+  `uv run pytest -q` returned **1006 passed, 15 skipped** in 143.40 seconds.
+  Documentation passed for 86 Markdown files and 12 mirrored profiles, and Ruff
+  passed for source, tests, and the standalone smoke script.
+- Built `dist/farmingdale-integrated/factoryprep.exe` (21,106,222 bytes,
+  SHA-256 `e785376f0d8483ea1a8f9c581aa543691cbeeb5b418e2cca165fbb3651007430`).
+  The full copied-EXE smoke suite passed across all 12 profiles.
+  A synthetic Windows-1252 `FAR-DailyOpenOrders` drop against the copied binary
+  returned exit 2 for a date typo and exit 0 with `--allow-warnings`. The saved
+  CSV preserved duplicate headers, normalized dates and source characters, and
+  the input bytes matched before and after the runs.

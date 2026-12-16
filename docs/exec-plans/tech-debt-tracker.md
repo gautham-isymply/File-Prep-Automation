@@ -71,6 +71,16 @@ All owners below are **unassigned**. Evidence and per-process acceptance are det
 
 See the [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md) for the comparison and the existing CCB and Dayforce blockers.
 
+## 2026-12-14 Reno Explorer drop stalls during input detection
+
+| ID | Priority/status | Scope / evidence | Closure test |
+|---|---|---|---|
+| TD-031 | P1 open | Owner: unassigned. Explorer launched the current single-file EXE with the named Reno workbook and displayed only the file banner. The read-only inspection found 16 stored rows on `2026 wk 50`, with formulas at `XFD5:XFD13` and `G1048576`. The shared XLSX reader expands the declared full-sheet rectangle before detection, and the run produced neither a report nor a prepared file. Week 50 has date headers for December 7–11. Header-only inspection under the current rule selected August 22. | A synthetic workbook with formulas at both worksheet limits yields a bounded read or a prompt, durable diagnostic with the exact sheet and cells. Repeat the Explorer drop against the named local workbook, verify its unchanged hash and visible outcome, and resolve the expected behavior for a newer incomplete calendar with the operator. |
+
+The operator approved a picker for the three newest tabs and a non-blocking warning
+for missing dates on the selected tab. The replacement EXE is in `dist/singlefile`.
+The operator's Explorer test remains open under [EP-0021](active/EP-0021-reno-sheet-picker.md).
+
 ## Plan ownership
 
 2026-12-10 — EP-0016 encodes unattended defaults and audits all eleven flows.

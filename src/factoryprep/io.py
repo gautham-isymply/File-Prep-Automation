@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import math
+from contextlib import contextmanager
 from copy import copy
 from datetime import date, datetime
 from io import StringIO
@@ -12,12 +13,46 @@ from typing import Any
 from zipfile import BadZipFile
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet._reader import WorkSheetParser
 
 from .models import CellValue, Prepared, RawSheet, SourceBook
+
+XLSX_LAST_ROW = 1_048_576
+XLSX_LAST_COLUMN = 16_384
 
 
 class SourceError(ValueError):
     pass
+
+
+@contextmanager
+def open_xlsx(path: Path, *, data_only: bool = True):
+    try:
+        workbook = load_workbook(path, data_only=data_only, read_only=True, keep_links=False)
+    except BadZipFile as exc:
+        raise SourceError(f"Invalid or damaged Excel workbook: {path}") from exc
+    try:
+        yield workbook
+    finally:
+        workbook.close()
+
+
+def sparse_xlsx_rows(sheet, *, max_row: int | None = None):
+    """Reuse openpyxl's read-only decoder without synthesizing missing rows or cells."""
+    workbook = sheet.parent
+    with sheet._get_source() as stream:
+        parser = WorkSheetParser(stream, sheet._shared_strings, data_only=workbook.data_only,
+                                 epoch=workbook.epoch, date_formats=workbook._date_formats,
+                                 timedelta_formats=workbook._timedelta_formats)
+        previous = 0
+        for index, cells in parser.parse():
+            if max_row is not None and index > max_row:
+                break
+            row = {c["column"] - 1: CellValue(c["value"], excel_type=c["data_type"]) for c in cells}
+            if index <= previous or len(row) != len(cells):
+                raise SourceError(f"Duplicate or out-of-order cells in {sheet.title!r}, row {index}")
+            previous = index
+            yield index, row
 
 
 def read_book(path: Path, *, data_only: bool = True,
@@ -29,23 +64,21 @@ def read_book(path: Path, *, data_only: bool = True,
         return _read_xls(path, data_only=data_only, sheet=sheet)
     if extension in {".xlsx", ".xlsm"}:
         # Cached values by default; FAGL exposes formulas for rejection. Never execute Excel.
-        try:
-            workbook = load_workbook(path, data_only=data_only, read_only=True, keep_links=False)
-        except BadZipFile as exc:
-            raise SourceError(f"Invalid or damaged Excel workbook: {path}") from exc
         sheets: list[RawSheet] = []
-        try:
+        with open_xlsx(path, data_only=data_only) as workbook:
             for sh in workbook.worksheets:
                 if sheet is not None and sh.title != sheet:
                     continue
+                if sh.max_row == XLSX_LAST_ROW and sh.max_column == XLSX_LAST_COLUMN:
+                    raise SourceError(f"Worksheet {sh.title!r} ({sh.calculate_dimension()}) spans the "
+                                      "full Excel grid. For a Reno timecard, "
+                                      "use the desktop sheet picker.")
                 rows = [[CellValue(c.value, c.number_format, c.data_type,
                                    copy(c.fill) if c.fill and c.fill.patternType else None,
                                    _fill_rgb(c, workbook))
                          for c in row]
                         for row in sh.iter_rows()]
                 sheets.append(RawSheet(sh.title, rows))
-        finally:
-            workbook.close()
         return SourceBook(path, sheets)
     if extension in {".csv", ".tsv"}:
         text = _read_delimited_text(path)

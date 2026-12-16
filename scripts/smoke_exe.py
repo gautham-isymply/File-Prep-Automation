@@ -50,7 +50,8 @@ def smoke(executable: Path) -> None:
                                      str(sources[0]), "--strict", "--week-ending", "2026-03-14")
         for _ in range(2):
             assert "2 succeeded; 0 failed" in command(*map(str, sources), "--week-ending", "2026-03-14")
-        assert len(list(root.glob("factoryprep-*/*_quality.json"))) == 4
+        weekly = list(root.glob("factoryprep/sgp/*_WE-2026-03-14_*/*_quality.json"))
+        assert len(weekly) == len({audit.parent for audit in weekly}) == 4
         assert "0 succeeded; 1 failed; later files/jobs not processed" in command(
             "drop", str(root / "missing.csv"), str(sources[0]), "--week-ending", "2026-03-14", expected=2,
         )
@@ -65,7 +66,7 @@ def smoke(executable: Path) -> None:
         legacy_before = legacy.read_bytes()
         assert "PREPARED" in command(str(legacy), input_text="")
         assert legacy.read_bytes() == legacy_before
-        reports = [json.loads(p.read_text()) for p in root.glob("factoryprep-*/*_quality.json")]
+        reports = [json.loads(p.read_text()) for p in root.glob("factoryprep/*/*/*_quality.json")]
         assert {r["status"] for r in reports} == {"PREPARED", "FAILED"}
 
         guided = root / "Attendance 8 - 14 Mar 2026.csv"
@@ -130,7 +131,7 @@ def smoke(executable: Path) -> None:
         assert "jz" in command("detect", "--input", str(jz))
         assert "PREPARED" in command(str(jz), "--interactive", "--allow-warnings",
                                       input_text="2026-02-28\n")
-        jz_report = next(root.glob("factoryprep-*/*_jz_prepared_quality.json"))
+        jz_report = next(root.glob("factoryprep/jz/*/*_jz_prepared_quality.json"))
         assert json.loads(jz_report.read_text())["diagnostics"]["paid_total"] == 500
 
         import yaml
@@ -188,7 +189,7 @@ def smoke(executable: Path) -> None:
         auto_log = command(str(auto_ccb), input_text="")
         assert "APPROVED_CORRECTION" in auto_log
         assert "Choose worksheet" not in auto_log and "Path to" not in auto_log
-        auto_report = next(root.glob("factoryprep-*/*v2_ccb_prepared_quality.json"))
+        auto_report = next(root.glob("factoryprep/ccb/*/*v2_ccb_prepared_quality.json"))
         audit = json.loads(auto_report.read_text())
         assert audit["source_sheet"] == "CCB 2026 Temp Data"
         assert audit["diagnostics"]["input_resolution"]["week_ending"] == "2026-01-10"
@@ -233,6 +234,7 @@ def smoke(executable: Path) -> None:
         assert "1 succeeded" in command(str(root / "3600.xlsx"), str(root / "5600.xlsx"),
                                          str(root / "7600.xlsx"), "--config-dir", str(fagl_profiles),
                                          input_text="")
+        assert len(list(root.glob("factoryprep/fagl/*_Month-2026-11_*/FAGL_MM_RECON.xlsx"))) == 1
 
         # Adjacent config is ignored by default; overrides require explicit CLI opt-in.
         descriptions = {profile: command("describe", profile) for profile in profiles}
@@ -270,7 +272,7 @@ def smoke(executable: Path) -> None:
         assert b"\x96" in farm_before
         farm_log = command(str(farm_clean), input_text="")
         assert "PREPARED" in farm_log and "1 succeeded" in farm_log
-        farm_out = next(root.glob("factoryprep-*/*_farmingdale_prepared.csv"))
+        farm_out = next(root.glob("factoryprep/farmingdale/*_Unscoped_*/*_farmingdale_prepared.csv"))
         with farm_out.open("r", encoding="utf-8-sig", newline="") as stream:
             farm_rows = list(csv.reader(stream))
         assert farm_rows[0] == [

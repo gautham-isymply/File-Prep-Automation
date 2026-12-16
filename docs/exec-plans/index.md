@@ -7,7 +7,8 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 
 | Plan | Current status | Next evidence/action |
 |---|---|---|
-| [EP-0020 — Farmingdale open-orders load](active/EP-0020-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
+| [EP-0022 — Farmingdale open-orders load](active/EP-0022-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
+| [EP-0021 — Reno worksheet picker](active/EP-0021-reno-sheet-picker.md) | EXE built and source-level checks passed | Operator's Explorer drop and saved workbook comparison |
 | [EP-0014 — filename detection and terminal questions](active/EP-0014-interactive-file-drop.md) | Engineering/current EXE/standalone, console and local Explorer drop pass | Receiving-desktop acceptance; real Dayforce and readable SGP layout evidence |
 | [EP-0011 — monthly FAGL preparation](active/EP-0011-fagl-workbook-preparation.md) | M1–M4 implemented and locally compared; M5 open | Approved sanitized fixture and receiving-schema/operational acceptance (TD-024) |
 | [EP-0001 — source/destination certification](active/EP-0001-source-contract-certification.md) | Cross-profile certification open; JZ/FAGL local comparisons available | Approved sanitized sources/expected outputs and signoff for all twelve profiles |
@@ -16,6 +17,9 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 | [EP-0002 — harness guardrails](active/EP-0002-harness-guardrails.md) | Navigation/link/runbook/mirror checks implemented | Full semantic config checks, import boundaries and CI integration |
 
 ## Completed engineering plans
+
+- [EP-0020 — drop results folders](completed/EP-0020-drop-results-folders.md):
+  profile/run-date/period folders, long Windows path coverage and copied-EXE rerun.
 
 - [EP-0019 - Reno/Taiwan calendars](completed/EP-0019-reno-taiwan-calendar.md):
   actual dated Reno columns across sheets and unique decimals; user-confirmed

@@ -17,8 +17,8 @@ failures exit before a report can safely be written. A failed run may retain an
 earlier workbook, reported as `PREVIOUS_OUTPUT_REMAINS`.
 
 Automatic FAGL drops also record `automation_inputs` (config/period/source paths
-and expected hashes). `period_source` is `profile_config` or
-`source_sidecar_config`; the explicit manifest command remains `operator_assertion`.
+and expected hashes). `period_source` is `profile_config`, `source_sidecar_config`
+or `config_source_fingerprints`. The explicit manifest command records `operator_assertion`.
 These describe operator-configured month/company assignments, not independently
 verified raw-export periods. Config/period changes block publication too.
 
@@ -45,6 +45,11 @@ Automatic console logs prioritize ERROR/WARNING causes and important audited
 corrections/exceptions, with other INFO events counted and retained in full JSON.
 
 **Implementation:** `models.RunReport`, `engine.run`, `pipelines/*.py`. Default path: `<prepared_stem>_quality.json` beside target file, or `--report` override. This is an observed v0.1.0 shape, not a versioned external API.
+
+For a drop that reaches the engine, the run folder contains its quality JSON.
+On success, `output_path` identifies the prepared file in that folder. On
+quality-gate failure, `status` is `FAILED` and `output_path` is null. See the
+[drop folder examples](../OPERATIONS.md#find-drop-results).
 
 ```json
 {
@@ -88,6 +93,11 @@ New blocking conditions include `SOURCE_EVIDENCE_MISMATCH`, missing `EXTERNAL_RE
 
 
 ## 2026-12-11 calendar diagnostics
+
+The Reno desktop picker records the exact worksheet, dated source columns,
+`missing_week_dates`, and auxiliary `unmapped_edge_cells`. Its quality policy
+lists `MISSING_WEEK_DATES` among `nonblocking_warning_codes`. The warning remains
+in the warning count and issue list even when output is prepared.
 
 Reno multi-sheet source_sheet joins selected sheet names; input_resolution.sheet
 is null for combined selection, with sheets listing actual selected names. Each

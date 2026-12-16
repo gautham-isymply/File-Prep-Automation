@@ -49,7 +49,7 @@ run is retained under `data/reports/manual_20261214/run02/`.
 
 ## Standalone EXE verification
 
-The 2026-12-14 single-file release was run from an isolated directory with only
+The 2026-12-14 build for this audit was run from an isolated directory with only
 the EXE, using closed stdin and copies of the same seven inputs. All original
 and staged source hashes matched the CLI run. The seven saved files matched the
 verified CLI in 21,617 detail/header cells and 130 supporting cells. The checks
@@ -59,8 +59,9 @@ The EXE independently reproduced SGP's 209 rows and 1,272 paid / 355 OT hours,
 all 415 Core Pay Rate `0.00` formats, and CBG combined 1,949.28 paid / 42.36 OT.
 CCB exited 2 with its existing 0.54-hour mismatch and produced its report.
 
-The standard standalone smoke suite passed. The published EXE is
-`dist/singlefile/factoryprep.exe`, SHA-256
+The standard standalone smoke suite passed. The build verified for this audit
+had SHA-256
 `bd0957e01b94294f02a3c86d51f8765c09081fdd52149e8dcd56e696199fd098`.
 Console logs, outputs and both verification JSON files are under
-`data/reports/manual_20261214/exe/`.
+`data/reports/manual_20261214/exe/`. The [current release and checks](../progress/CURRENT_STATE.md)
+include the later [profile and date folder rerun](../exec-plans/completed/EP-0020-drop-results-folders.md).

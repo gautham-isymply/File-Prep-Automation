@@ -8,11 +8,12 @@ detection:
   filename_patterns:
     - 'reno(?: .+)?'
     - 'temps timecards \d{6}'
-description: Reno (3601) - sum weekly employee timecard rows into seven daily template records
+description: Reno (3601) - sum weekly employee timecard rows into daily template records
 processor: reno
 timecard:
   date_input: contiguous_week
   combine_sheets: true
+  picker_week_pattern: '(?i)(?P<year>\d{4})\s+wk\s*(?P<week>\d{1,2})'
   decimal_separator: unique
   blank_hours: error
   zero_tokens: []

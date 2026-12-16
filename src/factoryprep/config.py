@@ -185,7 +185,16 @@ def _validate_structure(data: dict, location: str) -> None:
     if "reconciliation_contract_confirmed" in data and type(data["reconciliation_contract_confirmed"]) is not bool:
         raise ConfigError(f"{location}.reconciliation_contract_confirmed must be boolean")
     reno = _mapping(data.get("timecard", {}), f"{location}.timecard")
-    _keys(reno, "date_input decimal_separator blank_hours zero_tokens combine_sheets", f"{location}.timecard")
+    _keys(reno, "date_input decimal_separator blank_hours zero_tokens combine_sheets picker_week_pattern", f"{location}.timecard")
+    if "picker_week_pattern" in reno:
+        pattern = reno["picker_week_pattern"]
+        _text(pattern, f"{location}.timecard.picker_week_pattern")
+        try:
+            expression = re.compile(pattern)
+        except re.error as exc:
+            raise ConfigError(f"{location}.timecard.picker_week_pattern invalid regex: {exc}") from exc
+        if set(expression.groupindex) != {"year", "week"} or expression.fullmatch(""):
+            raise ConfigError("timecard.picker_week_pattern requires named year and week groups")
     for key, choices in {"date_input": ("DMY", "MDY", "YMD", "auto", "contiguous_week"),
                          "decimal_separator": (".", ",", "unique"),
                          "blank_hours": ("error", "zero")}.items():

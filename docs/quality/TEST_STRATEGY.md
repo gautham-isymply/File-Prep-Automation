@@ -12,8 +12,21 @@ uv run ruff check src tests
 **Current evidence:** see [current state](../progress/CURRENT_STATE.md) for exact
 test/check counts and limitations. The default suite uses synthetic temporary
 files. The [weekly manual audit](MANUAL_OUTPUT_AUDIT.md) describes optional
-source-to-output tests on local `data/file` copies and the open discrepancies.
+source-to-output tests on local `data/file` copies and the remaining blockers.
 Receiving-schema approval is tracked in EP-0001.
+
+Run these commands from the repository root on Windows to include the weekly
+sample audit and smoke-test the built executable.
+
+```powershell
+$env:FACTORYPREP_MANUAL_SAMPLES = '1'
+try {
+    uv run pytest -q
+} finally {
+    Remove-Item Env:FACTORYPREP_MANUAL_SAMPLES
+}
+uv run python scripts/smoke_exe.py dist/singlefile/factoryprep.exe
+```
 
 ## Fail-closed boundary coverage
 
@@ -27,8 +40,11 @@ filename/source conflicts, ambiguous periods, Reno date-header policy, JZ calend
 and approved raw-week cells, Dayforce evidence, exact corrections, fail-fast
 ordering, changed assets/month, external EXE config and grouped FAGL drops.
 Synthetic BIFF fixtures exercise read-only XLS types/formats, corrupted inputs
-and source preservation. Real ten-file audit produces JSON only; per-flow limits
-are in [DROP_READINESS](DROP_READINESS.md).
+and source preservation. [Drop and launcher tests](../../tests/test_executable.py)
+cover dated profile folders, repeat-run isolation, failure reports and Windows
+publication under long paths. The real-sample EXE rerun and the separate
+validation-only audit are documented in [current state](../progress/CURRENT_STATE.md)
+and [drop readiness](DROP_READINESS.md).
 
 [Guided-prepare tests](../../tests/test_guided_prepare.py) cover the CCB example
 on synthetic data, one-cell correction/source preservation, invalid/ambiguous/
@@ -41,7 +57,8 @@ agreement, overlap and wrong-layout conflicts, CCB/non-CCB separation, source-on
 Reno week resolution, workflow/sheet/date/evidence questions, invalid-answer retry,
 skip/cancel/EOF, no-terminal behavior, complete-option no-prompt operation,
 per-file scope, post-prompt source changes, regex schema and legacy-XLS guidance.
-Extended standalone smoke checks all eleven profiles and JZ/FAGL routes. Current
+Extended standalone smoke checks all twelve profiles, including the JZ and FAGL
+routes and Farmingdale Windows-1252 CSV drops with the date-warning gate. Earlier
 EXE evidence includes real PTY questions, a Windows new-console Enter pause and an
 actual local Explorer drag of a synthetic Reno workbook. Receiving-desktop
 operation and remaining real source/name contracts still need acceptance.

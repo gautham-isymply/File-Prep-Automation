@@ -107,7 +107,9 @@ def choose_reno_sheet(sheets: list[RawSheet], ctx: Context) -> tuple[RawSheet, i
 
 
 def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, date],
-                 ctx: Context, report: RunReport, selected_days: list[date] | None = None) -> Prepared:
+                 ctx: Context, report: RunReport, selected_days: list[date] | None = None,
+                 *, source_row_numbers: list[int] | None = None,
+                 reconcile_employee_totals: bool = True) -> Prepared:
     week_ending = ctx.week_ending or max(date_columns.values())
     if ctx.week_ending is None and len(set(date_columns.values())) > 7:
         report.add("ERROR", "WEEK_END_REQUIRED", "Multiple source weeks require --week-ending")
@@ -144,8 +146,13 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
     total_col = next(iter(total_columns)) if len(total_columns) == 1 else None
     rows_in = 0
     table = ctx.profile.get("table", {})
-    for origin, cells in enumerate(sheet.rows[header_index + 1:], start=header_index + 2):
-        if not table.get("first_data_row", header_index + 2) <= origin <= table.get("last_data_row", len(sheet.rows)):
+    first_data_row = table.get("first_data_row", header_index + 2)
+    last_data_row = table.get("last_data_row")
+    data_rows = sheet.rows[header_index + 1:]
+    row_numbers = (source_row_numbers if source_row_numbers is not None
+                   else range(header_index + 2, len(sheet.rows) + 1))
+    for origin, cells in zip(row_numbers, data_rows, strict=True):
+        if origin < first_data_row or (last_data_row is not None and origin > last_data_row):
             audit.append({"row": origin, "reason": "declared_table_boundary"})
             continue
         row_vals = [c.value for c in cells]
@@ -202,7 +209,8 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
                 report.add("ERROR", "INVALID_TIMECARD_HOURS", str(exc), origin, str(day))
         if has_hours:
             populated += 1
-            if total_col is not None and total_col < len(cells) and not is_blank(cells[total_col].value):
+            if (reconcile_employee_totals and total_col is not None and total_col < len(cells)
+                    and not is_blank(cells[total_col].value)):
                 try:
                     row_total = _hours(cells[total_col].value, decimal)
                     # A source Total may cover a different date window; never compare unlike periods.

@@ -16,10 +16,17 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def reports_beside(members: list[Path]) -> set[Path]:
+    return {report for parent in {member.parent for member in members}
+            for pattern in ("factoryprep/*/*/*_quality.json", "factoryprep-*/*_quality.json")
+            for report in parent.glob(pattern)}
+
+
 def check(executable: Path, sources: Path, evidence: Path, include_ccb: bool = False) -> dict:
     files = sorted(path for path in sources.rglob("*") if path.is_file()
                    and path.suffix.lower() in {".xls", ".xlsx", ".xlsm", ".csv", ".tsv"}
-                   and not any(part.startswith("factoryprep-") for part in path.parts)
+                   and not any(part.casefold() == "factoryprep" or part.casefold().startswith("factoryprep-")
+                               for part in path.relative_to(sources).parts[:-1])
                    and (include_ccb or path.parent.name.casefold() != "ccb"))
     before = {path: digest(path) for path in files}
     monthly = [path for path in files if path.parent.name.casefold() == "fagl"]
@@ -36,7 +43,7 @@ def check(executable: Path, sources: Path, evidence: Path, include_ccb: bool = F
         environment = {key: value for key, value in os.environ.items()
                        if key not in {"PYTHONPATH", "PYTHONHOME"}}
         for name, members in cases:
-            prior = {report for member in members for report in member.parent.glob("factoryprep-*/*_quality.json")}
+            prior = reports_beside(members)
             started = time.monotonic()
             result = subprocess.run([str(binary), *map(str, members)], cwd=folder,
                                     env=environment, stdin=subprocess.DEVNULL,
@@ -44,7 +51,7 @@ def check(executable: Path, sources: Path, evidence: Path, include_ccb: bool = F
                                     text=True, encoding="utf-8", errors="replace",
                                     timeout=180, check=False)
             elapsed = time.monotonic() - started
-            current = {report for member in members for report in member.parent.glob("factoryprep-*/*_quality.json")}
+            current = reports_beside(members)
             reports = []
             for path in sorted(current - prior):
                 report = json.loads(path.read_text(encoding="utf-8"))
