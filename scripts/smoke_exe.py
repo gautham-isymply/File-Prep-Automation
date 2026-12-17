@@ -37,7 +37,7 @@ def smoke(executable: Path) -> None:
         assert "prepare" in command("--help")
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
-                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale")
+                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale", "ana")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -300,12 +300,52 @@ def smoke(executable: Path) -> None:
                              "B", "D2", "CON", "5/13/226", "ON TRACK", "12/03/26"])
         assert "DATE_TYPO_CORRECTED" in command(str(farm_typo), expected=2, input_text="")
         assert "PREPARED" in command(str(farm_typo), "--allow-warnings", input_text="")
-        print("PASS standalone EXE: help, 12 embedded profiles, prepare, validate, repeated "
+
+        # ANA: bare EXE drop, Profit Center removal, Notes exact placeholder cleanup, blank optional dates, and 2xx typo gate.
+        ana_headers = [
+            "ID", "Sales Document", "Description", "Created On", "Goods Issue Date",
+            "Commit Date", "Notes", "Updated Date", "Original Updated Date",
+            "Description", "Profit Center",
+        ]
+        ana_clean = root / "ANA-DailyOpenOrders_(7).csv"
+        with ana_clean.open("w", newline="", encoding="cp1252") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(ana_headers)
+            writer.writerow(["1001_10", "1001", "FIRST \u2013 DESC", "3/14/26", "4/1/26",
+                             "", "***", "", "", "SECOND DESC", "CAB"])
+            writer.writerow(["1002_10", "1002", "THIRD DESC", "3/15/26", "4/2/26",
+                             "4/6/26", "****MOVE INTO FEB****", "3/20/26", "3/18/26", "FOURTH DESC", "CAB"])
+        ana_before = ana_clean.read_bytes()
+        assert b"\x96" in ana_before
+        ana_log = command(str(ana_clean), input_text="")
+        assert "PREPARED" in ana_log and "1 succeeded" in ana_log
+        ana_out = next(root.glob("factoryprep/ana/*_Unscoped_*/*_ana_prepared.csv"))
+        with ana_out.open("r", encoding="utf-8-sig", newline="") as stream:
+            ana_rows = list(csv.reader(stream))
+        assert ana_rows[0] == [
+            "ID", "Sales Document", "Description", "Created On", "Goods Issue Date",
+            "Commit Date", "Notes", "Updated Date", "Original Updated Date", "Description",
+        ]
+        assert ana_rows[1] == ["1001_10", "1001", "FIRST \u2013 DESC", "03/14/2026", "04/01/2026",
+                               "", "", "", "", "SECOND DESC"]
+        assert ana_rows[2] == ["1002_10", "1002", "THIRD DESC", "03/15/2026", "04/02/2026",
+                               "04/06/2026", "****MOVE INTO FEB****", "03/20/2026", "03/18/2026", "FOURTH DESC"]
+        assert ana_clean.read_bytes() == ana_before
+
+        ana_typo = root / "ana_typo.csv"
+        with ana_typo.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(ana_headers)
+            writer.writerow(["1003_10", "1003", "D1", "3/14/26", "4/1/26",
+                             "5/13/226", " ...", "3/20/26", "5/7/226", "D2", "CON"])
+        assert "DATE_TYPO_CORRECTED" in command(str(ana_typo), expected=2, input_text="")
+        assert "PREPARED" in command(str(ana_typo), "--allow-warnings", input_text="")
+        print("PASS standalone EXE: help, 13 embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
               "interactive retry/cancel/EOF/skip, noninteractive no-hang, filename detection, "
               "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit, "
               "CCB embedded corrections, ignored adjacent config, explicit config opt-in, JZ weekly matrix, "
-              "FAGL command/automatic drops, Farmingdale positional CSV/typo gate, native XLS and fail-fast ordering")
+              "FAGL command/automatic drops, Farmingdale/ANA positional CSV/typo gates, native XLS and fail-fast ordering")
 
 
 if __name__ == "__main__":
