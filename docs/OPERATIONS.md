@@ -200,10 +200,11 @@ Weekly metrics need a resolved Saturday, from profile automation or `--week-endi
 Copy a complete profile into a reviewed custom directory and pass `--config-dir` to declare supported business contracts. Keep its id unchanged. GBR `hours_encoding` maps each hour column to `excel_days`, `decimal_hours` or default `cell_format`. The default handles explicit duration cells/clock text and treats unformatted values of at least one as decimal hours; unformatted fractions block. Review unformatted units against a real source before acceptance. Setting `excel_days` on already-converted numbers would double-convert them; prepared workbooks should retain numeric format/units.
 
 An Explorer drop of a Reno XLSX/XLSM opens the three most recent named week
-sheets. Choose a tab to prepare only its actual dates and see any missing dates
-as a non-blocking warning. Use `drop --reno-picker` to open the same desktop
-picker explicitly. Unattended Reno commands still use the latest complete
-Sunday–Saturday calendar supported by actual dated columns. Both routes use
+sheets. Choose a tab to prepare just that week. Use `drop --reno-picker` to
+open the same desktop picker explicitly. Unattended Reno commands prefer the
+latest fully sourced week, then the latest week with all five weekdays.
+Each absent Sunday or Saturday gets a dated row with zero Paid and OT Hours
+and a warning. Missing weekdays block publication. Both routes use
 unique dot/comma decimal parsing and block blank hours or unapproved status text.
 Any owner-approved zero handling in a custom profile is audited. Table bounds use
 absolute one-based worksheet row numbers. See the [Reno runbook](processes/reno.md).

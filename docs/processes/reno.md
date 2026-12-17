@@ -1,7 +1,7 @@
 # Process: Reno (3601) Temp Timecards (`reno`)
 
 **[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
-Compare the seven template dates and the weekly paid and OT sums for plant 3601. Review any Sunday default, holiday or approved hours warnings alongside the totals.
+Compare the seven template dates and weekly paid and OT totals for plant 3601. Review any weekend defaults, holidays and approved hours alongside the totals.
 
 **Manual evidence:** FactoryInsights_MANUAL_LOAD_Process.docx, pp26-28.  
 **Config:** [editable YAML](../../config/profiles/reno.yaml), identical to embedded YAML.  
@@ -12,8 +12,21 @@ Compare the seven template dates and the weekly paid and OT sums for plant 3601.
 ## Manual facts
 
 Sum employee hours for each actual Sunday-Saturday date into seven daily template
-rows. Template uses PAC/3601/Reno, NV/PDU/3600 and zero OT. Never shift source dates
-or fabricate missing Saturday hours. Source workbook is read-only.
+rows. The template uses PAC/3601/Reno, NV/PDU/3600 and zero OT.
+
+## Operator weekend rule (2026-12-17)
+
+For each missing Sunday or Saturday date column, FactoryPrep adds a dated
+template row with numeric zero in both Paid Hours and OT Hours. Each added
+row prints a `MISSING_WEEK_DATES` warning and is identified in the quality
+report. These warnings allow publication even in strict mode. The source
+workbook stays read-only.
+
+The bundled profile enables `timecard.missing_sunday_zero` and
+`timecard.missing_saturday_zero`. Both the picker and unattended preparation
+use the actual weekend hours when present. A missing weekday or invalid hours
+under an existing date still block the workbook. See the
+[report fields](../quality/REPORT_CONTRACT.md).
 
 ## Operator template (2026-12-16)
 
@@ -34,24 +47,25 @@ identifiers and labels, numeric nonnegative finite Paid Hours, and numeric zero
 OT Hours. A failed check blocks publication even when warnings are allowed.
 See `RENO_OUTPUT_WEEK`, `RENO_OUTPUT_COLUMNS` and `RENO_OUTPUT_VALUE` in JSON.
 
-## Implemented automatic contract (2026-12-11)
+## Implemented automatic contract
 
 Temps-timecards filename plus compatible header identifies Reno. Embedded config
 uses `timecard.date_input: contiguous_week`, `combine_sheets: true`,
 `automation.sheet_selection: calendar_week` and period `reno_calendar`.
 
-Each compatible sheet must have one seven-day contiguous date header in the first
-15 rows. Try DMY/MDY/YMD and accept one unique mapping only. Native date cells
+Each compatible sheet must have one date header in the first 15 rows. It can span
+seven consecutive dates or an ordered week with only weekend dates absent.
+Try DMY/MDY/YMD and accept one unique mapping only. Native date cells
 never undergo day/month swapping. Noncontiguous layouts are omitted with their
 names/reasons in JSON, not repaired. Multiple headers or overlapping selected
 source columns fail. Source sheet patterns/explicit sheet selection constrain scope.
 
-Choose the latest complete Sunday-Saturday date coverage across compatible
-sheets. Each selected day must have a unique actual source column. Employee
-observations come only from that column; no synthetic zeros or blank virtual rows.
-Later incomplete dates are recorded in `later_unselected_dates`. Invalid selected
-hours fail rather than choosing an older week. Explicit --week-ending requests a
-particular complete calendar; --sheet cannot borrow hours from other sheets.
+Prefer the latest fully sourced Sunday–Saturday week across compatible sheets.
+If none exists, use the latest week with all weekdays and only permitted weekend
+gaps. Use `--week-ending` to request a particular Saturday or `--sheet` to
+restrict the source. Apply weekend defaults only after combining eligible
+columns. Employee observations come solely from those columns. Later dates
+appear in `later_unselected_dates`. Invalid selected hours block preparation.
 
 `decimal_separator: unique` supports native numeric values and decimal dot/comma
 text only when numeric interpretation is unique. For example 4.5 and 8,75 parse;
@@ -83,13 +97,8 @@ The selected route reads explicit cells and preserves worksheet coordinates.
 Daily values come from the chosen sheet's named employee rows and mapped date
 columns. A blank-name `Total` footer with no other dated value is audited. Distant
 auxiliary cells at the sheet limits are recorded when they are outside the timecard
-mapping. The operator approved zero Paid Hours when the selected tab has no
-Sunday date column. The default Reno profile enables it with
-`timecard.missing_sunday_zero`. Other missing dates have unresolved Paid Hours
-and block workbook publication.
-`MISSING_WEEK_DATES` still lists all missing source dates and identifies any
-defaulted Sunday. It is a visible, non-blocking warning. An actual Sunday
-column supplies hours like any other date. If a note has a suggested number,
+mapping. Weekend defaults apply within the chosen tab only.
+If a note has a suggested number,
 the picker asks whether to use it for this preparation. For `0 walked out`,
 choose Yes to use 0 hours or No to fix the source workbook manually and rerun.
 Approval produces a non-blocking `RENO_HOURS_CONFIRMED` warning and the report
@@ -98,9 +107,13 @@ source workbook without editing it. Other warnings and errors retain their
 configured gates. The selected sheet, missing dates, and per-date observations
 are recorded in JSON. A weekday column without a date also disables the employee
 Total comparison because its scope may include undated hours. Unattended CLI
-drops use the complete-calendar contract above.
+drops use the automatic contract above.
 
 ## Actual evidence and remaining acceptance
+
+A read-only check on a copy of `2026 wk 50` produced warnings for December 6
+and 12 and saved zero hours for both dates. December 7–11 contributed 62.4,
+75.75, 72, 88 and 80 paid hours, totaling **378.15**. OT totaled zero.
 
 The collected workbook has actual Aug15-21 dates on `2026  wk34` and Aug22-28 on
 `2026  wk35`. Latest complete week is **2026-08-16 through 2026-08-22**. Paid daily
@@ -129,5 +142,6 @@ a fresh folder labeled with the run date and selected week ending.
 See [quality gates](../design-docs/QUALITY_GATES.md),
 [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md),
 [ADR-0017](../decisions/ADR-0017-reno-missing-sunday.md),
-[ADR-0018](../decisions/ADR-0018-reno-load-gate.md) and
+[ADR-0018](../decisions/ADR-0018-reno-load-gate.md),
+[ADR-0019](../decisions/ADR-0019-reno-weekends.md) and
 [debt](../exec-plans/tech-debt-tracker.md).

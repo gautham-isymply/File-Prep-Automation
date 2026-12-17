@@ -109,15 +109,16 @@ New blocking conditions include `SOURCE_EVIDENCE_MISMATCH`, missing `EXTERNAL_RE
 
 ## 2026-12-11 calendar diagnostics
 
-The Reno desktop picker records the exact worksheet, dated source columns,
-`missing_week_dates`, and auxiliary `unmapped_edge_cells`. Its quality policy
+The Reno desktop picker records the exact worksheet, dated source columns
+and auxiliary `unmapped_edge_cells`. The Reno quality policy
 lists `MISSING_WEEK_DATES` among `nonblocking_warning_codes`. The warning remains
 in the warning count and issue list even when output is prepared.
 `rows_out` counts the seven Sunday–Saturday template rows. Dates without source
-columns appear in `missing_week_dates`. The defaulted Sunday has zero Paid Hours
-and its date appears in `defaulted_sunday_paid_hours_date`. That field is null
-when the default does not apply. Other missing dates have unresolved Paid Hours
-and block publication.
+columns appear in `missing_week_dates`. Each defaulted weekend date produces
+one warning and a row with zero Paid and OT Hours. The fields
+`defaulted_sunday_paid_hours_date` and `defaulted_saturday_paid_hours_date`
+hold the corresponding date or null when the default did not apply.
+Missing required dates still block publication.
 `source_days` and `daily_observations` contain only dates mapped to source columns.
 
 `reno_output_gate` records `PASS` or `FAILED` for the assembled rows. A failure

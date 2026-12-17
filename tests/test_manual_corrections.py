@@ -90,13 +90,13 @@ def test_reno_dmy_decimal_comma_and_two_headers(workbook_factory, tmp_path):
 
 @pytest.mark.parametrize("fault,code", [("blank", "UNRESOLVED_BLANK_HOURS"),
                                        ("term", "INVALID_TIMECARD_HOURS"),
-                                       ("missing_saturday", "MISSING_WEEK_DATES"),
+                                       ("missing_friday", "MISSING_WEEK_DATES"),
                                        ("duplicate_header", "PREPARATION_FAILURE")])
 def test_reno_blocks_unresolved_layouts(fault, code, workbook_factory, tmp_path):
     dates = [WEEK - timedelta(days=i) for i in range(6, -1, -1)]
     hours = [0, 8, 8, 8, 8, 8, 0]
-    if fault == "missing_saturday":
-        dates = [d - timedelta(days=1) for d in dates]
+    if fault == "missing_friday":
+        dates = [d - timedelta(days=2) for d in dates]
     if fault == "blank":
         hours[2] = None
     if fault == "term":

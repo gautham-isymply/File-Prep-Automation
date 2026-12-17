@@ -1,4 +1,5 @@
 """Actual-layout calendar contracts without invented dates or hours."""
+import csv
 import json
 from datetime import date, timedelta
 
@@ -31,8 +32,11 @@ def timecards(tmp_path, fault=None):
         book["First"]["E3"] = {"blank": None, "invalid": "term", "negative": -1, "ambiguous": "1,234"}[fault]
     if fault == "duplicate":
         book.copy_worksheet(book["Second"]).title = "Duplicate"
-    if fault == "missing_saturday":
+    if fault == "blank_saturday":
+        book["Second"]["B3"] = None
+    if fault == "missing_friday":
         del book["Second"]
+        book["First"]["H1"] = None
     book.save(path)
     book.close()
     return path
@@ -61,6 +65,37 @@ def test_reno_cross_sheet_real_dates_and_mixed_numeric_text(tmp_path, monkeypatc
     assert report.diagnostics["later_unselected_dates"] == [str(date(2026, 8, 23) + timedelta(days=n)) for n in range(6)]
     # Employee Total covers Sat-Fri; never compared against unlike partial days.
     assert "EMPLOYEE_TOTAL_MISMATCH" not in {i.code for i in report.issues}
+    book.close()
+    assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("start,stop", [(0, 6), (1, 6), (1, 7)])
+def test_reno_drop_defaults_only_absent_weekend_columns(tmp_path, start, stop):
+    source = tmp_path / "reno.csv"
+    days = [date(2026, 3, 8) + timedelta(days=n) for n in range(7)]
+    actual = days[start:stop]
+    with source.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["Name", *actual])
+        writer.writerow(["Employee", *range(start + 1, stop + 1)])
+    before = source.read_bytes()
+    result = CliRunner().invoke(app, ["drop", str(source)])
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.rglob("*_quality.json")).read_text())
+    diagnostics = report["diagnostics"]
+    assert diagnostics["missing_week_dates"] == [str(day) for day in days if day not in actual]
+    assert [item["date"] for item in diagnostics["source_days"]] == list(map(str, actual))
+    assert result.output.count("WARNING: MISSING_WEEK_DATES") == 7 - len(actual)
+    for day in days:
+        if day not in actual:
+            assert f"{day} was set to 0" in result.output
+    book = load_workbook(next(tmp_path.rglob("*_prepared.xlsx")))
+    _, *rows = book.active.values
+    assert [row[5].date() for row in rows] == days
+    paid = [n if day in actual else 0 for n, day in enumerate(days, 1)]
+    assert [row[6] for row in rows] == paid
+    assert all(row[7] == 0 for row in rows)
+    assert diagnostics["weekly_paid_hours"] == sum(paid)
     book.close()
     assert source.read_bytes() == before
 
@@ -112,11 +147,12 @@ def test_reno_output_gate_blocks_a_malformed_candidate(tmp_path, monkeypatch, fa
 
 
 @pytest.mark.parametrize("fault,code", [("blank", "UNRESOLVED_BLANK_HOURS"),
+                                       ("blank_saturday", "UNRESOLVED_BLANK_HOURS"),
                                        ("invalid", "INVALID_TIMECARD_HOURS"),
                                        ("negative", "NEGATIVE_HOURS"),
                                        ("ambiguous", "INVALID_TIMECARD_HOURS"),
                                        ("duplicate", "PREPARATION_FAILURE"),
-                                       ("missing_saturday", "MISSING_WEEK_DATES")])
+                                       ("missing_friday", "MISSING_WEEK_DATES")])
 def test_reno_calendar_never_fills_or_sums_ambiguous_evidence(tmp_path, fault, code):
     source = timecards(tmp_path, fault)
     target = tmp_path / "blocked.xlsx"
@@ -129,8 +165,13 @@ def test_reno_calendar_never_fills_or_sums_ambiguous_evidence(tmp_path, fault, c
 
 def test_reno_explicit_sheet_cannot_borrow_other_sheet_without_permission(tmp_path):
     source = timecards(tmp_path)
-    with pytest.raises(ValueError, match="MISSING_WEEK_DATES"):
-        resolve_automatic(source, sheet="First", week_ending=date(2026, 8, 22))
+    week = date(2026, 8, 22)
+    job, = resolve_automatic(source, sheet="First", week_ending=week)
+    result = run("reno", source, sheet=job.sheet, week_ending=week)
+    assert result.status == "PREPARED"
+    assert result.diagnostics["defaulted_saturday_paid_hours_date"] == str(week)
+    assert result.diagnostics["weekly_paid_hours"] == 27.75
+    assert {s["sheet"] for s in result.diagnostics["source_days"]} == {"First"}
 
 
 def test_native_noncontiguous_dates_are_never_transposed():
@@ -221,6 +262,7 @@ def test_taiwan_missing_working_day_and_duplicate_date_still_block(tmp_path):
     ("taiwan", "date_continuity", {"excluded_weekdays": [7]}),
     ("taiwan", "date_continuity", {"scope": "filename"}),
     ("reno", "timecard", {"combine_sheets": "true"}),
+    ("reno", "timecard", {"missing_saturday_zero": "true"}),
     ("reno", "timecard", {"date_input": "auto"}),
     ("reno", "automation", {"period": {"strategy": "reno_header"}}),
 ])

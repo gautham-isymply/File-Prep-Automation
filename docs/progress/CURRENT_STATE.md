@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-16. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-17. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -61,9 +61,9 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Operator build: `dist/singlefile/factoryprep.exe`, 21,128,723 bytes, built
-  2026-12-16 with the post-prep comparisons.
-  SHA-256 `435be78f12eb14d1305808a667e378d070a71f2a660fb94b90749d46689e3318`.
+- Operator build: `dist/singlefile/factoryprep.exe`, 21,130,685 bytes, built
+  2026-12-17 with the Reno weekend rule and post-prep comparisons.
+  SHA-256 `df8d7acb1dfa1bd3bbf2528bd467ff24ddd4ddf0a86cf2bd6f9cc496a7b553a3`.
   The operator will verify the Explorer action on the named workbook under
   [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
   source embeds all twelve profiles and the approved corrections. Default runtime
@@ -74,12 +74,11 @@ Historical checkpoints and exact commands remain in the append-only
   Folder names include the local run date and the resolved week ending, month
   or rolling source span. Farmingdale uses `Unscoped`. See
   [EP-0020](../exec-plans/completed/EP-0020-drop-results-folders.md).
-- Reno now assembles the latest complete Sunday-Saturday week from unique actual
-  date columns across sheets, using contiguous header interpretation and unique
-  decimal dot/comma parsing in unattended runs. Desktop preparation renders all
-  seven Sunday–Saturday dates for the chosen tab using the `Profitcenter`
-  template. It warns about missing source dates. A missing Sunday gets zero Paid
-  Hours under the operator's rule. Other unresolved days block publication. The
+- [Reno](../processes/reno.md) prefers the latest fully sourced week across
+  sheets, then the latest week with all weekdays. The desktop picker restricts
+  preparation to one tab. Both routes warn and insert dated zero Paid and OT
+  Hours for each absent Sunday or Saturday. Actual dates take precedence.
+  Missing weekdays and unresolved employee hours block publication. The
   output gate checks the full date sequence and the load template's numeric
   values. The default XLSX follows the attached Reno reference tab's formatting.
   The picked route reads sparse XLSX cells and preserves original coordinates.
@@ -110,6 +109,12 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-17 [Reno weekend defaults](../decisions/ADR-0019-reno-weekends.md)
+passed 1,054 tests with 15 skips in the full working tree. All 12 manual-output
+checks, documentation checks, Ruff and standalone smoke passed. Week 50 now
+passes with two warnings, 378.15 paid hours and zero OT. Physical Explorer
+verification remains open.
 
 2026-12-17 isolated post-prep PR checks passed 1,038 tests with 15 skipped,
 all 12 manual-output checks, Ruff and documentation checks. The December 16

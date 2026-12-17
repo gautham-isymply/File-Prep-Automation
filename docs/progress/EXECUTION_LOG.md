@@ -983,3 +983,23 @@ earlier local SGP and Taiwan parser edits. Verified imports from that export.
 `uv run pytest -q` passed 1,038 with 15 skipped. The separate manual-output
 suite passed 12 using local copies. Documentation checks passed for all 12
 mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
+
+### 2026-12-17 — Reno weekend defaults
+
+- Extended [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md) and
+  recorded [ADR-0019](../decisions/ADR-0019-reno-weekends.md). Each absent
+  Sunday or Saturday gets a warning and zero Paid and OT Hours after source
+  selection. Existing weekend hours and required weekday checks remain intact.
+- Verified an isolated Week 50 copy through the selected-sheet route. The
+  saved December 6 and 12 rows contained numeric zeros. Independent weekday
+  sums matched 378.15 hours and original and staged hashes stayed unchanged.
+  An older unattended sample initially failed on historical OFF headers.
+  Excluding those layouts restored the fully sourced 178.5-hour week.
+- `uv run pytest -q` passed 1,054 tests with 15 skipped. All 12 opt-in
+  manual-output tests passed. `uv run python scripts/check_docs.py` and
+  `uv run ruff check src tests` passed.
+- Built the full local tree, including the existing SGP and Taiwan edits.
+  Standalone smoke and a synthetic weekday-only XLSX drop passed. Verified
+  dates, warnings, totals and the seven saved rows. Installed the verified
+  EXE in `dist/singlefile` and checked all 21 neighboring hashes. The backup
+  is in `build/reno-weekends-release`. Physical Explorer acceptance stays open.

@@ -116,12 +116,14 @@ def detect_profile(path: Path, config_dir: Path | None = None,
 
 def _match_sheet(sheet: RawSheet, spec: dict) -> tuple[int, date | None] | None:
     if spec.get("processor") == "reno":
-        from .pipelines.reno import _dates_in_row
+        from .pipelines.reno import reno_header_dates
 
         for row in sheet.rows[:15]:
-            dates = set(_dates_in_row(row, spec.get("timecard", {}).get("date_input", "DMY")).values())
-            if len(dates) >= 7:
+            dates = set(reno_header_dates(row, spec).values())
+            if dates:
                 end = max(dates)
+                if len(dates) < 7:
+                    return len(dates), end + timedelta(days=(5 - end.weekday()) % 7)
                 single_week = dates == {end - timedelta(days=n) for n in range(7)}
                 return 7, end if single_week and end.weekday() == 5 else None
         return None

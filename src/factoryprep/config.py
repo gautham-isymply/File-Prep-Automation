@@ -204,7 +204,7 @@ def _validate_structure(data: dict, location: str) -> None:
         raise ConfigError(f"{location}.reconciliation_contract_confirmed must be boolean")
     reno = _mapping(data.get("timecard", {}), f"{location}.timecard")
     _keys(reno, "date_input decimal_separator blank_hours zero_tokens combine_sheets "
-          "picker_week_pattern holiday_pattern missing_sunday_zero", f"{location}.timecard")
+          "picker_week_pattern holiday_pattern missing_sunday_zero missing_saturday_zero", f"{location}.timecard")
     if "picker_week_pattern" in reno:
         pattern = reno["picker_week_pattern"]
         _text(pattern, f"{location}.timecard.picker_week_pattern")
@@ -230,8 +230,9 @@ def _validate_structure(data: dict, location: str) -> None:
             raise ConfigError(f"{location}.timecard.{key} must be one of {choices}")
     if "zero_tokens" in reno:
         _strings(reno["zero_tokens"], f"{location}.timecard.zero_tokens")
-    if "missing_sunday_zero" in reno and type(reno["missing_sunday_zero"]) is not bool:
-        raise ConfigError("timecard.missing_sunday_zero must be boolean")
+    for key in ("missing_sunday_zero", "missing_saturday_zero"):
+        if key in reno and type(reno[key]) is not bool:
+            raise ConfigError(f"timecard.{key} must be boolean")
     if "combine_sheets" in reno and type(reno["combine_sheets"]) is not bool:
         raise ConfigError("timecard.combine_sheets must be boolean")
     if reno.get("combine_sheets") and reno.get("date_input") != "contiguous_week":

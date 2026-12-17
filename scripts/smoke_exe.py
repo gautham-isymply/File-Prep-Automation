@@ -92,6 +92,13 @@ def smoke(executable: Path) -> None:
         assert "PREPARED" in command("prepare", "--profile", "reno", "--input", str(reno),
                                     "--week-ending", "2026-03-14", "--strict")
         assert json.loads((root / "reno_reno_prepared_quality.json").read_text())["diagnostics"]["weekly_paid_hours"] == 43.75
+        weekdays = root / "reno weekdays.csv"
+        weekdays.write_text("Name,09/03/2026,10/03/2026,11/03/2026,12/03/2026,13/03/2026\n"
+                            "Synthetic,8,8,8,8,8\n", encoding="utf-8")
+        log = command("drop", str(weekdays), input_text="")
+        assert "PREPARED" in log
+        assert "Paid Hours for Sunday 2026-03-08 was set to 0" in log
+        assert "Paid Hours for Saturday 2026-03-14 was set to 0" in log
         components = []
         for profile, code, location in [("dayforce_ccb", "1000 > Direct Labor", "DPC CCB"),
                                         ("dayforce_non_ccb", "1025 > Plugs", "DPC BUS")]:

@@ -18,6 +18,7 @@ timecard:
   blank_hours: error
   holiday_pattern: '(?i)holiday'
   missing_sunday_zero: true
+  missing_saturday_zero: true
   zero_tokens: []
 defaults:
   segment: PAC
