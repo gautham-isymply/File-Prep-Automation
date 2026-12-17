@@ -349,7 +349,7 @@ def _validate_structure(data: dict, location: str) -> None:
         if (type(tolerance) not in (int, float) or not math.isfinite(tolerance)
                 or tolerance < 0):
             raise ConfigError(f"{location}.cross_field_sums.tolerance must be finite and nonnegative")
-    filter_operators = ("in", "not_in", "contains_any", "cost_center_in", "code_in")
+    filter_operators = ("in", "exact_in", "not_in", "contains_any", "cost_center_in", "code_in")
     for rule in _rules(data, "reconciliation", location):
         _keys(rule, "name label column filters", f"{location}.reconciliation")
         _text(rule.get("name"), f"{location}.reconciliation.name")

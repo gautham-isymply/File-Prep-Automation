@@ -231,14 +231,14 @@ def test_cbg_retained_invoice_cells_and_reconciliation(
         ]
     assert len(rows) == report["rows_out"] == end - header
     with closing(load_workbook(report["output_path"], read_only=True)) as book:
-        assert book.sheetnames == [output_sheet, "Validation"]
+        assert book.sheetnames == ["Core", "Starline SSI"]
+        assert report["diagnostics"]["output_sheet"] == output_sheet
         assert_saved_rows(book[output_sheet], [headers, *(tuple(r.values()) for r in rows)], formats)
-        validation = {row[0]: row[1:4] for row in book["Validation"].values if row[0] is not None}
-        for metric, label, values in metrics:
+        for metric, _, values in metrics:
             assert_metric(report, metric, values)
-            total, count, status = validation[label]
-            assert total == pytest.approx(sum(values))
-            assert (count, status) == (len(values), "CALCULATED")
+        assert report["diagnostics"]["combined_cbg"]["manual_comparison"] == {
+            "paid_hours": 1949.28, "ot_hours": 42.36,
+        }
 
 
 def test_cbg_combined_weekly_paid_and_ot(run_sample):

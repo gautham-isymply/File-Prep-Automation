@@ -8,6 +8,7 @@ import typer
 
 from . import reno_picker
 from .automatic import resolve_automatic
+from .cbg import prepare_invoice
 from .drop_paths import create_drop_folder
 from .engine import format_report, run
 from .fagl_drop import fagl_group, prepare_fagl_drop
@@ -72,6 +73,20 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                                                         overrides, run_date) if use_reno_picker else None)
             requests = ([selected] if selected else
                         resolve_automatic(source, profile, config_dir, sheet, week_ending, overrides))
+            if [job.profile for job in requests] == ["cbg_core", "cbg_starline"]:
+                folder = create_drop_folder(source, "cbg", run_date, f"WE-{requests[0].week_ending}")
+                typer.echo(f"Results folder: {folder}")
+                with preparing(True):
+                    invoice = prepare_invoice(source, requests, folder, config_dir, strict)
+                for path, report in invoice.items():
+                    typer.echo(format_report(report, concise=True))
+                    typer.echo(f"Quality report: {path}")
+                if any(report.status == "FAILED" for report in invoice.values()):
+                    raise ValueError("CBG invoice failed; see the causes above and JSON reports")
+                for line in companion_lines(list(invoice.values())):
+                    typer.echo(line)
+                succeeded += len(invoice)
+                continue
             for request in requests:
                 sheet_label = " + ".join(request.provenance.get("sheets", [])) or request.sheet
                 typer.echo(f"Resolved: {request.profile} | sheet: {sheet_label} | "

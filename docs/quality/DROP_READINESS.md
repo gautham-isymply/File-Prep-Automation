@@ -7,6 +7,10 @@ opt-in. A closing Explorer console still waits for Enter so its result is visibl
 
 ## Configure once
 
+**2026-12-17 CBG update.** A paired invoice drop publishes one workbook in
+the `cbg` folder after both checks pass. [Four invoice comparisons](CBG_QUERY_REVIEW.md)
+cover the manual pivot, charge codes and hours query dates.
+
 The standard build creates only `dist/singlefile/factoryprep.exe`. All twelve
 profiles and the approved corrections YAML are embedded. Copy only the EXE;
 no external config folder is produced or required. Explorer's working directory

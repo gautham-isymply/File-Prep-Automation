@@ -50,11 +50,13 @@ def _terms(profile: str, metrics: dict, rules: list[dict]) -> list[str]:
             column += " Reg" if name == names[0] else " OT 1.5"
         parts.append(f"{column} = {item['total']} ({item['rows']} rows{blanks})")
     ot = sum(Decimal(str(metrics[name]["total"])) for name in names[1:])
+    if profile in GROUPS["cbg"]:
+        return [" | ".join(parts)]
     return [" | ".join(parts), _hours(metrics[names[0]]["total"], ot)]
 
 
 def _filters(rules: list[dict]) -> str:
-    labels = {"in": "in", "not_in": "excluding", "cost_center_in": "in",
+    labels = {"in": "in", "exact_in": "in", "not_in": "excluding", "cost_center_in": "in",
               "code_in": "code in", "contains_any": "contains any"}
     filters = []
     for rule in rules:
@@ -76,6 +78,8 @@ def _weekly(profile: str, d: dict) -> list[str]:
     lines = [SCOPE[group or profile] + " | " + _period(d["reconciliation_period"])]
     if group:
         lines.append(f"{profile} contribution only. Compare the combined {group.upper()} total.")
+    if group == "cbg" and "reconciliation_period_rows" in d:
+        lines.append(f"Detail rows in the query week before filters: {d['reconciliation_period_rows']}")
     if group == "us" and "date_range" in d:
         span = d["date_range"]
         lines.append(f"Export dates before exclusions: {span['min']} through {span['max']}"
@@ -98,7 +102,7 @@ def _weekly(profile: str, d: dict) -> list[str]:
         check = d["cumulative_comparison"]
         lines.append(f"Manual CCB query | date >= {check['start']} | file ends {check['file_end']}")
         lines.extend(_terms(profile, check["metrics"], rules))
-    if profile in {"sgp", "gbr", "ccb", "cbg_core"}:
+    if profile in {"sgp", "gbr", "ccb"}:
         lines.append(DUPLICATES)
     return lines
 
@@ -155,9 +159,17 @@ def combined_lines(result: dict) -> list[str]:
         if (alt["paid_hours"], alt["ot_hours"]) == (result["paid_hours"], result["ot_hours"]):
             lines.append("Configured Core + SSI and manual Core + SSI agree.")
         else:
-            lines.extend(["Manual Core + SSI (comparison only)",
-                          _hours(alt["paid_hours"], alt["ot_hours"]), "Configured Core + SSI"])
-    lines.append(_hours(result["paid_hours"], result["ot_hours"]))
+            lines.extend(["Configured Core + SSI", _hours(result["paid_hours"], result["ot_hours"])])
+        lines.append("Manual hours query | Core REG + SSI Straight Hrs | Core OT + SSI Overtime Hrs")
+        lines.append(_hours(alt["paid_hours"], alt["ot_hours"]))
+    else:
+        lines.append(_hours(result["paid_hours"], result["ot_hours"]))
+    if group == "cbg":
+        period = result["period"]
+        lines.append("ZWPDHRSDT from " + period["start"].replace("-", "") + " to "
+                     + period["end"].replace("-", "") + " inclusive. Use SUM for hours.")
+        lines.append("The manual's post-load COUNT checks duplicates across all plants and dates.")
+        lines.append(DUPLICATES)
     return lines
 
 

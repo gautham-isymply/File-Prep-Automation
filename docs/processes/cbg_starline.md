@@ -1,7 +1,13 @@
 # Process: CBG Starline SSI (`cbg_starline`)
 
 **[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
-The console shows the charge-filtered Straight Hrs and Overtime Hrs contribution. With a matching Core report it adds these to REG and OT respectively for the combined CBG comparison.
+**2026-12-17 automatic invoice drop.** The second tab of the shared
+workbook is `Starline SSI`, after `Core`. Both must pass for publication.
+The filtered Straight Hrs and Overtime Hrs contributions add to Core REG
+and OT respectively. See the [query review](../quality/CBG_QUERY_REVIEW.md)
+and `diagnostics.combined_cbg` in either warning-free report. Whole-value
+charge matching accepts numeric or text codes and preserves punctuation.
+AutoFilter is enabled with no rows hidden.
 
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 13–16 (preparation), 17–19 (validation)  
 **Configuration:** [`config/profiles/cbg_starline.yaml`](../../config/profiles/cbg_starline.yaml) (mirrored in `src/factoryprep/profiles/`)  
@@ -33,7 +39,7 @@ Remove rows above header and below last data; convert `W/E Date` using Text to C
 
 **Output:** `xlsx`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
 
-**2026-12-07 validation summary:** `output.validation_sheet: true` adds
+**Explicit single-component preparation only.** `output.validation_sheet: true` adds
 `Validation` after `Starline SSI`, showing existing straight/overtime metrics,
 contributing row counts, exact charge-code filters, requested period, actual
 date scope, source hash and issues. Missing week/columns produce blank
@@ -55,9 +61,9 @@ two-sheet output as a reference. See
 
 **2026-12-03 received-source evidence:** [CBG review](../quality/CBG_WE20261107_REVIEW.md)
 finds nine already-tabular SSI rows with native 2026-11-07 dates and no Shift.
-The source Charge Code header does not match the current CHARGECODE diagnostic
-rule, so validation warns and produces no filtered metrics. Independent sums
-under the existing code list are 62.65 straight / 0 OT. This sample resolves its
+The historical run predated the Charge Code alias and lacked filtered metrics.
+The current profile reproduces the independent sums
+under the existing code list of 62.65 straight / 0 OT. This sample resolves its
 own dates, not text-date locale for other exports; no runtime changes made.
 
 The received 11/28/2026 text establishes MDY for this supported layout; other date conventions require explicit reviewed config. Content-driven boundaries are tested; broader locale and destination certification remain open (TD-009). Numeric source errors must be resolved, never silently omitted from sums.

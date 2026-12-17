@@ -70,7 +70,9 @@ Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending
 
 After preparation, [read the console comparisons](docs/OPERATIONS.md#post-prep-comparisons)
 for the dates, filters, paid and OT values to check against your query.
-Process both components together for combined CBG and US totals.
+Drop a CBG invoice once for one workbook with Core and Starline SSI and
+two JSON reports. See the [CBG query review](docs/quality/CBG_QUERY_REVIEW.md).
+Process both US components together for combined US totals.
 Validation filters keep detail rows intact. Only explicit exclusions such as
 Dayforce Receiving Farmingdale remove rows.
 
@@ -143,7 +145,7 @@ Default profiles and automation assets are embedded so installed/wheel/standalon
 4. **JZ scope and acceptance.** The supplied 2026 source/template established direct hours as Paid, separate next-row OT and a week 8 calendar anchor. Guarded weekly extraction is implemented alongside staging and approved custom raw-cell mapping. HC denotes headcount in the inspected workbook; no generic HC paid/OT inference is shipped. Other years/layouts need reviewed mapping. Sanitized fixture and operational acceptance remain open; see [JZ evidence](docs/quality/JZ_WK46_REVIEW.md).
 5. **Dayforce automatic refresh.** Opening the original files in Excel refreshes external data according to the manual. This program cannot trigger that refresh; feed it already-refreshed exports. Every Dayforce preparation requires a source-owner attestation tied to the saved export hash; Python does not prove that attestation is true. See the operations runbook for source_evidence YAML.
 6. **Week calendar discrepancy.** The manual's introduction specifies **Sunday–Saturday**, while some later SQL examples use a Monday/Sunday range. The tool adopts the stated Sunday–Saturday convention; verify SAP validation windows separately (out of scope).
-7. **CBG ambiguous date instructions.** The Core2/SSI screenshots and text do not fully enumerate the original headers, and the SSI wizard's YMD selection conflicts with the shown US-style display. The profile uses conservative auto parsing and `m/d/yyyy` output: ambiguous slash dates block until a reviewed custom profile declares the locale.
+7. **CBG date instructions.** The SSI wizard's YMD selection conflicts with the US-style preview. The supported SSI profile uses MDY text input and displays Excel dates as `m/d/yyyy`. Other layouts need reviewed mappings.
 8. **Taiwan destination.** Original example is CSV and prechecks describe *correct dates* without an explicit target date string format. Output uses CSV `MM/DD/YYYY`, configurable via the profile, pending actual destination specification.
 
 ## Safety boundaries

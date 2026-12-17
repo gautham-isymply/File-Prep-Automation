@@ -75,10 +75,16 @@ Intentional custom configuration requires explicit CLI options. See
 | `launcher.py`, `drop.py` | Console/EXE dispatch, Explorer closing pause, automatic fail-fast drops; guided mode only by explicit opt-in | cli (launcher only), automatic, drop_paths, fagl_drop, interactive, engine |
 | `reno_picker.py`, `reno_sheet.py` | Desktop Reno worksheet choice, sparse cached-cell reading, and projection through the existing Reno hours processor | config, io, detect, interactive, pipelines.reno, models, safety |
 | `drop_paths.py` | Allocate source-adjacent profile and period directories with a fresh leaf for each attempt | stdlib |
+| `cbg.py` | Stage two validated tabular details, recheck evidence and publish one invoice and two component reports | engine, interactive, io, models, reconcile, config, safety |
 
 Rule for new work: extend a YAML profile when behavior fits the tabular primitives; create a pipeline module only for distinct input shape/aggregation. Do not add business-specific parsing to `cli.py` or `io.py`. **This is a documented target boundary, not yet enforced by an import linter** ([TD-006](docs/exec-plans/tech-debt-tracker.md)).
 
 ## Operational invariants
+
+Automatic [CBG drops](docs/decisions/ADR-0020-cbg-invoice.md) use one
+`Prepared` per tab and one `RunReport` per component. In staging mode the
+engine returns the detail in memory and the invoice publisher owns both
+reports and the combined workbook.
 
 **2026-12-04 extension:** FAGL uses `cli.prepare-fagl` → `fagl.run_fagl` →
 `pipelines.fagl.prepare_fagl` for three explicit sources, then

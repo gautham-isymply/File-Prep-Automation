@@ -83,6 +83,12 @@ See the [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md) for the compari
 |---|---|---|---|
 | TD-032 | P0 open | Owner: unassigned. Two week 48 Explorer drops in computer use recorded `RENO_HOURS_CONFIRMED` for `C4` and published after the picker Prepare action without a separate approval action. The review dialog was not observed and the cause is unconfirmed. This risks recording an approval that the operator did not give. See [EP-0021](active/EP-0021-reno-sheet-picker.md). | Reproduce on the receiving desktop. The EXE waits for a separate decision. Yes publishes and audits the explicit choice. No and dismissal both block publication. The source hash remains unchanged. |
 
+## 2026-12-17 CBG destination comparison
+
+| ID | Priority/status | Scope / evidence | Closure test |
+|---|---|---|---|
+| TD-033 | P1 open | Owner unassigned. The operator reports a CBG mismatch. Four local invoice checks agree with the [manual sums](../quality/CBG_QUERY_REVIEW.md). The failing period and external results are unknown. | Compare both component contributions with the same week's CBG Temp Paid/OT sums. Verify loaded tabs, date mapping and relevant duplicate groups, document the variance and add a regression for any source defect. |
+
 ## Plan ownership
 
 2026-12-10 — EP-0016 encodes unattended defaults and audits all eleven flows.
