@@ -7,6 +7,7 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 
 | Plan | Current status | Next evidence/action |
 |---|---|---|
+| [EP-0023 — ANA open-orders load](active/EP-0023-ana-load.md) | Engineering/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
 | [EP-0022 — Farmingdale open-orders load](active/EP-0022-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
 | [EP-0021 — Reno worksheet picker](active/EP-0021-reno-sheet-picker.md) | EXE built and source-level checks passed | Operator's Explorer drop and saved workbook comparison |
 | [EP-0014 — filename detection and terminal questions](active/EP-0014-interactive-file-drop.md) | Engineering/current EXE/standalone, console and local Explorer drop pass | Receiving-desktop acceptance; real Dayforce and readable SGP layout evidence |

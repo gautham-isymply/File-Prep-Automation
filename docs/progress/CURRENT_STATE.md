@@ -17,14 +17,16 @@ Historical checkpoints and exact commands remain in the append-only
   earned hours and both template workflows show the contributing rows.
   Destination queries and duplicate checks remain external.
 
-- Twelve byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+- Thirteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`.
-- Four processing strategies: nine tabular profiles (including `farmingdale`
-  open orders with positional duplicate passthrough and opt-in `2xx` year-typo
-  audit warnings), Reno timecards, JZ category/weekly extraction, and monthly
-  FAGL consolidation. See the [process index](../processes/index.md) and
-  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md) for exact
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`.
+- Four processing strategies: ten tabular profiles (including `farmingdale`
+  and `ana` open orders with positional duplicate passthrough, opt-in `2xx`
+  year-typo audit warnings, and exact `clear_values` placeholder cleanup on
+  `ana`), Reno timecards, JZ category/weekly extraction, and monthly
+  FAGL consolidation. See the [process index](../processes/index.md),
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
+  [EP-0023](../exec-plans/active/EP-0023-ana-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -44,11 +46,11 @@ Historical checkpoints and exact commands remain in the append-only
   checks are blank/UNAVAILABLE; unconfirmed or unscoped values are PROVISIONAL.
   These are generated snapshots; regenerate after detail edits. See
   [EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md).
-- Scripted prepare/drop use twelve mirrored automation policies to resolve
+- Scripted prepare/drop use thirteen mirrored automation policies to resolve
   sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
   the packaged user-designated corrections file; CBG runs configured companions;
-  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale uses
+  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale and ANA use
   unique-sheet layout/filename detection with `period: {strategy: none}`. Dayforce evidence and
   FAGL month remain explicit contracts. The known November source set has an
   exact three-hash embedded month binding; unknown exports cannot reuse it.
@@ -66,13 +68,15 @@ Historical checkpoints and exact commands remain in the append-only
   SHA-256 `df8d7acb1dfa1bd3bbf2528bd467ff24ddd4ddf0a86cf2bd6f9cc496a7b553a3`.
   The operator will verify the Explorer action on the named workbook under
   [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
-  source embeds all twelve profiles and the approved corrections. Default runtime
+  source embeds all thirteen profiles and the approved corrections. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Source and destination certification stays open. See
-  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md).
+  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md),
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
+  [EP-0023](../exec-plans/active/EP-0023-ana-load.md).
 - Drops allocate a fresh folder under `factoryprep/<profile>` beside the source.
   Folder names include the local run date and the resolved week ending, month
-  or rolling source span. Farmingdale uses `Unscoped`. See
+  or rolling source span. Farmingdale and ANA use `Unscoped`. See
   [EP-0020](../exec-plans/completed/EP-0020-drop-results-folders.md).
 - [Reno](../processes/reno.md) prefers the latest fully sourced week across
   sheets, then the latest week with all weekdays. The desktop picker restricts
