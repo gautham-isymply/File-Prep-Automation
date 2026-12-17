@@ -69,7 +69,8 @@ Intentional custom configuration requires explicit CLI options. See
 | `engine.py` | Orchestration, quality gate, report, output lifecycle | config, detect, io, models, pipelines |
 | `validation.py` | Project existing report metrics, scope, filters and issues into optional supporting-sheet data; no new calculations | models, stdlib |
 | `fagl.py` | Three-source orchestration, full optional reference comparison and workbook publication | config, io, models, pipelines.fagl |
-| `reconcile.py` | Combine successful matching-week CBG/US source reports; validate component evidence | stdlib |
+| `reconcile.py` | Combine successful matching-week CBG/US source reports in memory or from JSON, validate component evidence | config, safety, stdlib |
+| `post_prep.py` | Format source comparisons and group current-run companion reports for the console | models, reconcile, stdlib |
 | `cli.py` | Typer commands, CLI exit codes and sequential batch | config, detect, engine, fagl, drop, reconcile |
 | `launcher.py`, `drop.py` | Console/EXE dispatch, Explorer closing pause, automatic fail-fast drops; guided mode only by explicit opt-in | cli (launcher only), automatic, drop_paths, fagl_drop, interactive, engine |
 | `reno_picker.py`, `reno_sheet.py` | Desktop Reno worksheet choice, sparse cached-cell reading, and projection through the existing Reno hours processor | config, io, detect, interactive, pipelines.reno, models, safety |

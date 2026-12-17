@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -91,7 +92,7 @@ def _validate_structure(data: dict, location: str) -> None:
     """Reject misspelled instructions rather than quietly using defaults."""
     _keys(data, "id description processor columns dates time_to_hours hours_encoding table "
           "header_scan_rows skip_summary_rows reconciliation reconciliation_date_column "
-          "reconciliation_contract_confirmed manual_review cross_field_sums "
+          "reconciliation_contract_confirmed manual_review cross_field_sums manual_departments comparison_start "
           "date_continuity_column date_continuity external_refresh source_schema_status output metadata "
           "defaults timecard source_mode raw_source weekly_source category_mapping exclude_rows "
           "companies source_headers detection source_sheet automation", location)
@@ -117,6 +118,23 @@ def _validate_structure(data: dict, location: str) -> None:
                     raise ConfigError(f"{location}.detection.{key}: patterns must not match empty names")
     if "metadata" in data:
         _mapping(data["metadata"], f"{location}.metadata")
+    if "manual_departments" in data:
+        departments = data["manual_departments"]
+        _strings(departments, "manual_departments")
+        keys = {re.sub("[^a-z0-9]+", "", d.lower()) for d in departments}
+        if (data["id"] != "cbg_core" or not departments or "" in keys
+                or len(keys) != len(departments)):
+            raise ConfigError("manual_departments requires distinct CBG Core departments")
+    if "comparison_start" in data:
+        start = data["comparison_start"]
+        _text(start, "comparison_start")
+        if data["id"] != "ccb" or not data.get("reconciliation_date_column"):
+            raise ConfigError("comparison_start requires a CCB reconciliation date column")
+        try:
+            if date.fromisoformat(start).isoformat() != start:
+                raise ValueError
+        except ValueError as exc:
+            raise ConfigError("comparison_start needs YYYY-MM-DD") from exc
     columns = _mapping(data.get("columns", {}), f"{location}.columns")
     _keys(columns, "required drop expected numeric negative_forbidden non_null duplicate_keys "
           "allow_blank allow_blank_when_inactive allow_duplicate_headers aliases numeric_if_present",
@@ -435,8 +453,6 @@ def _validate_structure(data: dict, location: str) -> None:
                 if not isinstance(spec.get(key), (str, int)) or isinstance(spec.get(key), bool):
                     raise ConfigError(f"{location}.category_mapping.{category}.{key} is required")
         if "weekly_source" in data:
-            from datetime import date
-
             weekly = _mapping(data["weekly_source"], f"{location}.weekly_source")
             _keys(weekly, "sheet year anchor_week anchor_sunday year_row week_row category_rows source_schema_status", "weekly_source")
             if weekly.get("source_schema_status", "provisional") not in ("provisional", "confirmed"):

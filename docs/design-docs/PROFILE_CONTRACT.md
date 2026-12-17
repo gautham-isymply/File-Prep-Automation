@@ -22,6 +22,8 @@
 | `exclude_rows` | *actual source row exclusion*, with optional expected label safeguard |
 | `reconciliation` | `{name, column, filters}` diagnostics. Optional nonblank `label` names the workbook summary row. Operators are `in`, `not_in`, `contains_any`, `cost_center_in` (exact `code > label` pairs), and `code_in` (exact numeric codes). Selected nonnumeric cells error. |
 | `reconciliation_date_column` | Requested-week diagnostic date predicate; resolved week from automation or --week-ending supplies metrics; never trims output rows |
+| `manual_departments` | Optional CBG Core list of distinct department labels for the manual REG/OT comparison. Independent of configured weekly metrics. |
+| `comparison_start` | Optional CCB lower bound as quoted ISO date text. Applies the same cost-center filters from that date through the end of the supplied file. |
 | `reconciliation_contract_confirmed` | False for incomplete Core filters; blocks combined reconciliation; setting true requires owner-reviewed filters/schema |
 | `columns.numeric_if_present` | Validate optional metric fields when present; not a required header |
 | `manual_review`, `cross_field_sums`, `date_continuity_column` | warning/anomaly checks |

@@ -1,5 +1,8 @@
 # Process: Reno (3601) Temp Timecards (`reno`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Compare the seven template dates and the weekly paid and OT sums for plant 3601. Review any Sunday default, holiday or approved hours warnings alongside the totals.
+
 **Manual evidence:** FactoryInsights_MANUAL_LOAD_Process.docx, pp26-28.  
 **Config:** [editable YAML](../../config/profiles/reno.yaml), identical to embedded YAML.  
 **Code:** [pipeline](../../src/factoryprep/pipelines/reno.py), [selected sheet](../../src/factoryprep/reno_sheet.py), [calendar tests](../../tests/test_reno_taiwan_calendar.py), and [picker tests](../../tests/test_reno_picker.py).

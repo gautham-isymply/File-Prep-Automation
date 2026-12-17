@@ -83,6 +83,8 @@ def test_ccb_drop_resolves_temp_latest_week_and_bundled_correction(tmp_path, mon
     assert "Choose worksheet" not in result.output
     assert "Path to" not in result.output
     assert "Corrections/evidence:" in result.output
+    assert "Paid hours (ZPAIDHRS) = 8.0" in result.output
+    assert "Paid hours (ZPAIDHRS) = 83.75" in result.output
 
 
 def test_configured_sheet_missing_fails_without_asking_or_fallback(tmp_path):
@@ -179,6 +181,8 @@ def test_approved_cbg_default_runs_both_and_unconfirmed_contract_still_blocks(tm
     result = runner.invoke(app, ["drop", str(source)])
     assert result.exit_code == 0, result.output
     assert "2 succeeded" in result.output
+    assert "Combined CBG | Plant CBG" in result.output
+    assert "Paid hours (ZPAIDHRS) = 16.0 | OT hours (ZOTHRS) = 2.0" in result.output
     prepared = [r for r in audits(tmp_path) if r["status"] == "PREPARED"]
     assert {r["profile"] for r in prepared} == {"cbg_core", "cbg_starline"}
     for report in prepared:

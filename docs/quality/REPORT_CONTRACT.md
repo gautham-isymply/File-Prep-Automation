@@ -1,5 +1,20 @@
 # JSON report contract and issue taxonomy
 
+## Post-prep source comparisons
+
+The [console checks](../OPERATIONS.md#post-prep-comparisons) use the same
+`filtered_reconciliation_metrics` as the weekly audit. `reconciliation_rules`
+records the metric definitions. CCB adds `cumulative_comparison` with start,
+file end and filtered metrics. Core adds `manual_pivot` with department rows,
+REG and OT totals. When present, the saved CBG reconciliation adds a separate
+`manual_comparison` for those totals plus SSI. Top-level paid and OT fields
+continue to use the configured selection.
+
+Reno and JZ add `template_hours` with dates, plants, profit centers and the
+two measures. Taiwan records `file_hours` and, when requested, `week_hours`
+with row counts and decimal strings. A failed report may contain intermediate
+diagnostics. Only successful runs print comparison values.
+
 ## FAGL consolidation extension (2026-12-04)
 
 `prepare-fagl` retains `RunReport` fields; `input_path` is the explicit manifest,

@@ -68,7 +68,11 @@ Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending
 | `taiwan` | Taiwan production-hours file | Date/series/null/negative checks and normalized CSV output | 36 |
 | `fagl` (use `prepare-fagl`) | Three monthly company exports | One workbook, ordered 3600/5600/7600 tabs, audited summary exclusions and explicit YYYYMM | Inventory ECC extract, FAGL Steps 1–7 |
 
-**Important distinction:** filters used in the manual to *validate totals after a load* (SGP departments, GBR departments and leave codes, CBG pay codes/charge codes, CCB CCs, Dayforce category/location filters) are **used for reconciliation metrics only**. They do **not** remove rows from the prepared source. Only documented pre-load exclusions remove rows (such as Dayforce Receiving Farmingdale).
+After preparation, [read the console comparisons](docs/OPERATIONS.md#post-prep-comparisons)
+for the dates, filters, paid and OT values to check against your query.
+Process both components together for combined CBG and US totals.
+Validation filters keep detail rows intact. Only explicit exclusions such as
+Dayforce Receiving Farmingdale remove rows.
 
 ## Commands
 

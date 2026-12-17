@@ -1,5 +1,8 @@
 # Process: CBG Starline SSI (`cbg_starline`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+The console shows the charge-filtered Straight Hrs and Overtime Hrs contribution. With a matching Core report it adds these to REG and OT respectively for the combined CBG comparison.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 13–16 (preparation), 17–19 (validation)  
 **Configuration:** [`config/profiles/cbg_starline.yaml`](../../config/profiles/cbg_starline.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  
@@ -38,10 +41,10 @@ date scope, source hash and issues. Missing week/columns produce blank
 numeric zero. The summary release originally retained the Charge Code mismatch; the
 2026-12-11 alias above resolves it while preserving the raw output label.
 
-This is a generated snapshot, as requested, rather than an interactive Excel
-PivotTable. Regenerate after detail edits. It covers this source component only;
-Core-plus-SSI totals still use the separate guarded `reconcile` command. It does
-not compare a loaded destination. For single-sheet packaging set
+Regenerate this single-component snapshot after detail edits. Drop and batch
+print Core-plus-SSI totals when both reports pass the pair checks. Use
+`reconcile` for saved reports. Destination comparison remains external.
+For single-sheet packaging set
 `output.validation_sheet: false` in a custom profile. Generic `--reference`
 still requires a single-sheet header template; do not pass the whole new
 two-sheet output as a reference. See

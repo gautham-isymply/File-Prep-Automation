@@ -22,6 +22,7 @@ from .pipelines.reno import (
     validate_reno_output,
 )
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
+from .post_prep import comparison_lines
 from .reno_sheet import MISSING_PICKED_DATES, prepare_picked_reno
 from .safety import file_hash, publish, same_path, temporary_path, write_json
 from .validation import build_validation_sheet
@@ -167,6 +168,12 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.columns_out = prepared.columns
         if spec.get("processor") == "reno":
             validate_reno_output(prepared, ctx, result)
+        if spec.get("processor") in {"reno", "jz"} and not result.errors:
+            result.diagnostics["template_hours"] = [
+                {"date": str(row["Date"]), "plant": row["Plant"],
+                 "profit_center": row["Profitcenter"], "paid": row["Paid Hours"],
+                 "ot": row["OT Hours"]} for row in prepared.rows
+            ]
         # A report containing nonfinite totals is not usable evidence. Check before publication.
         try:
             json.dumps(result.as_dict(), default=str, allow_nan=False)
@@ -254,4 +261,5 @@ def format_report(r: RunReport, *, concise: bool = False) -> str:
         count = sum(i.severity == "INFO" for i in r.issues)
         if count:
             lines.append(f"  Audit: {count} informational event(s) recorded in JSON report")
+    lines.extend(comparison_lines(r))
     return "\n".join(lines)

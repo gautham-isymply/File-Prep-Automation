@@ -12,6 +12,7 @@ from .drop_paths import create_drop_folder
 from .engine import format_report, run
 from .fagl_drop import fagl_group, prepare_fagl_drop
 from .interactive import CancelRun, ResolvedInput, SkipFile, resolve_input, show_summary
+from .post_prep import companion_lines
 from .terminal import panel, preparing
 
 
@@ -47,6 +48,7 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                        run_date, use_reno_picker) -> int:
     succeeded = 0
     monthly_groups = set()
+    reports = []
     for index, item in enumerate(files, 1):
         source = item.resolve()
         panel(f"FactoryPrep | File {index} of {len(files)}", f"File: {source}")
@@ -92,13 +94,18 @@ def _prepare_automatic(files, profile, config_dir, sheet, week_ending, strict, o
                     )
                 typer.echo(format_report(result, concise=True))
                 typer.echo(f"Quality report: {target.with_name(target.stem + '_quality.json')}")
+                reports.append(result)
                 if result.status == "FAILED":
                     raise ValueError(f"{request.profile} quality gate failed; see the causes above and JSON report")
                 succeeded += 1
         except (ValueError, OSError, CancelRun, KeyboardInterrupt) as exc:
+            for line in companion_lines(reports):
+                typer.echo(line)
             typer.echo(f"[FAILED] {exc or 'Cancelled by operator'}", err=True)
             typer.echo(f"Stopped immediately: {succeeded} succeeded; 1 failed; later files/jobs not processed.")
             return 1
+    for line in companion_lines(reports):
+        typer.echo(line)
     typer.echo(f"Drop complete: {succeeded} succeeded; 0 failed")
     return 0
 
@@ -108,6 +115,7 @@ def _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, over
     enabled = True
     failed = 0
     skipped = 0
+    reports = []
     succeeded = 0
     for index, source in enumerate(files, 1):
         if enabled:
@@ -134,6 +142,7 @@ def _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, over
                     overrides=request.overrides, input_resolution=request.provenance,
                 )
             typer.echo(format_report(result))
+            reports.append(result)
             typer.echo(f"Quality report: {target.with_name(target.stem + '_quality.json')}")
             failed += result.status == "FAILED"
             succeeded += result.status == "PREPARED"
@@ -147,6 +156,8 @@ def _prepare_guided(files, profile, config_dir, sheet, week_ending, strict, over
         except (ValueError, OSError) as exc:
             failed += 1
             typer.echo(f"[FAILED] Could not prepare: {exc}", err=True)
+    for line in companion_lines(reports):
+        typer.echo(line)
     typer.echo(f"Drop complete: {succeeded} succeeded; {failed} failed"
                + (f"; {skipped} skipped" if skipped else ""))
     return failed + skipped

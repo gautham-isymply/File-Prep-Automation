@@ -31,8 +31,7 @@ def _unique_object(pairs):
     return result
 
 
-def _read_component(path: Path) -> dict:
-    report = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+def _check_component(report: dict) -> None:
     if not isinstance(report, dict):
         raise TypeError("Component report must be a JSON object")
     issues, summary = report.get("issues"), report.get("summary")
@@ -52,10 +51,26 @@ def _read_component(path: Path) -> dict:
         raise TypeError("Component needs profile and diagnostics")
     if not isinstance(report.get("input_path"), str) or not report["input_path"].strip():
         raise ValueError("Component needs an input path")
-    return report
 
 
 def combine_reports(group: str, reports: list[Path], output: Path) -> dict:
+    report_hashes = {p: file_hash(p) for p in reports}
+    inputs = [(str(p), json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=_unique_object))
+              for p in reports]
+    result = combine_components(group, inputs)
+    protected = [*reports, *(Path(r[k]) for _, r in inputs
+                             for k in ("input_path", "output_path") if r.get(k))]
+    if any(same_path(output, p) for p in protected):
+        raise ValueError("Combined report must not overwrite inputs, outputs or component reports")
+    for path, digest in report_hashes.items():
+        if file_hash(path) != digest:
+            raise ValueError("Component report changed during reconciliation")
+    write_json(output, result)
+    return result
+
+
+def combine_components(group: str, reports: list[tuple[str, dict]]) -> dict:
+    """Apply identical evidence checks to current-run and saved report pairs."""
     if group not in GROUPS:
         raise ValueError("Reconciliation group must be us or cbg")
     expected = GROUPS[group]
@@ -63,10 +78,9 @@ def combine_reports(group: str, reports: list[Path], output: Path) -> dict:
         raise ValueError("Exactly two component reports are required")
     components = {}
     period = None
-    protected = list(reports)
-    report_hashes = {p: file_hash(p) for p in reports}
-    for path in reports:
-        report = _read_component(path)
+    manual = None
+    for path, report in reports:
+        _check_component(report)
         profile = report["profile"]
         if profile not in expected or profile in components:
             raise ValueError("Expected exactly one report per component profile")
@@ -105,19 +119,23 @@ def combine_reports(group: str, reports: list[Path], output: Path) -> dict:
         components[profile] = {"paid_hours": totals[0], "ot_hours": totals[1],
                                "source_sha256": diagnostics["source_sha256"],
                                "report": str(path)}
-        for key in ("input_path", "output_path"):
-            if report.get(key):
-                protected.append(Path(report[key]))
-    if any(same_path(output, p) for p in protected):
-        raise ValueError("Combined report must not overwrite inputs, outputs or component reports")
+        if profile == "cbg_core" and "manual_pivot" in diagnostics:
+            manual = diagnostics["manual_pivot"]["totals"]
+            if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0
+                   for v in (manual["REG"], manual["OT"])):
+                raise ValueError("Manual pivot totals must be finite nonnegative numbers")
     result = {"group": group, "status": "RECONCILED", "period": period,
               "components": components,
               "paid_hours": round(sum(c["paid_hours"] for c in components.values()), 6),
               "ot_hours": round(sum(c["ot_hours"] for c in components.values()), 6)}
     if any(not math.isfinite(result[key]) for key in ("paid_hours", "ot_hours")):
         raise ValueError("Combined totals must be finite")
-    for path, digest in report_hashes.items():
-        if file_hash(path) != digest:
-            raise ValueError("Component report changed during reconciliation")
-    write_json(output, result)
+    if manual:
+        ssi = components["cbg_starline"]
+        result["manual_comparison"] = {
+            "paid_hours": round(manual["REG"] + ssi["paid_hours"], 6),
+            "ot_hours": round(manual["OT"] + ssi["ot_hours"], 6),
+        }
+        if not all(math.isfinite(v) for v in result["manual_comparison"].values()):
+            raise ValueError("Combined manual totals must be finite")
     return result

@@ -17,6 +17,8 @@ description: CCB hours - numeric Reg/OT/Total, remove Notes, flag the specific d
 processor: tabular
 skip_summary_rows: true
 reconciliation_date_column: Row Labels
+# Additional open-ended file comparison from the manual, alongside the selected week.
+comparison_start: '2026-01-01'
 columns:
   required: [Row Labels, Dept, Sum of Reg Hr, Sum of OT1.5 Hr, Sum of OT2 Hr, Sum of Total Hr]
   aliases:

@@ -1,5 +1,8 @@
 # Process: Dayforce OData CCB (`dayforce_ccb`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Review the export dates before exclusions. Compare filtered Normal for Reg and OT 1.5 at DPC CCB. The US query needs the combined total with the same-week non-CCB export.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 32–35 (preparation p. 34, validation pp. 34–35)  
 **Configuration:** [`config/profiles/dayforce_ccb.yaml`](../../config/profiles/dayforce_ccb.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  

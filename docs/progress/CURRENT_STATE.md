@@ -10,6 +10,13 @@ Historical checkpoints and exact commands remain in the append-only
 
 ## Implemented behavior
 
+- [Post-prep comparisons](../OPERATIONS.md#post-prep-comparisons) print
+  scoped values after successful preparation or validation. Drop and batch
+  combine eligible CBG and US pairs. Core shows the manual pivot alongside
+  the approved selection. CCB adds the open-ended comparison, Taiwan adds
+  earned hours and both template workflows show the contributing rows.
+  Destination queries and duplicate checks remain external.
+
 - Twelve byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
   `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`.
@@ -54,9 +61,9 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Operator build: `dist/singlefile/factoryprep.exe`, 21,115,919 bytes, built
-  2026-12-16 with the Reno load gate and reference formatting. SHA-256
-  `feeaf8568cb9acdac7a19877f58dc408522f38c017954c3de6cdec36ef16794b`.
+- Operator build: `dist/singlefile/factoryprep.exe`, 21,128,723 bytes, built
+  2026-12-16 with the post-prep comparisons.
+  SHA-256 `435be78f12eb14d1305808a667e378d070a71f2a660fb94b90749d46689e3318`.
   The operator will verify the Explorer action on the named workbook under
   [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
   source embeds all twelve profiles and the approved corrections. Default runtime
@@ -103,6 +110,18 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-17 isolated post-prep PR checks passed 1,038 tests with 15 skipped,
+all 12 manual-output checks, Ruff and documentation checks. The December 16
+local build and test counts below also include separate SGP and Taiwan
+parser changes that remain outside this PR.
+
+2026-12-16 [post-prep checks](../exec-plans/completed/EP-0025-post-prep-checks.md)
+passed 1,048 tests with 15 skips. The separate local manual audit passed 12.
+Ruff, documentation and standalone smoke passed. Staged EXE runs produced
+eight outputs and blocked CCB on the existing 0.54-hour discrepancy. Ten
+original and staged hashes matched. Dayforce remains synthetic. Evidence
+is in `data/reports/post-prep-exe/`.
 
 2026-12-16 Reno load gate: the copied EXE reproduced the 64 cells of the
 February example on `Reno 2026 wk 9!A1:H8` and rejected an incomplete week.

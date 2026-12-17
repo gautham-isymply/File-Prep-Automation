@@ -155,8 +155,16 @@ def test_jz_exact_mapping_dates_and_totals(workbook_factory, tmp_path):
     target = tmp_path / "jz_output.xlsx"
     result = run("jz", src, target, week_ending=date(2026, 3, 14), strict=False)
     assert result.status == "PREPARED"
-    assert {k: v for k, v in result.diagnostics.items() if k not in {"source_sha256", "quality_policy"}} == {"week_start": "2026-03-08", "week_end": "2026-03-14",
-                                  "categories_matched": 5, "paid_total": 50, "ot_total": 10}
+    details = {k: v for k, v in result.diagnostics.items() if k not in {"source_sha256", "quality_policy"}}
+    assert details == {
+        "week_start": "2026-03-08", "week_end": "2026-03-14",
+        "categories_matched": 5, "paid_total": 50, "ot_total": 10,
+        "template_hours": [
+            {"date": "2026-03-08", "plant": 3618 if i == 0 else 3614, "profit_center": pc,
+             "paid": 8 + i, "ot": i}
+            for i, pc in enumerate(["BUSWAY", "COP", "FIB", "RAC", "DAT"])
+        ],
+    }
     wb = load_workbook(target)
     try:
         records = list(wb.active.values)[1:]

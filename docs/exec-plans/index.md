@@ -18,6 +18,9 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 
 ## Completed engineering plans
 
+- [EP-0025 — post-prep checks](completed/EP-0025-post-prep-checks.md) covers
+  console values, matching companion reports and standalone checks.
+
 - [EP-0020 — drop results folders](completed/EP-0020-drop-results-folders.md):
   profile/run-date/period folders, long Windows path coverage and copied-EXE rerun.
 

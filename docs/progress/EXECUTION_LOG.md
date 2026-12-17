@@ -955,3 +955,31 @@ tested runtime paths pass. Final docs/Ruff checks pass; plan moved to completed.
   `feeaf8568cb9acdac7a19877f58dc408522f38c017954c3de6cdec36ef16794b`.
   All 16 neighboring file hashes matched. The attached workbook and named
   timecard retained their source hashes.
+
+### 2026-12-16 — Post-prep comparisons (EP-0025)
+
+- Read the supplied DOCX and mapped each comparison to the source profiles.
+  Added console values and JSON evidence for the manual pivot, cumulative
+  CCB query, template detail and Taiwan totals. Reused the saved-report
+  checks for same-run CBG and Dayforce pairs. No downstream query was run.
+- `uv run pytest -q` passed 1,048 with 15 skipped. With
+  `FACTORYPREP_MANUAL_SAMPLES=1`, `uv run pytest -q tests/test_manual_output_samples.py`
+  passed 12. `uv run ruff check src tests` and `uv run python scripts/check_docs.py`
+  passed. The synthetic Dayforce checks need real-export follow-up under TD-007/016.
+- `scripts/build_exe.ps1 -OutputDirectory dist/post-prep` passed, including
+  standalone smoke. Eight outputs on sample copies and the expected CCB
+  block preserved all ten original and staged hashes. Independently checked
+  the three CCB diagnostic components on 2,387 rows. The gate withheld that
+  comparison from the console. See `data/reports/post-prep-exe/`.
+- Installed `dist/singlefile/factoryprep.exe` (21,128,723 bytes, SHA-256
+  `435be78f12eb14d1305808a667e378d070a71f2a660fb94b90749d46689e3318`).
+  The previous on-disk EXE differed from the prior checkpoint. Backed it up
+  under `build/post-prep-release` and verified all 21 neighboring file hashes.
+
+### 2026-12-17 — Isolated post-prep PR verification
+
+Exported the staged files against `origin/main` at `6c51ae9`, excluding
+earlier local SGP and Taiwan parser edits. Verified imports from that export.
+`uv run pytest -q` passed 1,038 with 15 skipped. The separate manual-output
+suite passed 12 using local copies. Documentation checks passed for all 12
+mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.

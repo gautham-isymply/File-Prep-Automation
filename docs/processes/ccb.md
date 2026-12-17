@@ -1,5 +1,8 @@
 # Process: CCB weekly hours (`ccb`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Compare the selected cost centers after approved corrections. The console shows Reg and OT1.5 + OT2 for both the requested week and the manual’s open-ended filter from 2026-01-01. The latter includes later dates present in the supplied file even when the selected week ends earlier.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 20–22 (preparation), 25–26 (reconciliation)  
 **Configuration:** [`config/profiles/ccb.yaml`](../../config/profiles/ccb.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  
@@ -26,7 +29,12 @@ Filter highlighted row by colour and change one `Sum of Reg Hr` cell from 65.8 t
 
 ## Current Python implementation (code-derived)
 
-**Updated 2026-11-26:** Four hours fields are numeric; Notes is removed. A reviewed override must match one row and the expected old value; replacement values are parsed and checked for invalid/negative values before use. The program never globally replaces 65.8 or silently recalculates Total. Summary markers are tested only in the first mapped column, with optional explicit table configuration and audit. Requested-week diagnostics now include separate Reg, OT1.5 and OT2 totals for the documented CC list; combine the two OT values for source reconciliation.
+Four hours fields are numeric and Notes is removed. A reviewed override must
+match one row and the expected old value. Replacement values are parsed and
+checked for invalid or negative values before use. The program never globally
+replaces 65.8 or silently recalculates Total. Summary markers are tested only
+in the first mapped column, with optional explicit table configuration and
+audit. The JSON retains Reg, OT1.5 and OT2 separately for the documented CCs.
 
 **Excel presentation (2026-11-26):** Four summarized hours columns use Number format `0.00` (two displayed decimals; stored values are not rounded). Static source fills in `Row Labels` follow retained rows. AutoFilter dropdowns cover all output rows, enabling colour filtering in Excel, with no active criteria as the manual instructs. Conditional formatting rules, font colours and other source styling are not copied. See [regressions](../../tests/test_ccb_formatting.py) and [EP-0008](../exec-plans/completed/EP-0008-ccb-excel-formatting.md).
 

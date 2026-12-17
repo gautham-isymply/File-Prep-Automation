@@ -1,5 +1,8 @@
 # Process: Dayforce OData non-CCB (`dayforce_non_ccb`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Review the export dates and filtered Normal for Reg and OT 1.5 at DPC BUS and DPC PAC. Use the combined total with the same-week attested CCB export for the US query.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 32–35 (validation pp. 34–35)  
 **Configuration:** [`config/profiles/dayforce_non_ccb.yaml`](../../config/profiles/dayforce_non_ccb.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  

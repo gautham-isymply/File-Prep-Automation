@@ -1,5 +1,8 @@
 # Completed execution plans
 
+- [EP-0025 — post-prep checks](EP-0025-post-prep-checks.md) completed 2026-12-16.
+  Source comparisons and companion totals verified in the CLI and EXE.
+
 - [EP-0020 — drop results folders](EP-0020-drop-results-folders.md): completed
   2026-12-14. Weekly, rolling and monthly folders verified with ten actual inputs
   and a repeated drop that preserved previous results.

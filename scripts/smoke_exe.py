@@ -49,7 +49,9 @@ def smoke(executable: Path) -> None:
         assert "PREPARED" in command("prepare", "--profile", "sgp", "--input",
                                      str(sources[0]), "--strict", "--week-ending", "2026-03-14")
         for _ in range(2):
-            assert "2 succeeded; 0 failed" in command(*map(str, sources), "--week-ending", "2026-03-14")
+            log = command(*map(str, sources), "--week-ending", "2026-03-14")
+            assert "2 succeeded; 0 failed" in log
+            assert log.count("Paid hours (ZPAIDHRS) = 8.0 | OT hours (ZOTHRS) = 2.0") == 2
         weekly = list(root.glob("factoryprep/sgp/*_WE-2026-03-14_*/*_quality.json"))
         assert len(weekly) == len({audit.parent for audit in weekly}) == 4
         assert "0 succeeded; 1 failed; later files/jobs not processed" in command(

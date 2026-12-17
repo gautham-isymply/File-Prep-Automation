@@ -194,6 +194,7 @@ def test_farmingdale_automatic_drop_works_prompt_free_and_blocks_typos_until_all
     ok = runner.invoke(app, ["drop", str(clean)])
     assert ok.exit_code == 0, ok.output
     assert "week ending: not required (config_none)" in ok.output
+    assert "Open orders | 1 detail rows" in ok.output and "ZPAIDHRS" not in ok.output
     prepared_csv = next(tmp_path.glob("factoryprep/farmingdale/*_Unscoped_*/*_farmingdale_prepared.csv"))
     with prepared_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         out_rows = list(csv.reader(handle))
