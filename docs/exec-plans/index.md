@@ -8,7 +8,7 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 | Plan | Current status | Next evidence/action |
 |---|---|---|
 | [EP-0022 — Farmingdale open-orders load](active/EP-0022-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
-| [EP-0021 — Reno worksheet picker](active/EP-0021-reno-sheet-picker.md) | EXE built and source-level checks passed | Operator's Explorer drop and saved workbook comparison |
+| [EP-0021 — Reno worksheet picker](active/EP-0021-reno-sheet-picker.md) | Explorer week 50 and cancel checks passed | Resolve the week 48 hours-review behavior (TD-032) |
 | [EP-0014 — filename detection and terminal questions](active/EP-0014-interactive-file-drop.md) | Engineering/current EXE/standalone, console and local Explorer drop pass | Receiving-desktop acceptance; real Dayforce and readable SGP layout evidence |
 | [EP-0011 — monthly FAGL preparation](active/EP-0011-fagl-workbook-preparation.md) | M1–M4 implemented and locally compared; M5 open | Approved sanitized fixture and receiving-schema/operational acceptance (TD-024) |
 | [EP-0001 — source/destination certification](active/EP-0001-source-contract-certification.md) | Cross-profile certification open; JZ/FAGL local comparisons available | Approved sanitized sources/expected outputs and signoff for all twelve profiles |

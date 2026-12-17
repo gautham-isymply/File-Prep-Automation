@@ -45,7 +45,7 @@ dated cells and weekday gaps retain their validation requirements.
 - [x] Diagnose the real Explorer drop and confirm the requested behavior.
 - [x] Implement sparse sheet reading, selection, and the missing-date warning.
 - [x] Build and publish the single-file executable in `dist/singlefile`.
-- [ ] Verify the rebuilt EXE with the same workbook in Explorer.
+- [x] Verify the rebuilt EXE with the same workbook in Explorer for week 50.
 - [x] Add and verify holiday warnings and per-cell review of numeric notes in
   automated drops, then publish the rebuilt EXE.
 - [x] Match the supplied header and seven-day template, verify blanks and actual
@@ -55,6 +55,8 @@ dated cells and weekday gaps retain their validation requirements.
   workbook before rebuilding the operator EXE.
 - [x] Verify missing weekend dates on picked and unattended runs, including
   both ends missing, actual weekend hours, weekday failures and strict mode.
+- [ ] Verify that week 48 waits for a separate explicit hours decision in
+  Explorer and that declining or closing the review blocks publication (TD-032).
 
 ## Step-by-step design
 
@@ -142,7 +144,22 @@ amounts matched independent sums and the weekly total was 378.15. The
 original and copied file hashes stayed unchanged. The unattended sample
 still used both source sheets for August 16–22 and totaled 178.5 hours.
 Automated tests verify strict publication, source-dated weekends, blocking
-weekday gaps and a blank Saturday cell. Physical Explorer acceptance remains open.
+weekday gaps and a blank Saturday cell.
+
+2026-12-17 computer-use validation dropped a hash-verified copy of the named
+workbook onto the installed build's exact EXE copy in Explorer. The picker showed
+weeks 50, 49 and 48 with their missing dates. Week 50 saved exactly December
+6–12, with numeric zero Paid and OT Hours at both weekends and five weekday
+totals matching independent source sums. Paid Hours totaled 378.15. Cancel
+closed the picker without creating a result folder. Both source hashes matched.
+
+Two week 48 runs published after the Prepare action, once via a click and once
+via Enter. In both runs the quality report recorded `RENO_HOURS_CONFIRMED`
+for `C4` without a separate confirmation action in computer use. The review
+dialog was not observed. The saved 188-hour outputs are diagnostic evidence
+only. The embedded review code uses a Yes/No dialog defaulting to No, so the
+cause of the observed behavior is unresolved (TD-032). Local evidence is in
+`data/reports/desktop-20261217-144521/verification.json`.
 
 ## Decisions
 
@@ -161,5 +178,5 @@ restore the previous EXE and source changes while preserving existing results.
 
 ## Next step
 
-The operator will test the Explorer drop and report the result. Verify the saved
-dates, amounts, and quality warning for the selected tab before closing this plan.
+Reproduce the week 48 review on the receiving desktop and verify that Yes
+publishes with a recorded decision, while No and dismissal block publication.

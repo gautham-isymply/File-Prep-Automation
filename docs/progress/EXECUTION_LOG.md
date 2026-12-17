@@ -1003,3 +1003,29 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   dates, warnings, totals and the seven saved rows. Installed the verified
   EXE in `dist/singlefile` and checked all 21 neighboring hashes. The backup
   is in `build/reno-weekends-release`. Physical Explorer acceptance stays open.
+
+### 2026-12-17 — Explorer validation of the operator EXE
+
+- Dropped staged local samples through Windows Explorer onto an exact copy of
+  `dist/singlefile/factoryprep.exe`. Compared 253,046 detail and header cells
+  across CBG Core, CBG SSI, FAGL, GBR, JZ and SGP with the prior verified
+  outputs. Values, types and number formats matched. Taiwan's 381-byte CSV
+  matched byte-for-byte. The CCB workbook was withheld for the known
+  row 2244 mismatch of 0.54 hours.
+- Opened the Reno picker on a copy of the named workbook. Week 50 published
+  December 6–12 with numeric zero hours for both missing weekend columns and
+  378.15 paid hours from independently verified weekday sums. Cancel published
+  no result. Two Week 48 runs recorded approval of `C4` without a separate
+  confirmation action in computer use. Recorded [TD-032](../exec-plans/tech-debt-tracker.md)
+  and kept [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md) active.
+- Both Dayforce profiles prepared synthetic inputs with hash-bound synthetic
+  evidence. Reconciled the saved pair to 16 paid and 4 OT hours and the local CBG
+  pair to 1,949.28 paid and 42.36 OT hours. A local Farmingdale CSV was rejected
+  because it lacked `Profit Center`. A synthetic Windows-1252 Farmingdale input
+  passed with positional duplicate headers and normalized dates. A separate
+  synthetic year-typo input was blocked and reported both corrections.
+- Rechecked the original and staged hashes for 11 local sources and the EXE,
+  plus six synthetic inputs and evidence files. All matched. Checks recorded
+  1,054 pytest passes and 15 skips, 12 opt-in manual-output passes, and passes
+  for documentation, Ruff and the standalone EXE smoke suite. Reports are in
+  `data/reports/desktop-20261217-144521/`.

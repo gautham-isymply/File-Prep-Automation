@@ -75,14 +75,13 @@ See the [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md) for the compari
 
 | ID | Priority/status | Scope / evidence | Closure test |
 |---|---|---|---|
-| TD-031 | P1 open | Owner: unassigned. Explorer launched the current single-file EXE with the named Reno workbook and displayed only the file banner. The read-only inspection found 16 stored rows on `2026 wk 50`, with formulas at `XFD5:XFD13` and `G1048576`. The shared XLSX reader expands the declared full-sheet rectangle before detection, and the run produced neither a report nor a prepared file. Week 50 has date headers for December 7–11. Header-only inspection under the current rule selected August 22. | A synthetic workbook with formulas at both worksheet limits yields a bounded read or a prompt, durable diagnostic with the exact sheet and cells. Repeat the Explorer drop against the named local workbook, verify its unchanged hash and visible outcome, and resolve the expected behavior for a newer incomplete calendar with the operator. |
+| TD-031 | P1 closed | Owner: unassigned. The shared XLSX reader previously stalled on `2026 wk 50`, with formulas at `XFD5:XFD13` and `G1048576`. The sparse reader now diagnoses exact edge cells in the regression test. The December 17 Explorer drop of a copy of the named workbook opened the picker and published week 50 with both approved weekend defaults, two warnings and 378.15 paid hours. The original and staged hashes matched. | Synthetic edge-cell test and local Explorer reproduction both pass. See [EP-0021](active/EP-0021-reno-sheet-picker.md). |
 
-The operator approved a picker for the three newest tabs and a non-blocking warning
-for missing dates on the selected tab. The replacement EXE is in `dist/singlefile`.
-The operator has supplied the seven-day template and approved a zero Paid Hours
-default when Sunday or Saturday lacks a date column. Week 50 now passes with
-both warnings and 378.15 paid hours. Missing weekdays still block publication. The Explorer test remains open under
-[EP-0021](active/EP-0021-reno-sheet-picker.md).
+## 2026-12-17 Reno hours review on the Explorer path
+
+| ID | Priority/status | Scope / evidence | Closure test |
+|---|---|---|---|
+| TD-032 | P0 open | Owner: unassigned. Two week 48 Explorer drops in computer use recorded `RENO_HOURS_CONFIRMED` for `C4` and published after the picker Prepare action without a separate approval action. The review dialog was not observed and the cause is unconfirmed. This risks recording an approval that the operator did not give. See [EP-0021](active/EP-0021-reno-sheet-picker.md). | Reproduce on the receiving desktop. The EXE waits for a separate decision. Yes publishes and audits the explicit choice. No and dismissal both block publication. The source hash remains unchanged. |
 
 ## Plan ownership
 

@@ -64,8 +64,9 @@ Historical checkpoints and exact commands remain in the append-only
 - Operator build: `dist/singlefile/factoryprep.exe`, 21,130,685 bytes, built
   2026-12-17 with the Reno weekend rule and post-prep comparisons.
   SHA-256 `df8d7acb1dfa1bd3bbf2528bd467ff24ddd4ddf0a86cf2bd6f9cc496a7b553a3`.
-  The operator will verify the Explorer action on the named workbook under
-  [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
+  The Explorer drop of the named Reno workbook passed for week 50 and for
+  cancellation. Week 48's separate hours approval remains unverified (TD-032).
+  See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
   source embeds all twelve profiles and the approved corrections. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Source and destination certification stays open. See
@@ -110,11 +111,21 @@ as approved sanitized production fixtures.
 
 ## Latest repository verification
 
+2026-12-17 Explorer validation exercised all twelve profiles with an exact copy
+of the installed EXE. Six local-sample XLSX flows matched 253,046 prior detail
+and header cells in values, types and number formats. Taiwan's CSV matched
+byte-for-byte. Reno week 50 matched independently summed weekday hours and saved
+seven dated rows. The CCB gate blocked on the known 0.54-hour difference.
+Both Dayforce profiles and Farmingdale's successful preparation used synthetic
+inputs. The local Farmingdale CSV lacked required `Profit Center`, and a separate
+synthetic year-typo fixture blocked as expected. Week 48 recorded an approval
+without a separate confirmation action in computer use on two attempts (TD-032).
+Local evidence is in `data/reports/desktop-20261217-144521/verification.json`.
+
 2026-12-17 [Reno weekend defaults](../decisions/ADR-0019-reno-weekends.md)
 passed 1,054 tests with 15 skips in the full working tree. All 12 manual-output
 checks, documentation checks, Ruff and standalone smoke passed. Week 50 now
-passes with two warnings, 378.15 paid hours and zero OT. Physical Explorer
-verification remains open.
+passes with two warnings, 378.15 paid hours and zero OT.
 
 2026-12-17 isolated post-prep PR checks passed 1,038 tests with 15 skipped,
 all 12 manual-output checks, Ruff and documentation checks. The December 16
