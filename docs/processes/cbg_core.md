@@ -1,5 +1,8 @@
 # Process: CBG Starline Core2 (`cbg_core`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+The manual names seven departments. The console shows REG and OT by department and the configured four-department totals separately. With a matching SSI report it also compares both combined selections. The existing Validation sheet keeps the approved selection.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 12–13 (Core2 preparation; validation pp. 17–18)  
 **Configuration:** [`config/profiles/cbg_core.yaml`](../../config/profiles/cbg_core.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  

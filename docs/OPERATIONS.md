@@ -1,5 +1,39 @@
 # Operations runbook — source preparation only
 
+## Post-prep comparisons
+
+Read **Post-prep** after a successful drop, prepare or batch job. Compare
+the printed dates, plant or segment and record sources with your query before
+matching the paid and OT sums. The console uses the actual run dates even
+where the manual's example dates differ. A validation-only run labels its
+results separately. Missing checks show **UNAVAILABLE**. A run with warnings
+shows **PROVISIONAL** if it publishes. Failed runs withhold comparison values.
+
+| Profile | What to compare |
+|---|---|
+| SGP | Selected DAYFORCEUC1 codes, NORM and OT. Counts show allowed blanks. |
+| GBR | Selected departments excluding leave, REGHOURS and O1HOURS + O2HOURS. |
+| CBG Core and SSI | REG/OT pivot plus charge-filtered straight/overtime. The configured four-department selection governs the report. The manual's seven-department comparison prints separately when the combined values differ. |
+| CCB | Segment CCB, selected cost centers, Reg and OT1.5 + OT2. Use **Manual CCB query** for the open-ended filter from 2026-01-01. Only dates in this file contribute. |
+| Reno and JZ | Reno daily rows for plant 3601. JZ profit centers for 3618 and 3614. Each prints the weekly template sum. |
+| Dayforce CCB and non-CCB | Review export minimum dates and weekly Normal by Reg and OT 1.5. Compare **Combined US** after both attested files run. |
+| Taiwan | Earned, paid and OT across the rolling file, plus the selected week if requested. |
+| FAGL and Farmingdale | Outside the weekly manual. FAGL reports stock per company and currency. Farmingdale reports open-order detail counts. |
+
+Drop the CBG invoice once for both tabs. For monthly Dayforce exports supply
+the comparison Saturday and each file's refresh evidence sidecar. For example
+
+```powershell
+uv run factoryprep drop dayforce_ccb.xlsx dayforce_non_ccb.xlsx --week-ending 2026-03-14
+```
+
+Drop and batch combine one warning-free pair per group and week in this run.
+For separate runs, pass both saved quality reports to `reconcile` as shown
+below. The tool reads no destination data. For the manual's duplicate query,
+expect zero groups with count above one across date, segment, plant, profit
+center and record source. Repeated source detail rows alone cannot establish
+whether a duplicate exists after loading.
+
 ## Monthly FAGL workbook
 
 ```powershell
@@ -166,10 +200,11 @@ Weekly metrics need a resolved Saturday, from profile automation or `--week-endi
 Copy a complete profile into a reviewed custom directory and pass `--config-dir` to declare supported business contracts. Keep its id unchanged. GBR `hours_encoding` maps each hour column to `excel_days`, `decimal_hours` or default `cell_format`. The default handles explicit duration cells/clock text and treats unformatted values of at least one as decimal hours; unformatted fractions block. Review unformatted units against a real source before acceptance. Setting `excel_days` on already-converted numbers would double-convert them; prepared workbooks should retain numeric format/units.
 
 An Explorer drop of a Reno XLSX/XLSM opens the three most recent named week
-sheets. Choose a tab to prepare only its actual dates and see any missing dates
-as a non-blocking warning. Use `drop --reno-picker` to open the same desktop
-picker explicitly. Unattended Reno commands still use the latest complete
-Sunday–Saturday calendar supported by actual dated columns. Both routes use
+sheets. Choose a tab to prepare just that week. Use `drop --reno-picker` to
+open the same desktop picker explicitly. Unattended Reno commands prefer the
+latest fully sourced week, then the latest week with all five weekdays.
+Each absent Sunday or Saturday gets a dated row with zero Paid and OT Hours
+and a warning. Missing weekdays block publication. Both routes use
 unique dot/comma decimal parsing and block blank hours or unapproved status text.
 Any owner-approved zero handling in a custom profile is audited. Table bounds use
 absolute one-based worksheet row numbers. See the [Reno runbook](processes/reno.md).
@@ -208,4 +243,8 @@ After preparing or validating both US files with matching weeks and attestations
 uv run factoryprep reconcile --group us --component CCB_quality.json --component NON_CCB_quality.json --output US_weekly_audit.json
 ```
 
-Use `--group cbg` with Core and SSI reports only after a custom Core profile supplies approved department filters, a parsed reconciliation_date_column and `reconciliation_contract_confirmed: true`. Both components must be warning-free, with consistent issues/summary, literal confirmed/scoped booleans, identical periods and complete finite metrics. Warning exceptions on preparation do not relax combination. Missing evidence blocks combination. The combined artifact is local source totals, not downstream validation.
+Use `--group cbg` with Core and SSI reports. The embedded Core profile supplies
+the approved departments and week column. Both components must be warning-free
+with consistent issue counts, confirmed filters, matching scoped weeks and
+complete finite metrics. Warning exceptions during preparation do not relax
+these requirements. Missing evidence blocks combination.

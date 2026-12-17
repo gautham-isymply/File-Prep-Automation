@@ -11,7 +11,7 @@ from .detect import Candidate, inspect_source
 from .interactive import ResolvedInput, saturday
 from .io import read_book
 from .models import RawSheet, RunReport
-from .pipelines.reno import _dates_in_row, calendar_week
+from .pipelines.reno import calendar_week, reno_header_dates
 from .pipelines.tabular import _find_header, _header_mapping, _row_is_summary
 from .safety import file_hash
 from .table import table_end
@@ -86,9 +86,7 @@ def _rolling_span(sheet: RawSheet, spec: dict, week: date | None) -> tuple[date,
 
 
 def _reno_end(sheet: RawSheet, spec: dict) -> date:
-    rows = [_dates_in_row(row, spec.get("timecard", {}).get("date_input", "DMY"))
-            for row in sheet.rows[:15]]
-    matches = [values for values in rows if len(set(values.values())) >= 7]
+    matches = [dates for row in sheet.rows[:15] if (dates := reno_header_dates(row, spec))]
     if len(matches) != 1:
         raise ValueError(f"{sheet.name}: expected one unambiguous Reno date header, found {len(matches)}")
     return max(matches[0].values())
@@ -210,6 +208,8 @@ def resolve_automatic(source: Path, profile: str = "auto", config_dir: Path | No
             selected_sheets = list(dict.fromkeys(value[0].name for value in selected.values()))
             resolved_sheet = sheet or spec.get("source_sheet")
             week_origin = "cli" if week_ending is not None else "source_latest_complete_calendar_week"
+            if week_ending is None and len(selected) < 7:
+                week_origin = "source_latest_week_with_weekend_defaults"
             sheet_origin = "cli" if sheet else "config_calendar_week"
         elif len(matches) > 1 and auto.get("sheet_selection") == "latest_date_header":
             ends = {c.sheet: _reno_end(next(s for s in book.sheets if s.name == c.sheet), spec) for c in matches}

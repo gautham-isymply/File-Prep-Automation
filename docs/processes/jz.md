@@ -1,5 +1,8 @@
 # Process: JZ-BUS and JZ-DAT (`jz`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Review the five Sunday rows by plant and profit center. Compare the combined paid and OT totals for plants 3618 and 3614. The comparison consumes the mapped template fields and never splits raw HC hours.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 29–31 (preparation pp. 29–30)  
 **Configuration:** [`config/profiles/jz.yaml`](../../config/profiles/jz.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/jz.py`](../../src/factoryprep/pipelines/jz.py)  

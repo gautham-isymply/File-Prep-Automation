@@ -50,7 +50,7 @@ uv run pytest -q
 
 Once a run establishes a safe report context, a `*_quality.json` report is generated next to the expected output, including handled preparation failures. Configuration, detection, manifest or unsafe-path failures can occur before a report is written. ERRORs and WARNINGs block output by default. An explicit `--allow-warnings` permits a reviewed candidate and records `WARNINGS_ALLOWED`; ERRORs always block. Existing outputs require `--overwrite`. Exit status `2` represents a validation/preparation failure.
 
-Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending`; monthly source rows remain in the candidate. Dayforce requires hash-bound refresh evidence using `--overrides`. Reno's unattended mode assembles the latest complete Sunday–Saturday week. An Explorer drop opens the three-sheet picker and uses the chosen sheet's actual dates. Taiwan validates its confirmed rolling production span with Sundays excluded, retaining all observed rows. See [correction contracts](docs/OPERATIONS.md#manual-correction-contracts-2026-11-26) and the [Reno runbook](docs/processes/reno.md).
+Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending`; monthly source rows remain in the candidate. Dayforce requires hash-bound refresh evidence using `--overrides`. Reno prefers the latest fully sourced week in unattended mode. Explorer lets you choose a sheet. Both routes warn and add zero Paid and OT Hours for each missing Sunday or Saturday in the resolved week. Taiwan validates its confirmed rolling production span with Sundays excluded, retaining all observed rows. See [correction contracts](docs/OPERATIONS.md#manual-correction-contracts-2026-11-26) and the [Reno runbook](docs/processes/reno.md).
 
 ## Workflow inventory
 
@@ -68,7 +68,11 @@ Weekly diagnostics use a configured/inferred Saturday or explicit `--week-ending
 | `taiwan` | Taiwan production-hours file | Date/series/null/negative checks and normalized CSV output | 36 |
 | `fagl` (use `prepare-fagl`) | Three monthly company exports | One workbook, ordered 3600/5600/7600 tabs, audited summary exclusions and explicit YYYYMM | Inventory ECC extract, FAGL Steps 1–7 |
 
-**Important distinction:** filters used in the manual to *validate totals after a load* (SGP departments, GBR departments and leave codes, CBG pay codes/charge codes, CCB CCs, Dayforce category/location filters) are **used for reconciliation metrics only**. They do **not** remove rows from the prepared source. Only documented pre-load exclusions remove rows (such as Dayforce Receiving Farmingdale).
+After preparation, [read the console comparisons](docs/OPERATIONS.md#post-prep-comparisons)
+for the dates, filters, paid and OT values to check against your query.
+Process both components together for combined CBG and US totals.
+Validation filters keep detail rows intact. Only explicit exclusions such as
+Dayforce Receiving Farmingdale remove rows.
 
 ## Commands
 
@@ -146,7 +150,7 @@ Default profiles and automation assets are embedded so installed/wheel/standalon
 
 - Never changes the source file; prepared output is written via a temporary file, then atomically renamed.
 - Reports exact header/format problems and fails before writing any new output when critical checks fail.
-- Does not manufacture missing source rows, dates, daily hours or overtime values unless the manual expressly instructs a template with zero OT (Reno).
+- Keeps source observations separate from the Reno template’s fixed zero OT and operator-approved weekend defaults.
 - Includes weekly hours and monthly FAGL source preparation; no BW stage deletion, DTPs, ADSOs, emails or PBI.
 - A failed run will not remove a previously generated output; the JSON report warns if an old output remains, so operators must use the report/status, not just file existence.
 

@@ -1,5 +1,8 @@
 # FAGL — Monthly inventory reconciliation file preparation
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+The weekly hours manual does not cover inventory. The console shows the reporting month, each company’s Material Stock by currency, detail count and excluded summary count.
+
 ## Manual facts
 
 The inventory ECC extract manual's **Extract and Load FAGL_MM_RECON data**,

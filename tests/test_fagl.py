@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 from factoryprep.cli import app
 from factoryprep.config import ConfigError, load_fagl_manifest, load_profile
-from factoryprep.engine import run
+from factoryprep.engine import format_report, run
 from factoryprep.fagl import run_fagl
 
 
@@ -86,6 +86,10 @@ def test_consolidation_preserves_types_values_order_and_sources(exports):
     result = run_fagl(manifest, "202611", output)
     assert result.status == "PREPARED", result.as_dict()
     assert (result.rows_in, result.rows_out) == (18, 12)
+    rendered = format_report(result, concise=True)
+    assert "Material Stock | 202611" in rendered and "ZPAIDHRS" not in rendered
+    for company, currency in zip(("3600", "5600", "7600"), ("USD", "EUR", "TWD")):
+        assert f"{company} | {currency} 1.000 | 4 rows" in rendered
     assert {p: digest(p) for p in paths} == before
     wb = load_workbook(output, data_only=False)
     assert wb.sheetnames == ["3600", "5600", "7600"]

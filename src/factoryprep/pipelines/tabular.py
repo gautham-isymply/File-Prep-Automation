@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from ..models import CellValue, Context, Prepared, RawSheet, RunReport
@@ -379,9 +380,25 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
     if continuity:
         diagnostics["date_continuity"] = continuity
     if ctx.week_ending:
-        from datetime import timedelta
         diagnostics["reconciliation_period"] = {
             "start": str(ctx.week_ending - timedelta(days=6)), "end": str(ctx.week_ending)}
+    if profile.get("reconciliation"):
+        diagnostics["reconciliation_rules"] = profile["reconciliation"]
+    if rows and not report.errors:
+        if profile.get("comparison_start") and metrics:
+            start = date.fromisoformat(profile["comparison_start"])
+            diagnostics["cumulative_comparison"] = {
+                "start": str(start), "file_end": str(max(r[date_column] for r in rows)),
+                "metrics": _calculate_metrics(rows, profile, report, since=start),
+            }
+        if (profile.get("manual_departments") and ctx.week_ending and metrics
+                and {"Department", "Hours/Units", "Pay Code", date_column} <= rows[0].keys()):
+            diagnostics["manual_pivot"] = _department_pivot(rows, profile, ctx.week_ending)
+        if profile["id"] == "taiwan" and continuity:
+            diagnostics["file_hours"] = _taiwan_totals(rows)
+            if ctx.week_ending:
+                diagnostics["week_hours"] = _taiwan_totals(
+                    _week_rows(rows, date_column, ctx.week_ending))
     output = profile.get("output", {})
     fill_columns = set(output.get("preserve_fill_columns", []))
     fills = [{name: sheet.rows[origin - 1][index].fill
@@ -517,17 +534,49 @@ def _check_dates(rows: list[dict], origins: list[int], profile: dict, ctx: Conte
             "missing_dates": [str(day) for day in missing]}
 
 
+def _week_rows(rows: list[dict], column: str, end: date) -> list[dict]:
+    start = end - timedelta(days=6)
+    return [r for r in rows if isinstance(r.get(column), date) and start <= r[column] <= end]
+
+
+def _taiwan_totals(rows: list[dict]) -> dict:
+    # Keep CSV precision in JSON and at the terminal, without a float conversion.
+    result = {"rows": len(rows)}
+    for col in ("Earn_Hours", "Paid_Hours", "Overtime_Hours"):
+        total = sum((Decimal(str(r[col])) for r in rows), Decimal(0))
+        result[col] = str(total.to_integral() if total == total.to_integral() else total)
+    return result
+
+
+def _department_pivot(rows: list[dict], profile: dict, week: date) -> dict:
+    """Separate DOCX comparison, independent of the approved Core selection."""
+    labels = {norm(d): d for d in profile["manual_departments"]}
+    pivot = {d: {"REG": 0.0, "OT": 0.0, "rows": 0} for d in labels.values()}
+    totals = {"REG": 0.0, "OT": 0.0}
+    for row in _week_rows(rows, profile["reconciliation_date_column"], week):
+        dept = labels.get(norm(row["Department"]))
+        code = norm(row["Pay Code"]).upper()
+        if dept and code in totals:
+            pivot[dept][code] += row["Hours/Units"]
+            pivot[dept]["rows"] += 1
+            totals[code] += row["Hours/Units"]
+    for item in [*pivot.values(), totals]:
+        for code in totals:
+            item[code] = round(item[code], 6)
+    return {"departments": pivot, "totals": totals}
+
+
 def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
-                       week_ending: date | None = None) -> dict:
+                       week_ending: date | None = None, *, since: date | None = None) -> dict:
     """Metrics are advisory source totals, NEVER filters applied to output."""
     results: dict[str, Any] = {}
     if not profile.get("reconciliation"):
         return results
-    if not profile.get("reconciliation_contract_confirmed", True):
+    if not since and not profile.get("reconciliation_contract_confirmed", True):
         report.add("WARNING", "RECONCILIATION_CONTRACT_UNCONFIRMED",
                    "Department filters are unconfirmed; totals are provisional")
     date_column = profile.get("reconciliation_date_column")
-    if date_column and not week_ending:
+    if date_column and not week_ending and not since:
         report.add("WARNING", "RECONCILIATION_WEEK_REQUIRED",
                    "Use --week-ending for weekly totals; unscoped totals are not reported")
         return results
@@ -542,11 +591,10 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
                        f"Cannot calculate {spec['name']}; missing columns {absent}")
             continue
         selected = rows
-        if date_column and week_ending:
-            from datetime import timedelta
-            start = week_ending - timedelta(days=6)
-            selected = [r for r in selected if isinstance(r.get(date_column), date)
-                        and start <= r[date_column] <= week_ending]
+        if since:
+            selected = [r for r in rows if r[date_column] >= since]
+        elif date_column and week_ending:
+            selected = _week_rows(rows, date_column, week_ending)
         for rule in spec.get("filters", []):
             col = rule["column"]
             if "in" in rule:

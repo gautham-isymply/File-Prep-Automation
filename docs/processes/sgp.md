@@ -1,5 +1,8 @@
 # Process: SGP attendance (`sgp`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Compare weekly NORM and OT for selected DAYFORCEUC1 codes. The console includes matched rows and blank counts. Blanks contribute no hours.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 1–3 (preparation on pp. 1–2; source reconciliation on p. 3)  
 **Configuration:** [`config/profiles/sgp.yaml`](../../config/profiles/sgp.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  

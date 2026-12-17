@@ -14,6 +14,8 @@ from ..transform import is_blank, norm, parse_date, parse_number
 
 HOLIDAY_HOURS = "RENO_HOLIDAY_HOURS"
 CONFIRMED_HOURS = "RENO_HOURS_CONFIRMED"
+MISSING_DATES = "MISSING_WEEK_DATES"
+WEEKEND = {6: "Sunday", 5: "Saturday"}
 HOURS_NOTE = re.compile(
     r"(?:(?P<before>[^\W\d_]+(?:[ \t]+[^\W\d_]+)*):?[ \t]+)?"
     r"(?P<number>[+-]?[0-9]+(?:[.,][0-9]+)?)(?:[ \t]+(?P<after>[^\W\d_][^\d]*))?"
@@ -37,6 +39,43 @@ class MissingWeekDates(ValueError):
 
 def reno_week_dates(saturday: date) -> list[date]:
     return [saturday - timedelta(days=offset) for offset in range(6, -1, -1)]
+
+
+def _can_default(day: date, profile: dict) -> bool:
+    name = WEEKEND.get(day.weekday())
+    return bool(name and profile["timecard"].get(f"missing_{name.lower()}_zero"))
+
+
+def _load_row(profile: dict, day: date, paid: float | None) -> dict:
+    defaults = profile["defaults"]
+    return {"Segment": defaults["segment"], "Plant": int(defaults["plant"]),
+            "Plant name": defaults["plant_name"], "Profitcenter": defaults["profit_center"],
+            "Companycode": int(defaults["company_code"]), "Date": day,
+            "Paid Hours": paid, "OT Hours": 0.0}
+
+
+def _finish_week(result: Prepared, profile: dict, report: RunReport, end: date) -> None:
+    """Fill absent dates only after combining all eligible source columns."""
+    days = reno_week_dates(end)
+    present = {row["Date"] for row in result.rows}
+    missing = [day for day in days if day not in present]
+    result.diagnostics["week_start"] = str(days[0])
+    result.diagnostics["missing_week_dates"] = [str(day) for day in missing]
+    for name in WEEKEND.values():
+        result.diagnostics[f"defaulted_{name.lower()}_paid_hours_date"] = None
+    for day in missing:
+        if _can_default(day, profile):
+            name = WEEKEND[day.weekday()]
+            result.rows.append(_load_row(profile, day, 0.0))
+            result.diagnostics[f"defaulted_{name.lower()}_paid_hours_date"] = str(day)
+            report.add("WARNING", MISSING_DATES,
+                       f"Missing date column. Paid Hours for {name} {day} was set to 0. "
+                       "OT Hours = 0.", column=str(day))
+        else:
+            result.rows.append(_load_row(profile, day, None))
+            report.add("ERROR", MISSING_DATES, f"Missing required Reno date column for {day}.",
+                       column=str(day))
+    result.rows.sort(key=lambda row: row["Date"])
 
 
 def validate_reno_output(prepared: Prepared, ctx: Context, report: RunReport) -> None:
@@ -102,6 +141,42 @@ def _dates_in_row(row: list, mode: str = "DMY") -> dict[int, date]:
     return dates
 
 
+def reno_header_dates(row: list, profile: dict) -> dict[int, date]:
+    """Accept a shorter header only for a uniquely mapped week missing weekend dates."""
+    mode = profile["timecard"].get("date_input", "DMY")
+    dates = _dates_in_row(row, mode)
+    if len(set(dates.values())) >= 7:
+        return dates
+    mappings = ([_dates_in_row(row, locale) for locale in ("DMY", "MDY", "YMD")]
+                if mode == "contiguous_week" else [dates])
+    columns = set().union(*mappings)
+    if len(columns) not in (5, 6):
+        return {}
+    options = []
+    for mapping in mappings:
+        ordered = list(mapping.values())
+        if set(mapping) != columns or ordered != sorted(set(ordered)):
+            continue
+        end = ordered[0] + timedelta(days=(5 - ordered[0].weekday()) % 7)
+        days = reno_week_dates(end)
+        if (ordered == [day for day in days if day in ordered]
+                and all(day in ordered or _can_default(day, profile) for day in days)
+                and mapping not in options):
+            options.append(mapping)
+    if len(options) > 1:
+        raise ValueError("Ambiguous Reno date header with missing weekend dates")
+    if not options:
+        return {}
+    # Ignore historical layouts with extra headers (e.g. OFF). They cannot
+    # establish a week, but should not disqualify valid tabs in the same book.
+    for index, cell in enumerate(row):
+        if index and index not in columns and not is_blank(cell.value) and norm(cell.value) not in {
+            "total", "totalhrs", "totalhours", "agency", "managernotes", "notes",
+        }:
+            return {}
+    return options[0]
+
+
 def _hours(value, decimal: str) -> float:
     if decimal != "unique":
         return parse_number(value, decimal)
@@ -134,9 +209,8 @@ def calendar_week(sheets: list[RawSheet], profile: dict, week: date | None = Non
     sources = {}
     omitted = []
     for sheet in sheets:
-        headers = [(i, _dates_in_row(row, profile["timecard"]["date_input"]))
-                   for i, row in enumerate(sheet.rows[:15])]
-        headers = [(i, dates) for i, dates in headers if len(dates) == 7]
+        headers = [(i, dates) for i, row in enumerate(sheet.rows[:15])
+                   if (dates := reno_header_dates(row, profile))]
         if not headers:
             omitted.append({"sheet": sheet.name, "reason": "no_unique_contiguous_date_header"})
             continue
@@ -148,19 +222,23 @@ def calendar_week(sheets: list[RawSheet], profile: dict, week: date | None = Non
     complete = [day for day in sources if day.weekday() == 5
                 and all(day - timedelta(days=n) in sources for n in range(7))]
     if week is None:
-        if not complete:
-            raise MissingWeekDates("MISSING_WEEK_DATES: Reno has no complete Sunday-Saturday source coverage")
-        week = max(complete)
+        eligible = complete or [
+            friday + timedelta(days=1) for friday in sources if friday.weekday() == 4
+            and all(d in sources or _can_default(d, profile)
+                    for d in reno_week_dates(friday + timedelta(days=1)))]
+        if not eligible:
+            raise MissingWeekDates("MISSING_WEEK_DATES: Reno has no week with all required dates")
+        week = max(eligible)
     if week.weekday() != 5:
         raise ValueError("Reno week-ending must be Saturday")
     days = reno_week_dates(week)
-    missing = [str(day) for day in days if day not in sources]
+    missing = [str(day) for day in days if day not in sources and not _can_default(day, profile)]
     if missing:
         raise MissingWeekDates(f"MISSING_WEEK_DATES: missing actual Reno source date columns: {missing}")
-    duplicates = [str(day) for day in days if len(sources[day]) != 1]
+    duplicates = [str(day) for day in days if day in sources and len(sources[day]) != 1]
     if duplicates:
         raise ValueError(f"Ambiguous Reno source columns for dates {duplicates}; no duplicate observations were summed")
-    selected = {day: sources[day][0] for day in days}
+    selected = {day: sources[day][0] for day in days if day in sources}
     return week, selected, {"omitted_sheet_layouts": omitted,
                             "later_unselected_dates": [str(day) for day in sorted(sources) if day > week]}
 
@@ -171,11 +249,11 @@ def choose_reno_sheet(sheets: list[RawSheet], ctx: Context) -> tuple[RawSheet, i
         if ctx.sheet_override and ctx.sheet_override != sheet.name:
             continue
         for i, row in enumerate(sheet.rows[:15]):
-            dates = _dates_in_row(row, ctx.profile.get("timecard", {}).get("date_input", "DMY"))
-            if len(set(dates.values())) >= 7:
+            dates = reno_header_dates(row, ctx.profile)
+            if dates:
                 candidates.append((sheet, i, dates))
     if not candidates:
-        raise ValueError("Could not locate a Reno daily date header (7 dates) in first 15 rows")
+        raise ValueError("Could not locate a Reno daily date header in first 15 rows")
     if len(candidates) > 1:
         raise ValueError("Multiple Reno timecard sheets detected: use --sheet")
     return candidates[0]
@@ -183,12 +261,13 @@ def choose_reno_sheet(sheets: list[RawSheet], ctx: Context) -> tuple[RawSheet, i
 
 def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, date],
                  ctx: Context, report: RunReport, selected_days: list[date] | None = None,
-                 *, output_days: list[date] | None = None,
-                 source_row_numbers: list[int] | None = None,
+                 *, source_row_numbers: list[int] | None = None,
                  source_columns: list[int] | None = None,
                  review_hours: ReviewRenoHours | None = None,
                  reconcile_employee_totals: bool = True) -> Prepared:
     week_ending = ctx.week_ending or max(date_columns.values())
+    if ctx.week_ending is None and week_ending.weekday() == 4 and len(date_columns) < 7:
+        week_ending += timedelta(days=1)
     if ctx.week_ending is None and len(set(date_columns.values())) > 7:
         report.add("ERROR", "WEEK_END_REQUIRED", "Multiple source weeks require --week-ending")
     if week_ending.weekday() != 5:
@@ -197,10 +276,8 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
     col_by_date = {dt: col for col, dt in date_columns.items()}
     if len(col_by_date) != len(date_columns):
         report.add("ERROR", "DUPLICATE_WEEK_DATES", "Repeated dates in Reno timecard header")
-    missing = [day for day in expected if day not in col_by_date]
     extra = [day for day in col_by_date if day not in expected]
-    if missing:
-        report.add("ERROR", "MISSING_WEEK_DATES", f"Missing date columns: {missing}")
+    expected = [day for day in expected if day in col_by_date]
     if extra and selected_days is None:
         report.add("WARNING", "OTHER_WEEK_DATES", f"Other date columns ignored: {extra}")
     totals = {day: 0.0 for day in expected}
@@ -331,25 +408,23 @@ def prepare_reno(sheet: RawSheet, header_index: int, date_columns: dict[int, dat
     for day, count in observed.items():
         if not count:
             report.add("ERROR", "NO_DAILY_EVIDENCE", "No approved hours observations for date", column=str(day))
-    defaults = ctx.profile.get("defaults", {})
     output = ctx.profile.get("output", {})
     columns = output.get("columns", [
         "Segment", "Plant", "Plant name", "Profitcenter", "Companycode", "Date", "Paid Hours", "OT Hours"
     ])
-    rows = [{"Segment": defaults["segment"], "Plant": int(defaults["plant"]),
-             "Plant name": defaults["plant_name"], "Profitcenter": defaults["profit_center"],
-             "Companycode": int(defaults["company_code"]), "Date": day,
-             "Paid Hours": round(totals[day], 8) if day in totals else None, "OT Hours": 0.0}
-            for day in (output_days if output_days is not None else expected)]
-    return Prepared(columns, rows, output.get("sheet", "Reno"),
-                    {"Date": output.get("date_format", "yyyy-mm-dd")},
-                    diagnostics={"weekly_paid_hours": round(sum(totals.values()), 6),
-                                 "employee_rows_examined": rows_in,
-                                 "employee_rows_with_hours": populated,
-                                 "row_audit": audit,
-                                 "daily_observations": {str(day): count for day, count in observed.items()},
-                                 "week_start": str(expected[0]), "week_end": str(week_ending)},
-                    xlsx_layout=output.get("xlsx_layout"))
+    rows = [_load_row(ctx.profile, day, round(totals[day], 8)) for day in expected]
+    result = Prepared(columns, rows, output.get("sheet", "Reno"),
+                      {"Date": output.get("date_format", "yyyy-mm-dd")},
+                      diagnostics={"weekly_paid_hours": round(sum(totals.values()), 6),
+                                   "employee_rows_examined": rows_in,
+                                   "employee_rows_with_hours": populated,
+                                   "row_audit": audit,
+                                   "daily_observations": {str(day): n for day, n in observed.items()},
+                                   "week_end": str(week_ending)},
+                      xlsx_layout=output.get("xlsx_layout"))
+    if selected_days is None:
+        _finish_week(result, ctx.profile, report, week_ending)
+    return result
 
 
 def prepare_reno_calendar(sheets: list[RawSheet], ctx: Context, report: RunReport) -> Prepared:
@@ -381,9 +456,10 @@ def prepare_reno_calendar(sheets: list[RawSheet], ctx: Context, report: RunRepor
                             "column": selected[day][2] + 1,
                             "observations": result.diagnostics["daily_observations"][str(day)]})
     report.source_sheet = " + ".join(groups)
-    result.rows = sorted(rows, key=lambda row: row["Date"])
-    result.diagnostics = {"week_start": str(week - timedelta(days=6)), "week_end": str(week),
+    result.rows = rows
+    result.diagnostics = {"week_end": str(week),
                           "weekly_paid_hours": round(sum(row["Paid Hours"] for row in rows), 6),
                           "employee_rows_examined": examined, "employee_rows_with_hours": populated,
                           "source_days": sources, "row_audit": row_audit, **audit}
+    _finish_week(result, ctx.profile, report, week)
     return result

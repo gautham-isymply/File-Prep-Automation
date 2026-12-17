@@ -22,6 +22,8 @@
 | `exclude_rows` | *actual source row exclusion*, with optional expected label safeguard |
 | `reconciliation` | `{name, column, filters}` diagnostics. Optional nonblank `label` names the workbook summary row. Operators are `in`, `not_in`, `contains_any`, `cost_center_in` (exact `code > label` pairs), and `code_in` (exact numeric codes). Selected nonnumeric cells error. |
 | `reconciliation_date_column` | Requested-week diagnostic date predicate; resolved week from automation or --week-ending supplies metrics; never trims output rows |
+| `manual_departments` | Optional CBG Core list of distinct department labels for the manual REG/OT comparison. Independent of configured weekly metrics. |
+| `comparison_start` | Optional CCB lower bound as quoted ISO date text. Applies the same cost-center filters from that date through the end of the supplied file. |
 | `reconciliation_contract_confirmed` | False for incomplete Core filters; blocks combined reconciliation; setting true requires owner-reviewed filters/schema |
 | `columns.numeric_if_present` | Validate optional metric fields when present; not a required header |
 | `manual_review`, `cross_field_sums`, `date_continuity_column` | warning/anomaly checks |
@@ -34,7 +36,7 @@
 | `output.preserve_source_headers` | Boolean, default false. Tabular output retains trimmed source labels/order after canonical validation and reconciliation; row keys and date/number/fill mappings follow the labels. References must use emitted labels. Enabled for GBR to retain angle brackets. |
 | `output.validation_sheet` | Boolean, default false; enabled for CBG Core/SSI. Single-source XLSX only, with a detail tab other than Validation. Appends a Validation snapshot of existing report metrics, filters, scope/provenance and issues. Missing metrics stay blank/UNAVAILABLE; unconfirmed or unscoped values stay PROVISIONAL. Regenerate after editing details. Does not create a native PivotTable or alter JSON metrics/quality gates. |
 | `defaults`, `category_mapping` | processor-specific Reno/JZ fields |
-| `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens, optional holiday_pattern (full match on trimmed text), optional missing_sunday_zero (boolean, applies only to an absent Sunday date on the desktop route) |
+| `timecard` | Reno date_input, decimal_separator, blank_hours (error/zero), zero_tokens, optional holiday_pattern (full match on trimmed text), optional boolean missing_sunday_zero and missing_saturday_zero for absent date columns on both routes |
 | `source_mode`, `raw_source` | JZ staging default; raw_cells requires sheet, approval, week_ending_cell, explicit date_input and categories with distinct label_cell/paid_cell/ot_cell addresses |
 | `weekly_source` | Optional JZ exact sheet/year, year_row/week_row, anchor_week/anchor_sunday and category_rows mapping. Requires unique source week and category labels; next row must be OT. Paid is direct alone, OT separate. Bundled anchor supports 2026 only; explicit Saturday required. |
 | `companies`, `source_headers` | FAGL ordered company set and exact raw 17-column contract; requires dedicated manifest command, not generic single-file prepare |
@@ -98,7 +100,7 @@ consumed by automatic prepare/drop, with explicit CLI values taking precedence.
 | `filename_date` | Raw-stem `pattern` with named date group and strptime `format`; optional `verify_column` and its `input` locale. Source must include the named period and no newer week-ending assertion. With no filename match, one unique source week-ending may supply the period. |
 | `jz_filename_week` | `pattern` with named year/week; use configured weekly_source calendar, exact sheet/year and unique matching week column. |
 | `jz_raw_cell` | No extra fields; read exact raw_source.week_ending_cell with its date_input and require Saturday. Requires complete reviewed raw mapping; never infers Paid/OT cells. |
-| `reno_header` | No extra fields; derive window from one date header. Processing still rejects missing Saturday and incomplete evidence. |
+| `reno_header` | Derive the week from one date header. Only enabled weekend defaults can fill missing dates. |
 | `fixed` | `value` must be an actual Saturday in strict YYYY-MM-DD form. |
 | `none` | No extra fields; profiles needing a week still block under their existing gate. |
 
@@ -181,13 +183,15 @@ unsafe variants. These are supported-layout contracts, not destination acceptanc
 ## Reno/Taiwan calendar contracts (2026-12-11)
 
 Reno timecard.date_input=contiguous_week tries DMY/MDY/YMD on an entire header,
-requiring one unique ordered seven-day mapping. Native dates are never swapped.
+requiring one unique ordered seven-day mapping or a shorter week missing only
+permitted weekend dates. Native dates are never swapped.
 Repeated source dates and multiple headers fail; noncontiguous layouts are audited
 as omitted. timecard.combine_sheets=true requires this mode. Automation
 sheet_selection=calendar_week and period.strategy=reno_calendar must be paired;
-they select the latest complete Sunday-Saturday coverage from unique actual source
-columns across sheets. Explicit sheet/pattern restricts scope; explicit week
-requests that complete week. Selected hours failure never falls back to older weeks.
+they prefer the latest fully sourced Sunday–Saturday week across sheets. If none
+exists they select the latest week missing only permitted weekend dates.
+Explicit sheet/pattern restricts scope. An explicit week fixes the period.
+Selected hours failure never falls back to older weeks.
 Native numeric hours and decimal dot/comma text use decimal_separator=unique only
 if a single interpretation exists. Mixed separators/ambiguous grouping fail.
 Existing DMY/MDY/YMD/auto, decimal dot/comma and single-sheet routes remain available

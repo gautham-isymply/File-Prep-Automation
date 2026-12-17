@@ -139,7 +139,7 @@ def resolve_input(source: Path, profile: str, config_dir: Path | None,
     elif chosen.derived_week is not None:
         week_ending = chosen.derived_week
         origins["week_ending"] = "source_date_header"
-        typer.echo(f"Week ending: {week_ending} (one complete source week)")
+        typer.echo(f"Week ending: {week_ending} (from source dates)")
     else:
         needs_week = bool(spec.get("reconciliation_date_column") or
                           spec.get("date_continuity_column") or

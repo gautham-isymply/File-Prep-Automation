@@ -1,5 +1,14 @@
 # Original manual evidence map / ambiguity register
 
+**2026-12-16 validation review.** The supplied weekly DOCX names seven Core
+departments including Powder Coating, Pre-Wire and Busway Plugs. The approved
+four-department profile excludes those three. The CCB query uses segment CCB
+and dates from 2026-01-01 with no end date. The [post-prep comparisons](../OPERATIONS.md#post-prep-comparisons)
+preserve these additional views alongside the configured weekly ones. In the
+SGP, GBR, CBG, CCB, Reno and JZ sections, the duplicate query groups by date,
+segment, plant, profit center and record source in the loaded data. Only an
+external query can establish its result.
+
 ## Additional inventory manual (2026-12-04)
 
 User-supplied `Help Document - Load Inventory - ECC Extract.docx`, heading

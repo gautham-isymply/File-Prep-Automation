@@ -16,6 +16,7 @@ from .drop import prepare_dropped
 from .engine import format_report, run
 from .fagl import run_fagl
 from .interactive import CancelRun, SkipFile, resolve_input, show_summary
+from .post_prep import combined_lines, companion_lines
 from .reconcile import combine_reports
 from .safety import same_path
 from .terminal import preparing
@@ -211,6 +212,7 @@ def batch(manifest: Annotated[Path, typer.Option("--manifest", help="YAML contai
         typer.echo(f"Could not start batch: {exc}", err=True)
         raise typer.Exit(2) from exc
     failed = 0
+    reports = []
     for index, job in enumerate(jobs, 1):
         try:
             result = run(profile=job["profile"], source=Path(job["input"]),
@@ -224,11 +226,14 @@ def batch(manifest: Annotated[Path, typer.Option("--manifest", help="YAML contai
                          overwrite=job.get("overwrite", False), protected_paths=protected,
                          report_path=Path(job["report"]))
             typer.echo(f"Job {index}/{len(jobs)}:\n{format_report(result)}")
+            reports.append(result)
             if result.status == "FAILED":
                 failed += 1
         except (ValueError, OSError, KeyError) as exc:
             failed += 1
             typer.echo(f"Job {index}: ERROR: {exc}", err=True)
+    for line in companion_lines(reports):
+        typer.echo(line)
     typer.echo(f"Batch complete: {len(jobs) - failed} succeeded; {failed} failed")
     if failed:
         raise typer.Exit(2)
@@ -265,6 +270,8 @@ def reconcile(
         typer.echo(f"Cannot reconcile: {exc}", err=True)
         raise typer.Exit(2) from exc
     typer.echo(f"[{result['status']}] {group}: paid={result['paid_hours']}, OT={result['ot_hours']}")
+    for line in combined_lines(result):
+        typer.echo(line)
 
 
 if __name__ == "__main__":

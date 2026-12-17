@@ -13,7 +13,6 @@ from .models import CellValue, Context, Prepared, RawSheet, RunReport
 from .pipelines.reno import ReviewRenoHours, _dates_in_row, prepare_reno, reno_week_dates
 from .transform import is_blank, norm
 
-MISSING_PICKED_DATES = "MISSING_WEEK_DATES"
 WEEKDAY_LABELS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 WEEKDAY_ALIASES = tuple({day, day[:3]} for day in WEEKDAY_LABELS)
 WEEKDAY_NAMES = set.union(*WEEKDAY_ALIASES)
@@ -140,31 +139,13 @@ def prepare_picked_reno(source: Path, ctx: Context, report: RunReport,
         rows.append([cells.get(col, BLANK) for col in columns])
         row_numbers.append(index)
 
-    week_days = reno_week_dates(week)
-    days = set(dates.values())
-    sunday = week_days[0]
-    defaulted_sunday = sunday not in days and timecard.get("missing_sunday_zero", False)
-    missing = [str(day) for day in week_days if day not in days]
-    if missing:
-        detail = [f"{name.strip()} is missing date columns for {', '.join(missing)}."]
-        if defaulted_sunday:
-            detail.append(f"Paid Hours for Sunday {sunday} was set to 0 by the Reno Sunday rule.")
-        if not defaulted_sunday or len(missing) > 1:
-            detail.append("Each remaining date needs source hours before a workbook can be published.")
-        report.add("WARNING", MISSING_PICKED_DATES, " ".join(detail))
-    result = prepare_reno(RawSheet(name, rows), 0, mapped, ctx, report, sorted(days),
-                          output_days=week_days,
+    result = prepare_reno(RawSheet(name, rows), 0, mapped, ctx, report,
                           source_row_numbers=row_numbers, source_columns=columns,
                           review_hours=review_hours, reconcile_employee_totals=not undated)
-    if defaulted_sunday:
-        result.rows[0]["Paid Hours"] = 0.0
     report.source_sheet = name
     report.rows_in = result.diagnostics["employee_rows_examined"]
     result.diagnostics["row_audit"].extend(audit)
     result.diagnostics.update({
-        "week_start": str(sunday),
-        "missing_week_dates": missing,
-        "defaulted_sunday_paid_hours_date": str(sunday) if defaulted_sunday else None,
         "source_days": [{"date": str(day), "sheet": name, "header_row": header,
                          "column": col + 1,
                          "observations": result.diagnostics["daily_observations"][str(day)]}

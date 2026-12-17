@@ -1,5 +1,8 @@
 # Process: GBR WorkSegments (`gbr`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Compare weekly REGHOURS and combined O1HOURS + O2HOURS after the department and leave filters. The console also shows each OT component.
+
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 5–11 (preparation on pp. 5–9; reconciliation pp. 10–11)  
 **Configuration:** [`config/profiles/gbr.yaml`](../../config/profiles/gbr.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  

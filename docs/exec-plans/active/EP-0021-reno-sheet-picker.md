@@ -14,9 +14,9 @@ TD-031 records the reproduction. The workbook is read-only throughout.
 
 ## Current repository facts
 
-[Reno's process contract](../../processes/reno.md) and existing unattended
-calendar route require seven actual dates. The selected-sheet route is an
-explicit exception for the operator's chosen tab.
+[Reno's process contract](../../processes/reno.md) requires seven dated
+output rows. The picker uses only its selected sheet. Unattended preparation
+can combine dated columns from adjacent sheets.
 
 ## Unknowns and human decisions
 
@@ -36,6 +36,10 @@ The operator subsequently supplied the load workbook and asked for a gate on
 all seven dates and values. Missing hours outside the approved Sunday default
 must block output. The exact February example appears on `Reno 2026 wk 9`.
 
+On 2026-12-17 the operator approved warnings and numeric zero hours for a
+missing Sunday or Saturday. This supersedes the Sunday-only rule. Existing
+dated cells and weekday gaps retain their validation requirements.
+
 ## Milestones / Progress
 
 - [x] Diagnose the real Explorer drop and confirm the requested behavior.
@@ -49,6 +53,8 @@ must block output. The exact February example appears on `Reno 2026 wk 9`.
 - [x] Verify and publish the zero Paid Hours default for a missing Sunday.
 - [x] Gate the load data and compare the saved Reno formatting with the supplied
   workbook before rebuilding the operator EXE.
+- [x] Verify missing weekend dates on picked and unattended runs, including
+  both ends missing, actual weekend hours, weekday failures and strict mode.
 
 ## Step-by-step design
 
@@ -58,9 +64,10 @@ without filling the enclosing rectangle. Process the chosen sheet through the
 existing Reno hours validation and output writer. Keep the picked period's
 missing-date warning non-blocking and retain the selected sheet and dates in JSON.
 Render all seven dates from the selected week's calendar. Only mapped dates
-contribute actual paid hours to output and weekly totals. A missing Sunday gets
-zero Paid Hours under the approved rule and appears in the quality report.
-Other absent dates have blank Paid Hours. OT uses the template's fixed zero.
+contribute actual paid hours to output and weekly totals. Apply the configured
+weekend defaults after resolving source columns. Warn and audit each defaulted
+date. Keep the latest fully sourced week preference and support Monday–Friday
+headers for explicit weeks and when no full week exists. OT stays zero.
 Run the load gate on the assembled week before publication. Validate the codes,
 dates and numeric hours, and use the supplied tab's formatting for the default
 Reno XLSX. Record source problems in JSON even when publication fails.
@@ -129,12 +136,20 @@ The copied EXE also reproduced the reference cells and rejected a missing
 Saturday. The full suite passed with 1026 tests and 15 skips. The rebuilt
 operator EXE was installed with all 16 neighboring hashes preserved.
 
+On 2026-12-17 the picked route prepared a Week 50 copy with warnings and
+numeric zero Paid and OT Hours for December 6 and 12. All five weekday
+amounts matched independent sums and the weekly total was 378.15. The
+original and copied file hashes stayed unchanged. The unattended sample
+still used both source sheets for August 16–22 and totaled 178.5 hours.
+Automated tests verify strict publication, source-dated weekends, blocking
+weekday gaps and a blank Saturday cell. Physical Explorer acceptance remains open.
+
 ## Decisions
 
 An explicit picker selection identifies one exact source sheet. Missing calendar
-dates are shown in the report. A missing Sunday gets zero Paid Hours, and other
-unresolved days block the output workbook. See
-[ADR-0018](../../decisions/ADR-0018-reno-load-gate.md).
+dates are shown in the report. Missing weekend dates get zero Paid Hours.
+Unresolved weekdays block the output workbook. See
+[ADR-0019](../../decisions/ADR-0019-reno-weekends.md).
 The default Reno holiday pattern matches only `Holiday` after trimming and
 ignoring case. An approved numeric note is local to the current run and the
 quality report records the operator's decision.

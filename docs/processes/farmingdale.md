@@ -1,5 +1,8 @@
 # Process: Farmingdale open orders (`farmingdale`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+The weekly hours manual does not cover open orders. The console reports prepared detail rows. It makes no assumption about unique order keys or hours.
+
 **Manual evidence:** User-provided step screenshots (`2. Open the downloaded file` / `3. Save the File once done`) and 48-column SAP open-orders CSV snippet (2026-12-03)  
 **Configuration:** [`config/profiles/farmingdale.yaml`](../../config/profiles/farmingdale.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  

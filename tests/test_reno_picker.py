@@ -1,6 +1,7 @@
 """Exercise the desktop drop adapter without requiring a graphical session."""
 import json
 import sys
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 
@@ -98,19 +99,42 @@ def test_desktop_drop_uses_only_picked_sparse_sheet_and_reports_missing(tmp_path
     assert timecard.read_bytes() == before
 
 
-def test_picker_blocks_missing_saturday_even_when_warnings_are_allowed(timecard, monkeypatch):
+def test_picker_defaults_both_missing_weekend_days_in_strict_mode(timecard, monkeypatch):
     book = load_workbook(timecard)
     book["2026 wk 50 "]["I1"] = None
     book.save(timecard)
     book.close()
     monkeypatch.setattr(reno_picker, "choose_sheet", lambda _, options: options[0])
 
+    before = timecard.read_bytes()
+    result = _drop(timecard, "--reno-picker")
+    assert result.exit_code == 0, result.output
+    assert result.output.count("WARNING: MISSING_WEEK_DATES") == 2
+    assert "Paid Hours for Saturday 2026-12-12 was set to 0" in result.output
+    report = _report(timecard)
+    assert report["diagnostics"]["reno_output_gate"] == "PASS"
+    assert report["diagnostics"]["missing_week_dates"] == ["2026-12-06", "2026-12-12"]
+    assert report["diagnostics"]["defaulted_saturday_paid_hours_date"] == "2026-12-12"
+    assert report["diagnostics"]["weekly_paid_hours"] == 20
+    assert len(report["diagnostics"]["source_days"]) == 5
+    with closing(load_workbook(report["output_path"], read_only=True)) as output:
+        rows = list(output.active.values)[1:]
+        assert [r[5].date() for r in rows] == [date(2026, 12, n) for n in range(6, 13)]
+        assert [r[6:] for r in rows] == [(v, 0) for v in (0, 8, 0, 12, 0, 0, 0)]
+    assert timecard.read_bytes() == before
+
+
+def test_picker_blocks_missing_weekday_even_when_warnings_allowed(timecard, monkeypatch):
+    book = load_workbook(timecard)
+    book["2026 wk 50 "]["H1"] = None
+    book.save(timecard)
+    book.close()
+    monkeypatch.setattr(reno_picker, "choose_sheet", lambda _, options: options[0])
     result = _drop(timecard, "--reno-picker", "--allow-warnings")
-    assert result.exit_code == 2 and "2026-12-12: Paid Hours requires" in result.output
+    assert result.exit_code == 2 and "2026-12-11: Paid Hours requires" in result.output
     report = _report(timecard)
     assert report["output_path"] is None
     assert report["diagnostics"]["reno_output_gate"] == "FAILED"
-    assert report["diagnostics"]["missing_week_dates"] == ["2026-12-06", "2026-12-12"]
     assert not list((timecard.parent / "factoryprep").rglob("*.xlsx"))
 
 

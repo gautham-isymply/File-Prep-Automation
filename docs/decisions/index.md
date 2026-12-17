@@ -4,6 +4,7 @@ A decision is not a work ticket. Keep historical accepted decisions immutable; a
 
 | ADR | Decision |
 |---|---|
+| [ADR-0019](ADR-0019-reno-weekends.md) | Warn and write zero hours for absent Reno weekend dates |
 | [ADR-0018](ADR-0018-reno-load-gate.md) | Validate the full Reno load week and match the supplied workbook formatting |
 | [ADR-0017](ADR-0017-reno-missing-sunday.md) | Operator-approved zero Paid Hours for a missing Reno Sunday |
 | [ADR-0016](ADR-0016-reno-week-template.md) | Seven Sunday–Saturday Reno output rows and the supplied template headings |

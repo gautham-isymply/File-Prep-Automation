@@ -30,7 +30,7 @@
 | `tabular.prepare_tabular` | sheet + header + Context + report → `Prepared` | aliases, data checks, exclusion, transformations, advisory metrics |
 | `reno.choose_reno_sheet` | sheets + Context → sheet/header/date columns | finds 7 dates in first 15 rows |
 | `reno.prepare_reno` | sheet/header/dates + Context → `Prepared` | seven daily sums, or explicitly selected partial days for a calendar assembly; zero OT template |
-| `reno.calendar_week` / `prepare_reno_calendar` | sheets/profile/requested week → unique source columns / Prepared | latest complete Sunday-Saturday from actual cells; duplicate/missing coverage fails; source-day observation audit |
+| `reno.calendar_week` / `prepare_reno_calendar` | sheets/profile/requested week → unique source columns / Prepared | Prefer fully sourced weeks. Apply enabled weekend defaults after assembly. Reject duplicate dates and missing weekdays. Audit source observations separately. |
 | `jz.prepare_jz` | sheet/header + Context → `Prepared` | requires normalized category/paid/OT input and Saturday |
 | `engine.run` | run args → `RunReport` | dispatch, quality gate, reference headers, atomic candidate output, JSON report |
 | `cli.app` | Typer commands | exit 2 on validation failure |

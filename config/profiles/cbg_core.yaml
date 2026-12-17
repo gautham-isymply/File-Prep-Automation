@@ -21,6 +21,8 @@ skip_summary_rows: true
 header_scan_rows: 45
 # Four-department diagnostic scope approved by user on 2026-12-11.
 reconciliation_contract_confirmed: true
+# Comparison only. The configured REG/OT metrics below remain authoritative.
+manual_departments: [BUSWAY FITTINGS, BUSWAY STRAIGHTS, BWP, POWDER COATING, SMALL PARTS ASSEMBLY, Pre-Wire, Busway Plugs]
 columns:
   required: [Pay Rate, Pay Code, Hours/Units]
   aliases:

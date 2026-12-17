@@ -1,5 +1,8 @@
 # Process: Taiwan production-hours CSV (`taiwan`)
 
+**[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
+Compare earned, paid and overtime totals across the whole file. An explicit week adds separate weekly sums. Observed Sundays contribute, and absent Sundays add no rows.
+
 **Manual evidence:** FactoryInsights_MANUAL_LOAD_Process.docx, pp36-39.  
 **Config:** [editable YAML](../../config/profiles/taiwan.yaml), identical to embedded YAML.  
 **Code:** [tabular pipeline](../../src/factoryprep/pipelines/tabular.py); [calendar tests](../../tests/test_reno_taiwan_calendar.py).  

@@ -83,6 +83,8 @@ def test_ccb_drop_resolves_temp_latest_week_and_bundled_correction(tmp_path, mon
     assert "Choose worksheet" not in result.output
     assert "Path to" not in result.output
     assert "Corrections/evidence:" in result.output
+    assert "Paid hours (ZPAIDHRS) = 8.0" in result.output
+    assert "Paid hours (ZPAIDHRS) = 83.75" in result.output
 
 
 def test_configured_sheet_missing_fails_without_asking_or_fallback(tmp_path):
@@ -179,6 +181,8 @@ def test_approved_cbg_default_runs_both_and_unconfirmed_contract_still_blocks(tm
     result = runner.invoke(app, ["drop", str(source)])
     assert result.exit_code == 0, result.output
     assert "2 succeeded" in result.output
+    assert "Combined CBG | Plant CBG" in result.output
+    assert "Paid hours (ZPAIDHRS) = 16.0 | OT hours (ZOTHRS) = 2.0" in result.output
     prepared = [r for r in audits(tmp_path) if r["status"] == "PREPARED"]
     assert {r["profile"] for r in prepared} == {"cbg_core", "cbg_starline"}
     for report in prepared:
@@ -219,14 +223,18 @@ def test_reno_chooses_latest_source_header_then_validates_all_days(tmp_path):
     assert report["diagnostics"]["input_resolution"]["week_ending"] == "2026-01-17"
 
 
-def test_reno_saturday_friday_header_never_fabricates_missing_saturday(tmp_path):
+def test_reno_saturday_friday_header_defaults_only_the_missing_ending_saturday(tmp_path):
     source = workbook(tmp_path, "reno.xlsx", {
         "Timecard": [["Name", *[date(2026, 1, 3) + timedelta(days=n) for n in range(7)]], ["Synthetic", *([8] * 7)]],
     })
     result = runner.invoke(app, ["drop", str(source)])
-    assert result.exit_code == 2
-    assert "MISSING_WEEK_DATES" in result.output
-    assert not list(tmp_path.glob("factoryprep/*/*/*prepared.xlsx"))
+    assert result.exit_code == 0, result.output
+    assert "WARNING: MISSING_WEEK_DATES" in result.output
+    assert "Saturday 2026-01-10 was set to 0" in result.output
+    report, = audits(tmp_path)
+    assert report["diagnostics"]["weekly_paid_hours"] == 48
+    assert report["diagnostics"]["defaulted_sunday_paid_hours_date"] is None
+    assert report["diagnostics"]["defaulted_saturday_paid_hours_date"] == "2026-01-10"
 
 
 def test_taiwan_uses_confirmed_rolling_span_and_retains_observed_sunday(tmp_path):

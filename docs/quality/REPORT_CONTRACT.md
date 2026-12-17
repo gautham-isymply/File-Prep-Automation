@@ -1,5 +1,20 @@
 # JSON report contract and issue taxonomy
 
+## Post-prep source comparisons
+
+The [console checks](../OPERATIONS.md#post-prep-comparisons) use the same
+`filtered_reconciliation_metrics` as the weekly audit. `reconciliation_rules`
+records the metric definitions. CCB adds `cumulative_comparison` with start,
+file end and filtered metrics. Core adds `manual_pivot` with department rows,
+REG and OT totals. When present, the saved CBG reconciliation adds a separate
+`manual_comparison` for those totals plus SSI. Top-level paid and OT fields
+continue to use the configured selection.
+
+Reno and JZ add `template_hours` with dates, plants, profit centers and the
+two measures. Taiwan records `file_hours` and, when requested, `week_hours`
+with row counts and decimal strings. A failed report may contain intermediate
+diagnostics. Only successful runs print comparison values.
+
 ## FAGL consolidation extension (2026-12-04)
 
 `prepare-fagl` retains `RunReport` fields; `input_path` is the explicit manifest,
@@ -94,15 +109,16 @@ New blocking conditions include `SOURCE_EVIDENCE_MISMATCH`, missing `EXTERNAL_RE
 
 ## 2026-12-11 calendar diagnostics
 
-The Reno desktop picker records the exact worksheet, dated source columns,
-`missing_week_dates`, and auxiliary `unmapped_edge_cells`. Its quality policy
+The Reno desktop picker records the exact worksheet, dated source columns
+and auxiliary `unmapped_edge_cells`. The Reno quality policy
 lists `MISSING_WEEK_DATES` among `nonblocking_warning_codes`. The warning remains
 in the warning count and issue list even when output is prepared.
 `rows_out` counts the seven Sunday–Saturday template rows. Dates without source
-columns appear in `missing_week_dates`. The defaulted Sunday has zero Paid Hours
-and its date appears in `defaulted_sunday_paid_hours_date`. That field is null
-when the default does not apply. Other missing dates have unresolved Paid Hours
-and block publication.
+columns appear in `missing_week_dates`. Each defaulted weekend date produces
+one warning and a row with zero Paid and OT Hours. The fields
+`defaulted_sunday_paid_hours_date` and `defaulted_saturday_paid_hours_date`
+hold the corresponding date or null when the default did not apply.
+Missing required dates still block publication.
 `source_days` and `daily_observations` contain only dates mapped to source columns.
 
 `reno_output_gate` records `PASS` or `FAILED` for the assembled rows. A failure

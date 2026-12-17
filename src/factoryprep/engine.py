@@ -14,6 +14,7 @@ from .pipelines.jz import prepare_jz, prepare_raw_jz, prepare_weekly_jz
 from .pipelines.reno import (
     CONFIRMED_HOURS,
     HOLIDAY_HOURS,
+    MISSING_DATES,
     MissingWeekDates,
     ReviewRenoHours,
     choose_reno_sheet,
@@ -22,7 +23,8 @@ from .pipelines.reno import (
     validate_reno_output,
 )
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
-from .reno_sheet import MISSING_PICKED_DATES, prepare_picked_reno
+from .post_prep import comparison_lines
+from .reno_sheet import prepare_picked_reno
 from .safety import file_hash, publish, same_path, temporary_path, write_json
 from .validation import build_validation_sheet
 
@@ -144,7 +146,7 @@ def run(profile: str, source: Path, output: Path | None = None,
         if resolution is not None:
             result.diagnostics["input_resolution"] = resolution
         result.diagnostics["quality_policy"] = {"warnings_block": strict}
-        nonblocking_warnings = {MISSING_PICKED_DATES} if reno_picked else set()
+        nonblocking_warnings = {MISSING_DATES} if spec.get("processor") == "reno" else set()
         if spec.get("processor") == "reno" and spec.get("timecard", {}).get("holiday_pattern"):
             nonblocking_warnings.add(HOLIDAY_HOURS)
         if reno_hours_review is not None:
@@ -167,6 +169,12 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.columns_out = prepared.columns
         if spec.get("processor") == "reno":
             validate_reno_output(prepared, ctx, result)
+        if spec.get("processor") in {"reno", "jz"} and not result.errors:
+            result.diagnostics["template_hours"] = [
+                {"date": str(row["Date"]), "plant": row["Plant"],
+                 "profit_center": row["Profitcenter"], "paid": row["Paid Hours"],
+                 "ot": row["OT Hours"]} for row in prepared.rows
+            ]
         # A report containing nonfinite totals is not usable evidence. Check before publication.
         try:
             json.dumps(result.as_dict(), default=str, allow_nan=False)
@@ -243,7 +251,8 @@ def format_report(r: RunReport, *, concise: bool = False) -> str:
         issues += [i for i in r.issues if i.code in {
             "APPROVED_CORRECTION", "WARNINGS_ALLOWED", "EXTERNAL_REFRESH_ATTESTED"}]
         limit = 8
-    displayed = issues[:limit] + [i for i in issues[limit:] if i.code in {HOLIDAY_HOURS, CONFIRMED_HOURS}]
+    displayed = issues[:limit] + [i for i in issues[limit:]
+                                  if i.code in {HOLIDAY_HOURS, CONFIRMED_HOURS, MISSING_DATES}]
     for issue in displayed:
         location = f" (row {issue.row}, {issue.column})" if issue.row else (
             f" ({issue.column})" if issue.column else "")
@@ -254,4 +263,5 @@ def format_report(r: RunReport, *, concise: bool = False) -> str:
         count = sum(i.severity == "INFO" for i in r.issues)
         if count:
             lines.append(f"  Audit: {count} informational event(s) recorded in JSON report")
+    lines.extend(comparison_lines(r))
     return "\n".join(lines)
