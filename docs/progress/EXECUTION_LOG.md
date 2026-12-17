@@ -1029,3 +1029,28 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   1,054 pytest passes and 15 skips, 12 opt-in manual-output passes, and passes
   for documentation, Ruff and the standalone EXE smoke suite. Reports are in
   `data/reports/desktop-20261217-144521/`.
+
+### 2026-12-15 — ANA open-orders load (`ana`) on `farmingdale` branch
+
+- Added tabular `clear_values` rule support (`src/factoryprep/config.py`, `src/factoryprep/pipelines/tabular.py`) to clear exact trimmed placeholder strings to blank while keeping rows and non-placeholder substrings, logging `INFO: CLEARED_PLACEHOLDER_VALUE`, and rejecting duplicate headers on rule columns.
+- Created mirrored `config/profiles/ana.yaml` and `src/factoryprep/profiles/ana.yaml` (`id: ana`, `automation: {sheet_selection: unique, period: {strategy: none}}`, `detection.filename_patterns: ['ana(?: .+)?', 'ana dailyopenorders(?: .+)?']`, dropping `Profit Center`, allowing duplicate positional `Description` headers, validating 5 MDY date columns with blanks permitted in `Commit Date`/`Updated Date`/`Original Updated Date` and `fix_3digit_year_2xx: true`, and clearing exact `'...'`/`'***'` placeholders in `Notes`).
+- Added `tests/test_ana.py`, updated `tests/test_profiles.py` and `tests/test_validation_matrix.py`, added `docs/processes/ana.md`, `docs/exec-plans/active/EP-0023-ana-load.md`, updated indexes/contracts/state, and expanded `scripts/smoke_exe.py` for 13 embedded profiles and ANA bare EXE drop/typo checks.
+- Rebuilt `dist/singlefile/factoryprep.exe` (`18,657,342` bytes, SHA-256 `682C27326EE5BF8E48C25223833A88264D8696E3B50791AD9728979C09A00C23`) on `farmingdale` and passed `scripts/smoke_exe.py dist/singlefile/factoryprep.exe`, `uv run --offline --no-sync pytest -q` (`1043 passed, 18 skipped in 71.70s`), `scripts/check_docs.py` (`85 Markdown files, 13 profiles`), `ruff check src tests scripts/smoke_exe.py`, and a read-only copy dry run of uploaded `ANA-DailyOpenOrders_(7).csv` (`1327 -> 1327` rows, 31 columns, `0` errors/warnings).
+
+### 2026-12-17 — Ported ANA load onto branch `ANA` from `main`
+
+- Branched `ANA` from `main` (`7cf0312`), cherry-picked `c6afd0c`, renamed the ANA plan to [EP-0023](../exec-plans/active/EP-0026-ana-load.md) to avoid `main`'s `EP-0021`/`EP-0022`, aligned `drop` folder assertions (`factoryprep/ana/*_Unscoped_*/*_ana_prepared.csv`), and resolved index/state/log conflicts.
+- Verified after integration: `uv run --offline --no-sync pytest -q` (`1089 passed, 18 skipped in 65.84s`), `scripts/check_docs.py` (`93 Markdown files, 13 profiles`), and `ruff check src tests scripts/smoke_exe.py` (`All checks passed!`).
+
+### 2026-12-17 — ANA PR integration and filename checks
+
+- Reconciled PR #12 with main, preserved Explorer/Reno evidence, and renamed
+  the ANA plan EP-0026 to avoid the existing local EP-0023/0024/0025.
+- Added ANA-DailyOpenOrders filename variants and unrelated-prefix regression
+  tests. The existing filename and layout agreement remains mandatory.
+- Integrated source: pytest 1,094 passed, 17 skipped; docs and Ruff passed.
+  With the existing local code changes temporarily overlaid in an isolated
+  checkout: pytest 1,104 passed, 17 skipped; docs and Ruff passed. These
+  local changes were removed from the PR integration after the check.
+- Used the existing development environment with `uv run --no-sync`; no
+  integrated executable was built or production destination certified.

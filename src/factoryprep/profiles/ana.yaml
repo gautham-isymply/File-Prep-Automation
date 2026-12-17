@@ -1,0 +1,29 @@
+# Operational gate: docs/design-docs/QUALITY_GATES.md (warnings block by default).
+id: ana
+
+automation:
+  sheet_selection: unique
+  period: {strategy: none}
+detection:
+  filename_patterns:
+    - 'ana(?: .+)?'
+    - 'ana dailyopenorders(?: .+)?'
+description: ANA open orders - remove Profit Center, normalize 5 MDY date columns, fix 3-digit 2xx year typos, and clear exact '...'/'***' Notes placeholders
+processor: tabular
+columns:
+  required: [ID, Sales Document, Created On, Goods Issue Date, Commit Date, Notes, Updated Date, Original Updated Date, Profit Center]
+  drop: [Profit Center]
+  allow_blank: [Commit Date, Updated Date, Original Updated Date]
+  allow_duplicate_headers: true
+dates:
+  - {column: Created On, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: Goods Issue Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: Commit Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: Updated Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+  - {column: Original Updated Date, input: MDY, excel_format: m/d/yyyy, fix_3digit_year_2xx: true}
+clear_values:
+  - {column: Notes, values: ['...', '***']}
+output:
+  format: csv
+  sheet: ANA
+  preserve_source_headers: true
