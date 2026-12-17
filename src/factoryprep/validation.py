@@ -34,7 +34,7 @@ def build_validation_sheet(ctx: Context, report: RunReport) -> Prepared:
     for rule in profile.get("reconciliation", []):
         metric = metrics.get(rule["name"])
         filters = []
-        operators = {"in": "in", "not_in": "not in", "contains_any": "contains any",
+        operators = {"in": "in", "exact_in": "in", "not_in": "not in", "contains_any": "contains any",
                      "cost_center_in": "cost center in", "code_in": "numeric code in"}
         for condition in rule.get("filters", []):
             for operator, label in operators.items():
@@ -62,4 +62,5 @@ def build_validation_sheet(ctx: Context, report: RunReport) -> Prepared:
             f" (column {issue.column})" if issue.column else "")
         add(issue.code, issue.message + location, issue.severity)
     return Prepared(["Check", "Hours", "Contributing rows", "Status", "Details"],
-                    rows, "Validation", number_formats={"Hours": "0.00######"})
+                    rows, "Validation", number_formats={"Hours": "0.00######"},
+                    xlsx_layout="validation")

@@ -1029,3 +1029,25 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   1,054 pytest passes and 15 skips, 12 opt-in manual-output passes, and passes
   for documentation, Ruff and the standalone EXE smoke suite. Reports are in
   `data/reports/desktop-20261217-144521/`.
+
+## 2026-12-17 CBG invoice and hours comparison
+
+- Rechecked the original DOCX's preparation, SUM and COUNT instructions.
+  [EP-0026](../exec-plans/active/EP-0026-cbg-invoice.md) and
+  [ADR-0020](../decisions/ADR-0020-cbg-invoice.md) record the two-tab
+  workbook, retained detail and whole-value filters. TD-033 tracks the
+  missing same-week destination comparison.
+- Ran the new standalone EXE on copies of invoices 1408, 1417, 1422 and
+  1425. Used the reviewed November 21 week for the renamed 1417 source.
+  Compared 17,848 saved cells and independently totaled both tabs using
+  Decimal. Source hashes matched. See the [weekly results](../quality/CBG_QUERY_REVIEW.md)
+  and local `data/reports/cbg-recheck/exe/verification.json`.
+- `uv run pytest -q` passed 1,059 with 15 skipped. With
+  `FACTORYPREP_MANUAL_SAMPLES=1`, `uv run pytest -q tests/test_manual_output_samples.py`
+  passed all 12. `uv run python scripts/check_docs.py` and
+  `uv run ruff check src tests` passed.
+- PyInstaller and `uv run --no-sync python scripts/smoke_exe.py dist/cbg-invoice/factoryprep.exe`
+  passed. The installed EXE and sole ZIP member match the tested binary
+  (SHA-256 `e2b42bd8f287b5a1f8e93329cbffb72ac8df02e4d483daffcab575d28fff73da`).
+  Backed up the actual previous local EXE and ZIP in `dist/pre-cbg-dc48a7eb/`.
+  All three neighboring data files retained their hashes.

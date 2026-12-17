@@ -4,6 +4,7 @@ A decision is not a work ticket. Keep historical accepted decisions immutable; a
 
 | ADR | Decision |
 |---|---|
+| [ADR-0020](ADR-0020-cbg-invoice.md) | Publish the two automatic CBG components as one workbook |
 | [ADR-0019](ADR-0019-reno-weekends.md) | Warn and write zero hours for absent Reno weekend dates |
 | [ADR-0018](ADR-0018-reno-load-gate.md) | Validate the full Reno load week and match the supplied workbook formatting |
 | [ADR-0017](ADR-0017-reno-missing-sunday.md) | Operator-approved zero Paid Hours for a missing Reno Sunday |

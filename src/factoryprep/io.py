@@ -292,8 +292,12 @@ def write_prepared(prepared: Prepared, path: Path, output_format: str, *,
                     for row_index, fills in enumerate(item.cell_fills, 2):
                         if name in fills:
                             sh.cell(row_index, index).fill = copy(fills[name])
-                if item is not prepared:
+                if item.xlsx_layout == "validation":
                     _format_supporting_sheet(sh)
+                elif item.xlsx_layout == "invoice_detail":
+                    for column in sh.columns:
+                        width = max(len(str(cell.value)) for cell in column)
+                        sh.column_dimensions[column[0].column_letter].width = min(48, max(14, width + 4))
                 elif item.xlsx_layout == "reno_load":
                     _format_reno_load_sheet(sh)
             wb.save(path)

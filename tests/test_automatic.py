@@ -185,11 +185,82 @@ def test_approved_cbg_default_runs_both_and_unconfirmed_contract_still_blocks(tm
     assert "Paid hours (ZPAIDHRS) = 16.0 | OT hours (ZOTHRS) = 2.0" in result.output
     prepared = [r for r in audits(tmp_path) if r["status"] == "PREPARED"]
     assert {r["profile"] for r in prepared} == {"cbg_core", "cbg_starline"}
+    output, = (tmp_path / "factoryprep").rglob("*.xlsx")
+    assert {r["output_path"] for r in prepared} == {str(output)}
+    assert "ZWPDHRSDT from 20260104 to 20260110 inclusive" in result.output
+    assert result.output.count("ZPAIDHRS") == 1
+    assert "COUNT checks duplicates" in result.output
+    book = load_workbook(output)
+    assert book.sheetnames == ["Core", "Starline SSI"]
+    assert book["Core"]["A2"].number_format == "0.00"
+    assert book["Starline SSI"]["A2"].number_format == "m/d/yyyy"
+    assert book["Starline SSI"]["B2"].number_format == "0.00"
+    book.close()
     for report in prepared:
         folder = Path(report["output_path"]).parent
-        assert folder.parent == tmp_path / "factoryprep" / report["profile"]
+        assert folder.parent == tmp_path / "factoryprep" / "cbg"
+        combined = report["diagnostics"]["combined_cbg"]
+        assert combined["manual_comparison"] == {"paid_hours": 16, "ot_hours": 2}
         assert "_WE-2026-01-10_" in folder.name
         assert f"Results folder: {folder}" in result.output
+
+
+@pytest.mark.parametrize("failure", ["ssi", "changed", "write"])
+def test_cbg_never_publishes_half_an_invoice(tmp_path, monkeypatch, failure):
+    from factoryprep import cbg as invoice
+
+    source = cbg(tmp_path)
+    if failure == "ssi":
+        book = load_workbook(source)
+        book["Starline SSI 1"]["D2"] = "invalid"
+        book.save(source)
+        book.close()
+    elif failure == "changed":
+        original = invoice.file_hash
+        monkeypatch.setattr(invoice, "file_hash", lambda p: "changed" if p == source else original(p))
+    else:
+        def fail(*args, **kwargs):
+            raise OSError("writer failed")
+        monkeypatch.setattr(invoice, "write_prepared", fail)
+    before = source.read_bytes()
+    result = runner.invoke(app, ["drop", str(source)])
+    assert result.exit_code == 2, result.output
+    assert "No invoice published" in result.output and "ZPAIDHRS" not in result.output
+    reports = audits(tmp_path)
+    assert len(reports) == 2
+    assert all(r["status"] == "FAILED" and not r["output_path"] for r in reports)
+    assert not list((tmp_path / "factoryprep").rglob("*.xlsx"))
+    assert source.read_bytes() == before
+
+
+def test_cbg_pair_preserves_detail_distinguishes_scopes_and_rejects_lookalikes(tmp_path):
+    week = date(2026, 1, 10)
+    source = workbook(tmp_path, "invoice.xlsx", {
+        "Starline Core2": [
+            ["Pay Rate", "Pay Code", "Hours/Units", "Pay Period End Date", "Department"],
+            [10, "REG", 8, week, "BWP"], [10, "OT", 2, week, "powder coating"],
+            [10, "R-EG", 99, week, "BWP"], [10, "OT", 99, week, "B.W.P."],
+        ],
+        "Starline SSI 1": [
+            ["W/E Date", "BRD", "Charge Code", "Straight Hrs", "Overtime Hrs", "Shift"],
+            [week, 12, 1000, 3, 1, "Day"], [week, 12, "10-00", 99, 99, "Day"],
+            [week, 12, "1360", 99, 99, "Day"],
+        ],
+    })
+    result = runner.invoke(app, ["drop", str(source)])
+    assert result.exit_code == 0, result.output
+    report, other = audits(tmp_path)
+    combined = report["diagnostics"]["combined_cbg"]
+    assert (combined["paid_hours"], combined["ot_hours"]) == (11, 1)
+    assert combined["manual_comparison"] == {"paid_hours": 11, "ot_hours": 3}
+    assert combined == other["diagnostics"]["combined_cbg"]
+    book = load_workbook(report["output_path"])
+    assert book["Core"].max_row == 5
+    assert book["Starline SSI"].max_row == 4
+    assert book["Starline SSI"].max_column == 5
+    assert book["Starline SSI"]["C1"].value == "Charge Code"
+    assert book["Starline SSI"]["C3"].value == "10-00"
+    book.close()
 
 
 def test_cbg_filename_conflicting_with_source_date_fails_before_output(tmp_path):
@@ -200,6 +271,14 @@ def test_cbg_filename_conflicting_with_source_date_fails_before_output(tmp_path)
     assert result.exit_code == 2
     assert "conflicts with source" in result.output
     assert not (tmp_path / "factoryprep").exists()
+
+
+def test_cbg_wrong_explicit_week_cannot_publish_false_zero(tmp_path):
+    source = cbg(tmp_path)
+    result = runner.invoke(app, ["drop", str(source), "--week-ending", "2026-02-28"])
+    assert result.exit_code == 2
+    assert "no detail for the week ending 2026-02-28" in result.output
+    assert not list((tmp_path / "factoryprep").rglob("*.xlsx"))
 
 
 def test_cbg_renamed_invoice_falls_back_only_to_unique_week_ending(tmp_path):

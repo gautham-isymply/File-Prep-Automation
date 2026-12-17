@@ -10,6 +10,13 @@ REG and OT totals. When present, the saved CBG reconciliation adds a separate
 `manual_comparison` for those totals plus SSI. Top-level paid and OT fields
 continue to use the configured selection.
 
+Paired CBG drops share one `output_path`. Each report names its own
+`diagnostics.output_sheet`. The weekly detail count before metric filters
+is `reconciliation_period_rows` when the date column is available. Clean
+pairs include the same reconciliation object in `diagnostics.combined_cbg`.
+Warning-bearing pairs have no combined comparison. A failed pair publishes
+no workbook and marks attempted components failed.
+
 Reno and JZ add `template_hours` with dates, plants, profit centers and the
 two measures. Taiwan records `file_hours` and, when requested, `week_hours`
 with row counts and decimal strings. A failed report may contain intermediate

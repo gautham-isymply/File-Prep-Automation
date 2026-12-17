@@ -1,7 +1,15 @@
 # Process: CBG Starline Core2 (`cbg_core`)
 
 **[Post-prep comparison](../OPERATIONS.md#post-prep-comparisons)**
-The manual names seven departments. The console shows REG and OT by department and the configured four-department totals separately. With a matching SSI report it also compares both combined selections. The existing Validation sheet keeps the approved selection.
+**2026-12-17 automatic invoice drop.** Drop the invoice once for one workbook
+with `Core` and `Starline SSI` in that order. Both components must pass before
+publication. The two JSON reports include the shared output path, tab name,
+weekly row count and, for a clean pair, `diagnostics.combined_cbg`.
+Compare the manual seven-department REG/OT pivot plus SSI with the hours
+query. The four approved departments remain the configured selection.
+See the [query review](../quality/CBG_QUERY_REVIEW.md) for exact figures.
+Whole-value filters ignore case and surrounding spaces and retain punctuation.
+AutoFilter is enabled with no rows hidden.
 
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 12–13 (Core2 preparation; validation pp. 17–18)  
 **Configuration:** [`config/profiles/cbg_core.yaml`](../../config/profiles/cbg_core.yaml) (mirrored in `src/factoryprep/profiles/`)  
@@ -38,7 +46,7 @@ Copy data only (excluding headings and totals) to a new worksheet named `Core`; 
 **2026-12-14 Pay Rate display fix:** `output.number_formats` sets Pay Rate to
 Excel Number (`0.00`). The writer preserves underlying numeric precision.
 
-**2026-12-07 validation summary:** `output.validation_sheet: true` adds a
+**Explicit single-component preparation only.** `output.validation_sheet: true` adds a
 `Validation` tab after `Core`. It records the existing REG/OT metric values,
 contributing row counts, exact configured filters, requested period, actual date
 scope, source hash and issues. Missing metrics have blank values and
