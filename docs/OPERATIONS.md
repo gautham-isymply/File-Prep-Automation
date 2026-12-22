@@ -62,10 +62,10 @@ checkout, using synthetic CSV/XLSX inputs, and fails if the smoke check fails.
 
 Copy `dist\singlefile\factoryprep.exe` to the receiving Windows PC; Python and uv are not
 required there. Build on the Windows architecture you intend to distribute.
-The spec bundles the entire embedded profile directory (currently twelve YAMLs) using
+The spec bundles the entire embedded profile directory using
 [PyInstaller's data-file support](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
-The smoke script checks all twelve profile descriptions, prompted/noninteractive
-drops, JZ weekly extraction and three-company FAGL consolidation. Actual build
+The smoke script checks all thirteen profile descriptions, guided and automatic
+drops, JZ weekly extraction, three-company FAGL consolidation and ANA placeholder handling. Actual build
 results and platform acceptance limits are recorded in the execution log (TD-025).
 
 ```powershell

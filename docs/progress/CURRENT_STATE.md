@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-17. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-22. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -17,14 +17,16 @@ Historical checkpoints and exact commands remain in the append-only
   earned hours and both template workflows show the contributing rows.
   Destination queries and duplicate checks remain external.
 
-- Twelve byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+- Thirteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`.
-- Four processing strategies: nine tabular profiles (including `farmingdale`
-  open orders with positional duplicate passthrough and opt-in `2xx` year-typo
-  audit warnings), Reno timecards, JZ category/weekly extraction, and monthly
-  FAGL consolidation. See the [process index](../processes/index.md) and
-  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md) for exact
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`.
+- Four processing strategies: ten tabular profiles (including `farmingdale`
+  and `ana` open orders with positional duplicate passthrough, opt-in `2xx`
+  year-typo audit warnings, and exact `clear_values` placeholder cleanup on
+  `ana`), Reno timecards, JZ category/weekly extraction, and monthly
+  FAGL consolidation. See the [process index](../processes/index.md),
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -43,11 +45,11 @@ Historical checkpoints and exact commands remain in the append-only
   two quality reports. Each clean report includes the combined source sums.
   Explicit single-component jobs retain Validation snapshots.
   See the [manual and query review](../quality/CBG_QUERY_REVIEW.md).
-- Scripted prepare/drop use twelve mirrored automation policies to resolve
+- Scripted prepare/drop use thirteen mirrored automation policies to resolve
   sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
   the packaged user-designated corrections file; CBG runs configured companions;
-  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale uses
+  JZ uses its reviewed calendar or mapped raw week cell; Farmingdale and ANA use
   unique-sheet layout/filename detection with `period: {strategy: none}`. Dayforce evidence and
   FAGL month remain explicit contracts. The known November source set has an
   exact three-hash embedded month binding; unknown exports cannot reuse it.
@@ -67,13 +69,15 @@ Historical checkpoints and exact commands remain in the append-only
   The previous Explorer test of the named Reno workbook passed for week 50 and for
   cancellation. Week 48's separate hours approval remains unverified (TD-032).
   See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
-  source embeds all twelve profiles and the approved corrections. Default runtime
+  source embeds all thirteen profiles and the approved corrections. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Source and destination certification stays open. See
-  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md).
+  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md),
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md).
 - Drops allocate a fresh folder under `factoryprep/<profile>` beside the source.
   Folder names include the local run date and the resolved week ending, month
-  or rolling source span. Farmingdale uses `Unscoped`. See
+  or rolling source span. Farmingdale and ANA use `Unscoped`. See
   [EP-0020](../exec-plans/completed/EP-0020-drop-results-folders.md).
 - [Reno](../processes/reno.md) prefers the latest fully sourced week across
   sheets, then the latest week with all weekdays. The desktop picker restricts
@@ -110,6 +114,16 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-22 [ANA](../exec-plans/active/EP-0030-ana-load.md) integrated with the
+CBG invoice changes. Pytest passed 1,098 with 18 skipped, and documentation
+and Ruff checks passed.
+
+2026-12-17 ANA PR integration passed 1,094 tests with 17 skips, docs and
+Ruff. A temporary overlay of the existing local code changes passed 1,104
+tests with 17 skips, docs and Ruff; that overlay is not part of the PR.
+ANA filename variants are regression-tested. No new EXE or destination
+certification is claimed. See [EP-0030](../exec-plans/active/EP-0030-ana-load.md).
 
 2026-12-17 [CBG invoice](../exec-plans/active/EP-0026-cbg-invoice.md)
 in the full local checkout passed 1,059 tests with 15 skipped, all 12 manual sample checks, Ruff and
