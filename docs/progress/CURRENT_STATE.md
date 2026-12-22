@@ -112,6 +112,10 @@ as approved sanitized production fixtures.
 
 ## Latest repository verification
 
+2026-12-22 [ZPE Orders](../processes/zpe_orders.md). The isolated branch passed
+1,064 tests with 15 skipped, plus documentation and Ruff checks. An EXE built
+from the branch prepared the test export with zero errors and warnings.
+
 2026-12-17 [CBG invoice](../exec-plans/active/EP-0026-cbg-invoice.md)
 in the full local checkout passed 1,059 tests with 15 skipped, all 12 manual sample checks, Ruff and
 documentation checks. The four original invoices and their staged copies

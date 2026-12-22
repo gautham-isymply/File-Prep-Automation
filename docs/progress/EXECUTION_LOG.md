@@ -1051,3 +1051,17 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   (SHA-256 `e2b42bd8f287b5a1f8e93329cbffb72ac8df02e4d483daffcab575d28fff73da`).
   Backed up the actual previous local EXE and ZIP in `dist/pre-cbg-dc48a7eb/`.
   All three neighboring data files retained their hashes.
+
+## 2026-12-22 ZPE Orders Windows verification
+
+- Added a standalone smoke fixture for the bundled Orders profile. It exercises
+  the bare-path drop with the observed SO Type spelling, checks the saved YTD
+  value and compares the source bytes before and after. The standalone suite
+  passed in the operator checkout.
+- Built a separate Windows EXE from the Orders branch and dropped a byte-matched
+  copy of the original export onto it. Preparation retained every detail row
+  with zero errors or warnings. The saved YTD values and JSON normalization
+  audit matched the expected spelling, and both source hashes matched.
+- Isolated branch verification passed with 1,064 pytest tests and 15 skipped.
+  The documentation checker and Ruff passed. Item key and receiving acceptance
+  remain open under [TD-035](../exec-plans/tech-debt-tracker.md).

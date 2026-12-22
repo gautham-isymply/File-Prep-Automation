@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -37,7 +38,8 @@ def smoke(executable: Path) -> None:
         assert "prepare" in command("--help")
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
-                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale")
+                    "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale",
+                    "zpe_orders")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -144,6 +146,29 @@ def smoke(executable: Path) -> None:
         assert json.loads(jz_report.read_text())["diagnostics"]["paid_total"] == 500
 
         import yaml
+
+        orders = root / "ZPE Orders.xlsx"
+        orders_headers = yaml.safe_load(command("describe", "zpe_orders"))["source_headers"]
+        wb = Workbook()
+        wb.active.title = "DPC DSR Orders YTD"
+        wb.active.append(orders_headers)
+        order = {
+            "Sales Document": "000100", "Sales document item": "000010",
+            "Order Input Date": date(2026, 12, 16), "SO Type": "External revenue",
+            "Profit Center": "Products", "Line Of Business": "Hyperscale", "Company Code": "ZPE USA",
+            "ZRegion": "NAR", "Sales Group": "US Ent.", " Order Qty ": 2, "Unit price": 3,
+            "Gross value": 6,
+        }
+        wb.active.append([order.get(column) for column in orders_headers])
+        wb.save(orders)
+        wb.close()
+        orders_before = orders.read_bytes()
+        assert "1 succeeded; 0 failed" in command(str(orders), input_text="")
+        orders_output, = (root / "factoryprep/zpe_orders").rglob("*_zpe_orders_prepared.xlsx")
+        wb = load_workbook(orders_output, read_only=True)
+        assert wb["YTD"]["AF2"].value == "External Revenue"
+        wb.close()
+        assert orders.read_bytes() == orders_before
 
         ccb = root / "ccb.xlsx"
         wb = Workbook()
@@ -300,12 +325,13 @@ def smoke(executable: Path) -> None:
                              "B", "D2", "CON", "5/13/226", "ON TRACK", "12/03/26"])
         assert "DATE_TYPO_CORRECTED" in command(str(farm_typo), expected=2, input_text="")
         assert "PREPARED" in command(str(farm_typo), "--allow-warnings", input_text="")
-        print("PASS standalone EXE: help, 12 embedded profiles, prepare, validate, repeated "
+        print("PASS standalone EXE: help, 13 embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
               "interactive retry/cancel/EOF/skip, noninteractive no-hang, filename detection, "
               "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit, "
               "CCB embedded corrections, ignored adjacent config, explicit config opt-in, JZ weekly matrix, "
-              "FAGL command/automatic drops, Farmingdale positional CSV/typo gate, native XLS and fail-fast ordering")
+              "FAGL command/automatic drops, Farmingdale positional CSV/typo gate, "
+              "ZPE Orders spelling, native XLS and fail-fast ordering")
 
 
 if __name__ == "__main__":
