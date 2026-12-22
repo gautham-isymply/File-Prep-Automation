@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-17. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-22. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -17,13 +17,13 @@ Historical checkpoints and exact commands remain in the append-only
   earned hours and both template workflows show the contributing rows.
   Destination queries and duplicate checks remain external.
 
-- Twelve byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+- Thirteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`.
-- Four processing strategies: nine tabular profiles (including `farmingdale`
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `zpe_orders`.
+- Five processing strategies: nine tabular profiles (including `farmingdale`
   open orders with positional duplicate passthrough and opt-in `2xx` year-typo
-  audit warnings), Reno timecards, JZ category/weekly extraction, and monthly
-  FAGL consolidation. See the [process index](../processes/index.md) and
+  audit warnings), Reno timecards, JZ category/weekly extraction, monthly
+  FAGL consolidation and positional ZPE Orders. See the [process index](../processes/index.md) and
   [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
@@ -43,7 +43,7 @@ Historical checkpoints and exact commands remain in the append-only
   two quality reports. Each clean report includes the combined source sums.
   Explicit single-component jobs retain Validation snapshots.
   See the [manual and query review](../quality/CBG_QUERY_REVIEW.md).
-- Scripted prepare/drop use twelve mirrored automation policies to resolve
+- Scripted prepare/drop use mirrored automation policies to resolve
   sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
   the packaged user-designated corrections file; CBG runs configured companions;
@@ -67,7 +67,7 @@ Historical checkpoints and exact commands remain in the append-only
   The previous Explorer test of the named Reno workbook passed for week 50 and for
   cancellation. Week 48's separate hours approval remains unverified (TD-032).
   See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
-  source embeds all twelve profiles and the approved corrections. Default runtime
+  source embeds all thirteen profiles and the approved corrections. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Source and destination certification stays open. See
   [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md).
@@ -100,6 +100,7 @@ Historical checkpoints and exact commands remain in the append-only
 | CBG | [Four weekly EXE comparisons](../quality/CBG_QUERY_REVIEW.md) checked 17,848 cells across both output tabs. Configured and manual scopes agree for each invoice. | Actual query period, results, loaded-tab and date mapping evidence needed under TD-033. TD-019/021/023 remain open. |
 | GBR | Synthetic exact-header/date/number-format contract and weekly totals verified; collected WorkSegments CSV headers identify GBR. | Raw units/totals not yet accepted and approved prepared workbook absent; TD-004 / EP-0009. |
 | CCB | Local formatting run retained 2676 rows and 11 RGB fills; Number `0.00` and AutoFilter verified by file inspection. | Stable approved correction key and destination acceptance; TD-005. |
+| ZPE Orders | A local EXE drop retained all 5,098 details and audited 4,919 spelling corrections. Independent verification matched all projected cells and stored measure values. | Item mapping, receiving schema and sanitized fixture under [TD-035](../exec-plans/tech-debt-tracker.md). |
 
 FAGL artifacts: ignored `data/fagl_output/FAGL_MM_RECON.XLSX`, adjacent quality
 JSON and `data/fagl_review/saved_output_verification.json`.

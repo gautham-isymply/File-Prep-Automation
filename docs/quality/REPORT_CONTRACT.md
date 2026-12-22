@@ -151,3 +151,16 @@ Tabular date_continuity records scope (source_span/requested_week), start/end,
 excluded_weekdays, observed_excluded_dates and missing_dates. Exclusion is only a
 required-calendar rule; observed rows remain in output. Other flows retain their
 existing every-day continuity unless explicitly configured otherwise.
+
+### ZPE Orders controls
+
+The [Orders runbook](../processes/zpe_orders.md) describes the exact XLSX layout.
+`exact_values` records canonical strings and raw observed counts.
+`so_type_normalizations` records the observed and output spellings and original
+row numbers for configured SO Type aliases. `value_mismatches` adds original
+row numbers for unrecognized values. `source_file`, `by_year`, `month` and
+`monthly_gross` use decimal strings for quantities and amounts. These values
+may be available even when the exact-value gate fails. `duplicate_keys`
+records complete groups and incomplete rows. `external_checks` remains
+pending, and `saved_file` records whether the temporary workbook matched
+the local projection before publication.

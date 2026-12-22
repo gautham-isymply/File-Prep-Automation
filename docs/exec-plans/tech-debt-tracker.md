@@ -109,6 +109,12 @@ does not close TD-019/021/022/023 or approve the inspected per-file filters/boun
 - [EP-0014 guided drops](active/EP-0014-interactive-file-drop.md): TD-027; TD-025 closed for current build/smoke coverage.
 - Deferred/owner unassigned: TD-012/013/014/015. Create a focused ExecPlan before substantial work.
 
+## 2026-12-22 ZPE Orders receiving evidence
+
+| ID | Priority/status | Scope and evidence | Closure test |
+|---|---|---|---|
+| TD-035 | P1 blocked | Owner unassigned. [ZPE Orders](active/EP-0028-zpe-orders.md) retains all 5,098 rows from the local export. Every item key is blank, leaving duplicate validation incomplete. | Confirm the item mapping and receiving schema, then compare a sanitized YTD fixture with independent source and same-period controls. |
+
 ## Updating a debt item
 
 Never erase history to declare progress. For significant changes append a dated note to [execution log](../progress/EXECUTION_LOG.md), link tests and plan, then update table status/closure. Do not mark closed because a speculative design exists.

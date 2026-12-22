@@ -95,7 +95,8 @@ def _validate_structure(data: dict, location: str) -> None:
           "reconciliation_contract_confirmed manual_review cross_field_sums manual_departments comparison_start "
           "date_continuity_column date_continuity external_refresh source_schema_status output metadata "
           "defaults timecard source_mode raw_source weekly_source category_mapping exclude_rows "
-          "companies source_headers detection source_sheet automation", location)
+          "companies source_headers exact_values so_type_aliases detection source_sheet automation",
+          location)
     if "automation" in data:
         _validate_automation(data["automation"], location, data.get("processor", "tabular"))
     if "source_sheet" in data:
@@ -391,16 +392,24 @@ def _validate_structure(data: dict, location: str) -> None:
         _keys(data, "id description processor metadata companies source_headers columns exclude_rows output automation", location)
         _keys(columns, "required", f"{location}.columns")
         _keys(output, "format columns number_formats", f"{location}.output")
+    elif processor == "zpe_orders":
+        _keys(data, "id description processor source_headers exact_values so_type_aliases output detection "
+              "source_sheet automation header_scan_rows", location)
+        _keys(output, "format sheet number_formats", f"{location}.output")
+        _validate_zpe_orders(data, output, location)
     elif processor == "jz":
         _keys(output, "format sheet columns date_format validation_sheet", f"{location}.output")
     elif "date_format" in output:
         raise ConfigError(f"{location}: tabular dates use dates[].excel_format, not output.date_format")
     groups = {"reno": ("defaults", "timecard"),
               "jz": ("source_mode", "raw_source", "weekly_source", "category_mapping"),
-              "fagl": ("companies", "source_headers")}
+              "fagl": ("companies",),
+              "zpe_orders": ("exact_values", "so_type_aliases")}
     for owner, keys in groups.items():
         if processor != owner and any(key in data for key in keys):
             raise ConfigError(f"{location}: {owner} options cannot be used by {processor}")
+    if "source_headers" in data and processor not in {"fagl", "zpe_orders"}:
+        raise ConfigError(f"{location}: source_headers requires FAGL or ZPE Orders")
     for key in ("required", "drop", "expected", "numeric", "numeric_if_present",
                 "negative_forbidden", "non_null", "duplicate_keys", "allow_blank"):
         items = columns.get(key, [])
@@ -499,6 +508,35 @@ def _validate_structure(data: dict, location: str) -> None:
                 raise ConfigError(f"{location}.raw_source requires A1 cell addresses")
             if len(addresses) != len(set(addresses)):
                 raise ConfigError(f"{location}.raw_source cell addresses must be distinct")
+
+
+def _validate_zpe_orders(data: dict, output: dict, location: str) -> None:
+    headers = data.get("source_headers")
+    _strings(headers, f"{location}.source_headers")
+    repeated = {name for name in headers if headers.count(name) > 1}
+    measures = {" Order Qty ", "Gross value", "Unit price"}
+    fields = {"Profit Center", "Line Of Business", "SO Type", "Company Code", "ZRegion", "Sales Group"}
+    required = fields | measures | {"Sales Document", "Sales document item", "Order Input Date"}
+    if (len(headers) != 42 or headers[-1] != "Month" or headers.count("Currency Code") != 2
+            or repeated != {"Currency Code"} or not required <= set(headers[:-1])):
+        raise ConfigError(f"{location}: expected 41 ZPE Orders fields, two Currency Code columns and Month at AP")
+    exact_values = _mapping(data.get("exact_values"), f"{location}.exact_values")
+    if set(exact_values) != fields:
+        raise ConfigError(f"{location}: exact_values must cover the six ZPE Orders value checks")
+    for field, choices in exact_values.items():
+        _strings(choices, f"{location}.exact_values.{field}")
+        if not choices or len(choices) != len(set(choices)):
+            raise ConfigError(f"{location}: exact_values.{field} needs distinct choices")
+    alias_location = f"{location}.so_type_aliases"
+    so_types = exact_values["SO Type"]
+    for source, target in _mapping(data.get("so_type_aliases", {}), alias_location).items():
+        _text(source, alias_location)
+        _text(target, alias_location)
+        if source in so_types or target not in so_types or source.casefold() != target.casefold():
+            raise ConfigError(f"{alias_location}: expected a case variant mapped to a canonical SO Type")
+    if (output.get("sheet") != "YTD" or output.get("format") != "xlsx"
+            or set(output.get("number_formats", {})) != measures or data.get("header_scan_rows", 1) != 1):
+        raise ConfigError(f"{location}: ZPE Orders requires a row-one header and formatted YTD XLSX")
 
 
 def _validate_automation(value: Any, location: str, processor: str) -> None:
@@ -661,7 +699,7 @@ def load_profile(name: str, config_dir: Path | None = None) -> dict[str, Any]:
     data = _read_yaml(path)
     if not isinstance(data, dict) or data.get("id") != name:
         raise ConfigError(f"{path}: profile must be a mapping with id: {name}")
-    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl"):
+    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl", "zpe_orders"):
         raise ConfigError(f"{path}: unknown processor '{data.get('processor')}'")
     _validate_structure(data, str(path))
     if data.get("processor") == "fagl":

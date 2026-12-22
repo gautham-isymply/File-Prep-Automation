@@ -9,6 +9,11 @@ SGP, GBR, CBG, CCB, Reno and JZ sections, the duplicate query groups by date,
 segment, plant, profit center and record source in the loaded data. Only an
 external query can establish its result.
 
+## ZPE Orders manual (2026-12-21)
+
+The [ZPE Orders evidence map](ZPE_MANUAL.md) records the source labels,
+manual paragraph locations and evidence for local preparation.
+
 ## Additional inventory manual (2026-12-04)
 
 User-supplied `Help Document - Load Inventory - ECC Extract.docx`, heading

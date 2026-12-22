@@ -6,7 +6,7 @@ from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
-from .config import load_overrides, load_profile, profiles_directory
+from .config import _reporting_month, load_overrides, load_profile, profiles_directory
 from .detect import detect_profile
 from .io import read_book, read_reference_columns, write_prepared
 from .models import Context, Prepared, RunReport
@@ -23,6 +23,7 @@ from .pipelines.reno import (
     validate_reno_output,
 )
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
+from .pipelines.zpe_orders import prepare_orders, verify_saved_orders
 from .post_prep import comparison_lines
 from .reno_sheet import prepare_picked_reno
 from .safety import file_hash, publish, same_path, temporary_path, write_json
@@ -37,7 +38,7 @@ def run(profile: str, source: Path, output: Path | None = None,
         overwrite: bool = False, protected_paths: list[Path] | None = None,
         input_resolution: dict | None = None, *, reno_picked: bool = False,
         reno_hours_review: ReviewRenoHours | None = None,
-        staged_sheets: list[Prepared] | None = None) -> RunReport:
+        staged_sheets: list[Prepared] | None = None, month: str | None = None) -> RunReport:
     """When staging, the caller owns publication of both workbook and reports."""
     if staged_sheets is not None and not validate_only:
         raise ValueError("Staging requires validate_only")
@@ -49,6 +50,11 @@ def run(profile: str, source: Path, output: Path | None = None,
     if profile == "auto":
         profile = detect_profile(source, config_dir, sheet)
     spec = load_profile(profile, config_dir)
+    orders = spec.get("processor") == "zpe_orders"
+    if month is not None:
+        if not orders:
+            raise ValueError("--month currently applies only to ZPE Orders")
+        month = _reporting_month(month, "ZPE Orders")
     if spec.get("processor") == "fagl":
         raise ValueError("FAGL requires prepare-fagl with a three-company manifest")
     if reno_picked and (profile != "reno" or sheet is None or week_ending is None):
@@ -97,7 +103,9 @@ def run(profile: str, source: Path, output: Path | None = None,
         if week_ending and week_ending.weekday() != 5:
             result.add("ERROR", "INVALID_WEEK_END", "Global week-ending must be a Saturday")
         source_hash = hashes[source]
-        book = None if reno_picked else read_book(source)
+        book = None if reno_picked else read_book(
+            source, data_only=not orders, sheet=sheet if orders else None, exact_xlsx=orders,
+        )
         if file_hash(source) != source_hash:
             raise ValueError("Source changed while being read; retry with a stable export")
         refresh = ctx.overrides.get("source_evidence")
@@ -121,7 +129,13 @@ def run(profile: str, source: Path, output: Path | None = None,
                 result.add("ERROR", "EXTERNAL_REFRESH_NOT_PERFORMED",
                        "Excel linked/Power Query data is NOT refreshed by this program; "
                        "supply an already refreshed export")
-        if reno_picked:
+        if orders:
+            if week_ending is not None:
+                result.add("ERROR", "ORDERS_WEEK_UNSUPPORTED", "Use --month for ZPE Orders")
+            if overrides:
+                result.add("ERROR", "ORDERS_OVERRIDES_UNSUPPORTED", "ZPE Orders does not apply overrides")
+            prepared = prepare_orders(book.sheets, spec, month, result)
+        elif reno_picked:
             prepared = prepare_picked_reno(source, ctx, result, reno_hours_review)
         elif spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":
             prepared = prepare_raw_jz(book.sheets, ctx, result)
@@ -162,7 +176,11 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.diagnostics["refresh_evidence"] = refresh if refresh and refresh["sha256"].lower() == source_hash else None
         if not prepared.rows:
             result.add("ERROR", "EMPTY_OUTPUT", "No usable rows in prepared output")
-        if reference and prepared.columns:
+        if reference and orders:
+            if read_reference_columns(reference, strip=False) != prepared.columns:
+                result.add("ERROR", "DESTINATION_COLUMN_ORDER",
+                           "Expected the exact 41 YTD headers, including their spelling, spaces and order")
+        elif reference and prepared.columns:
             expected = read_reference_columns(reference)
             _validate_reference(
                 prepared,
@@ -194,6 +212,8 @@ def run(profile: str, source: Path, output: Path | None = None,
             extra_sheets = [build_validation_sheet(ctx, result)] if spec.get(
                 "output", {}).get("validation_sheet", False) else []
             write_prepared(prepared, tmp, fmt, additional_sheets=extra_sheets)
+            if orders:
+                verify_saved_orders(tmp, prepared)
         for path, digest in hashes.items():
             if file_hash(path) != digest:
                 raise ValueError(f"Input/evidence changed during preparation: {path}")

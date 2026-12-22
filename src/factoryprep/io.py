@@ -6,10 +6,12 @@ import math
 from contextlib import contextmanager
 from copy import copy
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from io import StringIO
 from pathlib import Path
 from struct import error as StructError
 from typing import Any
+from xml.etree.ElementTree import ParseError, iterparse
 from zipfile import BadZipFile
 
 from openpyxl import Workbook, load_workbook
@@ -55,11 +57,35 @@ def sparse_xlsx_rows(sheet, *, max_row: int | None = None):
             yield index, row
 
 
+def _xlsx_metadata(sheet) -> tuple[dict[str, Decimal], list[tuple[int, int]]]:
+    """Read stored numeric literals and column visibility from the worksheet XML."""
+    numbers = {}
+    hidden = []
+    try:
+        with sheet._get_source() as stream:
+            for _, element in iterparse(stream, events=("end",)):
+                tag = element.tag.rsplit("}", 1)[-1]
+                if tag == "col" and element.get("hidden") in {"1", "true"}:
+                    hidden.append((int(element.attrib["min"]), int(element.attrib["max"])))
+                elif tag == "c":
+                    value = element.find("{*}v")
+                    if element.get("t", "n") == "n" and value is not None and value.text:
+                        numbers[element.attrib["r"]] = Decimal(value.text)
+                    element.clear()
+                elif tag == "row":
+                    element.clear()
+    except (InvalidOperation, ParseError) as exc:
+        raise SourceError(f"Could not read exact values from sheet {sheet.title!r}") from exc
+    return numbers, hidden
+
+
 def read_book(path: Path, *, data_only: bool = True,
-              sheet: str | None = None) -> SourceBook:
+              sheet: str | None = None, exact_xlsx: bool = False) -> SourceBook:
     if not path.is_file():
         raise SourceError(f"Input does not exist: {path}")
     extension = path.suffix.lower()
+    if exact_xlsx and extension != ".xlsx":
+        raise SourceError("This layout requires an XLSX workbook")
     if extension == ".xls":
         return _read_xls(path, data_only=data_only, sheet=sheet)
     if extension in {".xlsx", ".xlsm"}:
@@ -73,12 +99,14 @@ def read_book(path: Path, *, data_only: bool = True,
                     raise SourceError(f"Worksheet {sh.title!r} ({sh.calculate_dimension()}) spans the "
                                       "full Excel grid. For a Reno timecard, "
                                       "use the desktop sheet picker.")
-                rows = [[CellValue(c.value, c.number_format, c.data_type,
+                numbers, hidden = _xlsx_metadata(sh) if exact_xlsx else ({}, [])
+                rows = [[CellValue(numbers[c.coordinate] if exact_xlsx and c.data_type == "n"
+                                   and c.value is not None else c.value, c.number_format, c.data_type,
                                    copy(c.fill) if c.fill and c.fill.patternType else None,
                                    _fill_rgb(c, workbook))
                          for c in row]
                         for row in sh.iter_rows()]
-                sheets.append(RawSheet(sh.title, rows))
+                sheets.append(RawSheet(sh.title, rows, hidden))
         return SourceBook(path, sheets)
     if extension in {".csv", ".tsv"}:
         text = _read_delimited_text(path)
@@ -224,14 +252,16 @@ def write_prepared_sheets(sheets: list[Prepared], path: Path) -> None:
         wb.close()
 
 
-def read_reference_columns(path: Path, sheet: str | None = None) -> list[str]:
+def read_reference_columns(path: Path, sheet: str | None = None, *, strip: bool = True) -> list[str]:
     book = read_book(path)
     matches = [s for s in book.sheets if s.name == sheet] if sheet else book.sheets
     if len(matches) != 1:
         raise SourceError("Reference has multiple sheets; choose a specific sheet or provide a single-sheet template")
     sh = matches[0]
     for row in sh.rows:
-        vals = [str(c.value).strip() if c.value is not None else "" for c in row]
+        vals = [str(c.value) if c.value is not None else "" for c in row]
+        if strip:
+            vals = [value.strip() for value in vals]
         if any(vals):
             while vals and not vals[-1]:
                 vals.pop()
@@ -280,7 +310,12 @@ def write_prepared(prepared: Prepared, path: Path, output_format: str, *,
                     sh.append([_excel_value(val) for val in values])
                 for row in sh:
                     for cell in row:
-                        if isinstance(cell.value, str):
+                        if item.exact_xlsx_numbers and isinstance(cell.value, Decimal):
+                            # openpyxl's default numeric formatter uses 16 significant digits.
+                            # Give it the exact lexical value and explicitly write a numeric cell.
+                            cell.value = str(cell.value)
+                            cell.data_type = "n"
+                        elif isinstance(cell.value, str):
                             cell.data_type = "s"
                 if item.auto_filter:
                     sh.auto_filter.ref = sh.dimensions

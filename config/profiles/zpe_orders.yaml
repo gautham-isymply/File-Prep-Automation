@@ -1,0 +1,65 @@
+id: zpe_orders
+description: ZPE Orders YTD workbook and source reconciliation
+processor: zpe_orders
+header_scan_rows: 1
+automation:
+  period: {strategy: none}
+source_headers:
+  - Sales Document
+  - Sales document item
+  - Order Input Date
+  - Rejection status
+  - Reason for rejection
+  - Overall Proc. Status
+  - Material
+  - Material and Cust.Ma
+  - Plant
+  - Sales doc. type
+  - Item Category
+  - Sold-to Party
+  - Sold to Name
+  - Sold to Country
+  - Ship To Customer
+  - 'Ship To Name '
+  - Ship To Country
+  - Ship To Region
+  - Bill-to party
+  - Account Assignment
+  - Division
+  - Distribution Channel
+  - Sales Organization
+  - Reason for order
+  - Company Code
+  - Controling Area
+  - Delivery block
+  - Segment
+  - Profit Center
+  - ZRegion
+  - Line Of Business
+  - SO Type
+  - End User
+  - 'End User Name '
+  - ' Order Qty '
+  - Sales Unit of measure
+  - Gross value
+  - Currency Code
+  - Unit price
+  - Currency Code
+  - Sales Group
+  - Month
+exact_values:
+  Profit Center: [Deferred Revenue, Freight, Products, Service]
+  Line Of Business: [Deferred Revenue, Ent dist, Hyperscale, Intercompany]
+  SO Type: [External Revenue, Intercompany]
+  Company Code: [ZPE BRAZIL, ZPE EUROPE, ZPE USA]
+  ZRegion: [EMEA, NAR]
+  Sales Group: [Def. Rev., GKA, Intercompany, Other, ROW Ent., US Ent.]
+so_type_aliases:
+  External revenue: External Revenue
+output:
+  format: xlsx
+  sheet: YTD
+  number_formats:
+    ' Order Qty ': '0.00'
+    Gross value: '0.00'
+    Unit price: '0.00'
