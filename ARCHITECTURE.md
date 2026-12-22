@@ -1,6 +1,6 @@
 # Architecture — FactoryPrep v0.1.0
 
-**Reviewed:** 2026-12-21. Version 0.1.0 has thirteen profiles and five processing strategies. **Scope:** local source-file preparation, format validation, candidate output and JSON audit. Current verification and sample limits live in [current state](docs/progress/CURRENT_STATE.md). Detailed behavior lives in [design docs](docs/design-docs/index.md).
+**Reviewed:** 2026-12-22. Version 0.1.0 has fourteen profiles and five processing strategies. **Scope:** local source-file preparation, format validation, candidate output and JSON audit. Current verification and sample limits live in [current state](docs/progress/CURRENT_STATE.md). Detailed behavior lives in [design docs](docs/design-docs/index.md).
 
 ## Dataflow and trust boundaries
 
@@ -14,7 +14,7 @@ read_book(): io.py -> SourceBook / RawSheet / CellValue
         |  [UNTRUSTED: files, headers, cell values]
         v
 engine.run() -> Context -> processor dispatch
-        |-- tabular: pipelines/tabular.py (9 profiles)
+        |-- tabular: pipelines/tabular.py (10 profiles)
         |-- reno:    pipelines/reno.py (1 profile)
         |-- jz:      pipelines/jz.py (staging, approved cells, 2026 weekly matrix)
         `-- zpe_orders: pipelines/zpe_orders.py (positional XLSX and source controls)

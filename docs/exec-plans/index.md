@@ -7,6 +7,7 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 
 | Plan | Current status | Next evidence/action |
 |---|---|---|
+| [EP-0030 — ANA open-orders load](active/EP-0030-ana-load.md) | Engineering/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
 | [EP-0028 — ZPE Orders](active/EP-0028-zpe-orders.md) | YTD preparation with audited SO Type normalization | Confirm item key mapping and receiving schema (TD-035) |
 | [EP-0026 — CBG invoice](active/EP-0026-cbg-invoice.md) | Paired workbook and manual reconciliation | Matching external query results |
 | [EP-0022 — Farmingdale open-orders load](active/EP-0022-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |

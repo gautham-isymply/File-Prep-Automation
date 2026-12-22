@@ -27,6 +27,9 @@ def source_rows(spec):
         "Pay_Category": "Reg", "Sum of Total Hr": 24,
         "Doc Date": "03/14/2026", "Goods Issue Date": "03/14/2026",
         "Original Promise Date": "03/14/2026", "New Target Ship Date": "03/14/2026",
+        "Created On": "03/14/2026", "Commit Date": "03/14/2026",
+        "Updated Date": "03/14/2026", "Original Updated Date": "03/14/2026",
+        "Notes": "***",
         "Profit Center": "CAB",
     }
     categories = list(spec.get("category_mapping", {"unused": {}}))
