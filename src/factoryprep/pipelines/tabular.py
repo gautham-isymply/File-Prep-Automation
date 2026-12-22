@@ -396,6 +396,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
     if ctx.week_ending:
         diagnostics["reconciliation_period"] = {
             "start": str(ctx.week_ending - timedelta(days=6)), "end": str(ctx.week_ending)}
+        if date_column and rows and date_column in rows[0]:
+            diagnostics["reconciliation_period_rows"] = len(_week_rows(rows, date_column, ctx.week_ending))
     if profile.get("reconciliation"):
         diagnostics["reconciliation_rules"] = profile["reconciliation"]
     if rows and not report.errors:
@@ -562,14 +564,21 @@ def _taiwan_totals(rows: list[dict]) -> dict:
     return result
 
 
+def _exact_value(value: Any) -> str:
+    """Compare whole business values without stripping punctuation as in headers."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value).strip().casefold()
+
+
 def _department_pivot(rows: list[dict], profile: dict, week: date) -> dict:
     """Separate DOCX comparison, independent of the approved Core selection."""
-    labels = {norm(d): d for d in profile["manual_departments"]}
+    labels = {_exact_value(d): d for d in profile["manual_departments"]}
     pivot = {d: {"REG": 0.0, "OT": 0.0, "rows": 0} for d in labels.values()}
     totals = {"REG": 0.0, "OT": 0.0}
     for row in _week_rows(rows, profile["reconciliation_date_column"], week):
-        dept = labels.get(norm(row["Department"]))
-        code = norm(row["Pay Code"]).upper()
+        dept = labels.get(_exact_value(row["Department"]))
+        code = _exact_value(row["Pay Code"]).upper()
         if dept and code in totals:
             pivot[dept][code] += row["Hours/Units"]
             pivot[dept]["rows"] += 1
@@ -611,6 +620,9 @@ def _calculate_metrics(rows: list[dict], profile: dict, report: RunReport,
             selected = _week_rows(rows, date_column, week_ending)
         for rule in spec.get("filters", []):
             col = rule["column"]
+            if "exact_in" in rule:
+                choices = {_exact_value(x) for x in rule["exact_in"]}
+                selected = [r for r in selected if _exact_value(r.get(col)) in choices]
             if "in" in rule:
                 selected = [r for r in selected if norm(r.get(col)) in {norm(x) for x in rule["in"]}]
             if "not_in" in rule:

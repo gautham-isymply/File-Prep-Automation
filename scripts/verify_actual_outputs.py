@@ -154,7 +154,8 @@ def verify(manifest: Path, reference: Path) -> dict:
                     dates = {"Pay Period End Date" if core else "W/E Date": "%m/%d/%Y"}
                     numeric = {"Pay Rate", "Hours/Units"} if core else {"BRD", "Straight Hrs", "Overtime Hrs"}
                     raw.close()
-                actual_rows = list(output.active.values)
+                detail = output[report["diagnostics"]["output_sheet"]] if profile.startswith("cbg_") else output.active
+                actual_rows = list(detail.values)
                 assert list(actual_rows[0]) == headers, profile
                 assert len(actual_rows) - 1 == len(rows) == entry["rows_out"]
                 for index, (actual, original) in enumerate(zip(actual_rows[1:], rows, strict=True), 2):
@@ -171,7 +172,7 @@ def verify(manifest: Path, reference: Path) -> dict:
                         assert equal(value, expected), (profile, index, name)
                         checked += 1
                 if profile.startswith("cbg_"):
-                    assert output.sheetnames[-1] == "Validation"
+                    assert output.sheetnames == ["Core", "Starline SSI"]
                     selected = []
                     for row in actual_rows[1:]:
                         record = dict(zip(headers, row))

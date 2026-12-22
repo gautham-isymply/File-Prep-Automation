@@ -35,12 +35,12 @@ reconciliation:
   - name: starline_straight_hours_filtered
     label: SSI straight hours
     column: Straight Hrs
-    filters: [{column: CHARGECODE, in: ['1000','1025','1050','1075','1300','1330']}]
+    filters: [{column: CHARGECODE, exact_in: ['1000','1025','1050','1075','1300','1330']}]
   - name: starline_overtime_hours_filtered
     label: SSI overtime hours
     column: Overtime Hrs
-    filters: [{column: CHARGECODE, in: ['1000','1025','1050','1075','1300','1330']}]
-output: {format: xlsx, sheet: 'Starline SSI', validation_sheet: true, preserve_source_headers: true, number_formats: {BRD: '0.00'}}
+    filters: [{column: CHARGECODE, exact_in: ['1000','1025','1050','1075','1300','1330']}]
+output: {format: xlsx, sheet: 'Starline SSI', auto_filter: true, validation_sheet: true, preserve_source_headers: true, number_formats: {BRD: '0.00'}}
 
 table:
   end_before:

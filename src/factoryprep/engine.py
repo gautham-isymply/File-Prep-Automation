@@ -36,7 +36,11 @@ def run(profile: str, source: Path, output: Path | None = None,
         validate_only: bool = False, report_path: Path | None = None,
         overwrite: bool = False, protected_paths: list[Path] | None = None,
         input_resolution: dict | None = None, *, reno_picked: bool = False,
-        reno_hours_review: ReviewRenoHours | None = None) -> RunReport:
+        reno_hours_review: ReviewRenoHours | None = None,
+        staged_sheets: list[Prepared] | None = None) -> RunReport:
+    """When staging, the caller owns publication of both workbook and reports."""
+    if staged_sheets is not None and not validate_only:
+        raise ValueError("Staging requires validate_only")
     if any(type(flag) is not bool for flag in (strict, validate_only, overwrite)):
         raise ValueError("strict, validate_only and overwrite must be booleans")
     if week_ending is not None and type(week_ending) is not date:
@@ -196,6 +200,8 @@ def run(profile: str, source: Path, output: Path | None = None,
         if not blocked and not validate_only:
             publish(tmp, target, overwrite)
             result.output_path = str(target)
+        if not blocked and staged_sheets is not None:
+            staged_sheets.append(prepared)
         result.status = "FAILED" if blocked else ("VALIDATED" if validate_only else "PREPARED")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         result.add("ERROR", "MISSING_WEEK_DATES" if isinstance(exc, MissingWeekDates) else "PREPARATION_FAILURE", str(exc))
@@ -206,7 +212,8 @@ def run(profile: str, source: Path, output: Path | None = None,
         if result.status == "FAILED" and target.exists() and not unsafe_output:
             result.add("WARNING", "PREVIOUS_OUTPUT_REMAINS",
                        f"Old output at {target} was NOT replaced; do not treat it as this run's result")
-        write_json(report_file, result.as_dict())
+        if staged_sheets is None:
+            write_json(report_file, result.as_dict())
     return result
 
 

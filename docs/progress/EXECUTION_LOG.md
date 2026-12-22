@@ -1039,7 +1039,7 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
 
 ### 2026-12-17 — Ported ANA load onto branch `ANA` from `main`
 
-- Branched `ANA` from `main` (`7cf0312`), cherry-picked `c6afd0c`, renamed the ANA plan to [EP-0023](../exec-plans/active/EP-0026-ana-load.md) to avoid `main`'s `EP-0021`/`EP-0022`, aligned `drop` folder assertions (`factoryprep/ana/*_Unscoped_*/*_ana_prepared.csv`), and resolved index/state/log conflicts.
+- Branched `ANA` from `main` (`7cf0312`), cherry-picked `c6afd0c`, renamed the ANA plan to EP-0023 (now [EP-0030](../exec-plans/active/EP-0030-ana-load.md)) to avoid `main`'s `EP-0021`/`EP-0022`, aligned `drop` folder assertions (`factoryprep/ana/*_Unscoped_*/*_ana_prepared.csv`), and resolved index/state/log conflicts.
 - Verified after integration: `uv run --offline --no-sync pytest -q` (`1089 passed, 18 skipped in 65.84s`), `scripts/check_docs.py` (`93 Markdown files, 13 profiles`), and `ruff check src tests scripts/smoke_exe.py` (`All checks passed!`).
 
 ### 2026-12-17 — ANA PR integration and filename checks
@@ -1054,3 +1054,35 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   local changes were removed from the PR integration after the check.
 - Used the existing development environment with `uv run --no-sync`; no
   integrated executable was built or production destination certified.
+
+## 2026-12-17 CBG invoice and hours comparison
+
+- Rechecked the original DOCX's preparation, SUM and COUNT instructions.
+  [EP-0026](../exec-plans/active/EP-0026-cbg-invoice.md) and
+  [ADR-0020](../decisions/ADR-0020-cbg-invoice.md) record the two-tab
+  workbook, retained detail and whole-value filters. TD-033 tracks the
+  missing same-week destination comparison.
+- Ran the new standalone EXE on copies of invoices 1408, 1417, 1422 and
+  1425. Used the reviewed November 21 week for the renamed 1417 source.
+  Compared 17,848 saved cells and independently totaled both tabs using
+  Decimal. Source hashes matched. See the [weekly results](../quality/CBG_QUERY_REVIEW.md)
+  and local `data/reports/cbg-recheck/exe/verification.json`.
+- `uv run pytest -q` passed 1,059 with 15 skipped. With
+  `FACTORYPREP_MANUAL_SAMPLES=1`, `uv run pytest -q tests/test_manual_output_samples.py`
+  passed all 12. `uv run python scripts/check_docs.py` and
+  `uv run ruff check src tests` passed.
+- PyInstaller and `uv run --no-sync python scripts/smoke_exe.py dist/cbg-invoice/factoryprep.exe`
+  passed. The installed EXE and sole ZIP member match the tested binary
+  (SHA-256 `e2b42bd8f287b5a1f8e93329cbffb72ac8df02e4d483daffcab575d28fff73da`).
+  Backed up the actual previous local EXE and ZIP in `dist/pre-cbg-dc48a7eb/`.
+  All three neighboring data files retained their hashes.
+
+## 2026-12-22 ANA and CBG integration
+
+- Reconciled ANA PR #12 with the CBG invoice changes on `main`. Both profile
+  rules and evidence records were preserved. The ANA plan now uses
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md) because the CBG invoice
+  plan uses EP-0026.
+- `uv run --no-sync pytest -q` passed 1,098 tests with 18 skipped.
+  The documentation checker and Ruff passed. Receiving acceptance remains
+  open under TD-001.

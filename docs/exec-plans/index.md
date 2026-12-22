@@ -1,13 +1,14 @@
 # Execution plans and technical debt
 
-**Reviewed:** 2026-12-14. Engineering completion and business acceptance are
+**Reviewed:** 2026-12-17. Engineering completion and business acceptance are
 separate. Keep a plan active while its required acceptance evidence is missing.
 
 ## Active
 
 | Plan | Current status | Next evidence/action |
 |---|---|---|
-| [EP-0026 — ANA open-orders load](active/EP-0026-ana-load.md) | Engineering/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
+| [EP-0030 — ANA open-orders load](active/EP-0030-ana-load.md) | Engineering/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
+| [EP-0026 — CBG invoice](active/EP-0026-cbg-invoice.md) | Paired workbook and manual reconciliation | Matching external query results |
 | [EP-0022 — Farmingdale open-orders load](active/EP-0022-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
 | [EP-0021 — Reno worksheet picker](active/EP-0021-reno-sheet-picker.md) | Explorer week 50 and cancel checks passed | Resolve the week 48 hours-review behavior (TD-032) |
 | [EP-0014 — filename detection and terminal questions](active/EP-0014-interactive-file-drop.md) | Engineering/current EXE/standalone, console and local Explorer drop pass | Receiving-desktop acceptance; real Dayforce and readable SGP layout evidence |

@@ -1,4 +1,4 @@
-# EP-0026 — ANA open-orders load (`ana`)
+# EP-0030 — ANA open-orders load (`ana`)
 
 **State:** active; synthetic + standalone EXE tests pass; real-destination signoff open
 **Updated:** 2026-12-17
@@ -50,6 +50,9 @@ work, and EP-0024/0025 are also in use. Filename detection uses the existing
 normalized ANA rule; regression tests cover the documented export name, bare
 name, dated underscore variant, and unrelated prefixes. The previously built
 EXE is historical evidence and is not a build of this integration.
+
+2026-12-22: The plan moved to EP-0030 after the CBG invoice plan merged as
+EP-0026. The ANA and CBG profile rules both remain in the integrated branch.
 
 Acceptance requires the full suite, docs and Ruff checks on the integrated
 source; verified receiving schema and sanitized production fixture remain open

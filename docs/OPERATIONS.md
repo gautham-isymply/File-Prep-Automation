@@ -13,7 +13,7 @@ shows **PROVISIONAL** if it publishes. Failed runs withhold comparison values.
 |---|---|
 | SGP | Selected DAYFORCEUC1 codes, NORM and OT. Counts show allowed blanks. |
 | GBR | Selected departments excluding leave, REGHOURS and O1HOURS + O2HOURS. |
-| CBG Core and SSI | REG/OT pivot plus charge-filtered straight/overtime. The configured four-department selection governs the report. The manual's seven-department comparison prints separately when the combined values differ. |
+| CBG Core and SSI | Compare **Combined CBG** with the manual hours SUM for the printed week. The separate COUNT checks duplicate groups. See the [query review](quality/CBG_QUERY_REVIEW.md) for dates, both selections and sample totals. |
 | CCB | Segment CCB, selected cost centers, Reg and OT1.5 + OT2. Use **Manual CCB query** for the open-ended filter from 2026-01-01. Only dates in this file contribute. |
 | Reno and JZ | Reno daily rows for plant 3601. JZ profit centers for 3618 and 3614. Each prints the weekly template sum. |
 | Dayforce CCB and non-CCB | Review export minimum dates and weekly Normal by Reg and OT 1.5. Compare **Combined US** after both attested files run. |
@@ -62,10 +62,10 @@ checkout, using synthetic CSV/XLSX inputs, and fails if the smoke check fails.
 
 Copy `dist\singlefile\factoryprep.exe` to the receiving Windows PC; Python and uv are not
 required there. Build on the Windows architecture you intend to distribute.
-The spec bundles the entire embedded profile directory (currently twelve YAMLs) using
+The spec bundles the entire embedded profile directory using
 [PyInstaller's data-file support](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
-The smoke script checks all twelve profile descriptions, prompted/noninteractive
-drops, JZ weekly extraction and three-company FAGL consolidation. Actual build
+The smoke script checks all thirteen profile descriptions, guided and automatic
+drops, JZ weekly extraction, three-company FAGL consolidation and ANA placeholder handling. Actual build
 results and platform acceptance limits are recorded in the execution log (TD-025).
 
 ```powershell
@@ -98,6 +98,7 @@ leaves the report in that attempt's folder.
 | Drop | Example folder relative to the source directory |
 |---|---|
 | Weekly SGP | `factoryprep\sgp\2026-12-14_WE-2026-11-28_<run-id>` |
+| Paired CBG | `factoryprep\cbg\2026-12-17_WE-2026-12-05_<run-id>` |
 | Rolling Taiwan | `factoryprep\taiwan\2026-12-14_Span-2026-12-01_to_2026-12-08_<run-id>` |
 | Monthly FAGL | `factoryprep\fagl\2026-12-14_Month-2026-11_<run-id>` |
 | Farmingdale open orders | `factoryprep\farmingdale\2026-12-16_Unscoped_<run-id>` |
@@ -109,7 +110,10 @@ Get-ChildItem -LiteralPath 'C:\Exports\factoryprep\sgp' -Directory -Filter '*_WE
     Sort-Object CreationTime -Descending
 ```
 
-A CBG invoice writes to separate `cbg_core` and `cbg_starline` folders. Only
+A paired CBG invoice drop writes one XLSX with `Core` and `Starline SSI`
+and two component quality reports under `factoryprep/cbg/<run-date>_WE-<date>_<run-id>`.
+No Validation sheet is added. Select each detail tab once for its corresponding
+external step. Explicit individual profile jobs still use their own folders. Only
 configured companion groups resolve multiple profiles from one input. Explicitly
 scoped Taiwan drops use `WE-<date>`. Jobs without an available period use
 `Unscoped`. When inputs come from different directories, look beside each input.

@@ -1,6 +1,6 @@
 # Source preparation runbooks — one per CLI profile
 
-**Reviewed:** 2026-12-16. Twelve profiles cover the original weekly manual, inventory ECC FAGL extracts, and Farmingdale open orders. Current code remains version 0.1.0. Each runbook separates the stated manual procedure from implemented behavior and unverified assumptions. **Do not use a runbook alone as a production-certified schema.**
+**Reviewed:** 2026-12-22. Thirteen profiles cover the original weekly manual, inventory ECC FAGL extracts, and Farmingdale and ANA open orders. Current code remains version 0.1.0. Each runbook separates the stated manual procedure from implemented behavior and unverified assumptions. **Do not use a runbook alone as a production-certified schema.**
 
 | CLI `--profile` | Source | Processor | Manual pages | Runbook |
 |---|---|---|---|---|

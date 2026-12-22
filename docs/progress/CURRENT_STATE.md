@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-17. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-22. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -26,7 +26,7 @@ Historical checkpoints and exact commands remain in the append-only
   `ana`), Reno timecards, JZ category/weekly extraction, and monthly
   FAGL consolidation. See the [process index](../processes/index.md),
   [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
-  [EP-0026](../exec-plans/active/EP-0026-ana-load.md) for exact
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -41,11 +41,10 @@ Historical checkpoints and exact commands remain in the append-only
 - Reviewed row-keyed corrections, explicit duration units, audited table boundaries,
   weekly diagnostics, Dayforce exact-code matching/hash-bound refresh attestations,
   Taiwan continuity checks, and US/CBG combined source-audit reports are implemented.
-- CBG Core/SSI XLSX outputs append `Validation`: existing source metric values,
-  row counts, readable filters, period/scope, source hash and issues. Missing
-  checks are blank/UNAVAILABLE; unconfirmed or unscoped values are PROVISIONAL.
-  These are generated snapshots; regenerate after detail edits. See
-  [EP-0012](../exec-plans/completed/EP-0012-cbg-validation-sheet.md).
+- Paired CBG drops publish one workbook with Core and Starline SSI, plus
+  two quality reports. Each clean report includes the combined source sums.
+  Explicit single-component jobs retain Validation snapshots.
+  See the [manual and query review](../quality/CBG_QUERY_REVIEW.md).
 - Scripted prepare/drop use thirteen mirrored automation policies to resolve
   sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
@@ -63,10 +62,11 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Operator build: `dist/singlefile/factoryprep.exe`, 21,130,685 bytes, built
-  2026-12-17 with the Reno weekend rule and post-prep comparisons.
-  SHA-256 `df8d7acb1dfa1bd3bbf2528bd467ff24ddd4ddf0a86cf2bd6f9cc496a7b553a3`.
-  The Explorer drop of the named Reno workbook passed for week 50 and for
+- Operator build: `dist/singlefile/factoryprep.exe`, 21,136,185 bytes, built
+  2026-12-17 with paired CBG workbooks and combined query comparisons.
+  SHA-256 `e2b42bd8f287b5a1f8e93329cbffb72ac8df02e4d483daffcab575d28fff73da`.
+  This local build includes independent SGP and Taiwan edits outside the CBG PR.
+  The previous Explorer test of the named Reno workbook passed for week 50 and for
   cancellation. Week 48's separate hours approval remains unverified (TD-032).
   See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
   source embeds all thirteen profiles and the approved corrections. Default runtime
@@ -74,7 +74,7 @@ Historical checkpoints and exact commands remain in the append-only
   Source and destination certification stays open. See
   [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md),
   [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
-  [EP-0026](../exec-plans/active/EP-0026-ana-load.md).
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md).
 - Drops allocate a fresh folder under `factoryprep/<profile>` beside the source.
   Folder names include the local run date and the resolved week ending, month
   or rolling source span. Farmingdale and ANA use `Unscoped`. See
@@ -101,7 +101,7 @@ Historical checkpoints and exact commands remain in the append-only
 |---|---|---|
 | FAGL | November 2026: 16833 / 665 / 8224 detail rows for 3600 / 5600 / 7600; 13 summary exclusions; all 231498 reference data-cell values/types match. Independent saved-file check covers 231525 cells including headers, all stock formats `0.00`, per-currency totals and unchanged source/reference/manifest hashes. | Approved sanitized real-layout fixture and receiving-schema/operational acceptance; TD-024 / EP-0011. |
 | JZ | Received 2026 weekly matrix supported; direct hours are Paid and next-row OT is separate. Week 8 template: 48/48 values/types, 40/40 data formats match. Week 46: five rows, Paid 18717.99 / OT 69.00. | Sanitized golden and operational acceptance; other years need reviewed mapping. TD-003 / EP-0001. |
-| CBG | November 21 inspected configs: Core 272 rows / 14 columns, SSI 8 / 22. December 7 regenerated outputs add Validation; all 4020 detail/header cells match prior values/types/formats. Core 2617.47 REG / 67.15 OT, SSI 112.82 straight / 0.31 OT; combined totals remain provisional. | 2026-12-11 user approval and content-driven boundaries now support the current invoice: Core415/SSI8 rows; raw cell preservation and weekly totals verified. Sanitized/destination/invoice-identifier acceptance remain open. TD-019/021/023. |
+| CBG | [Four weekly EXE comparisons](../quality/CBG_QUERY_REVIEW.md) checked 17,848 cells across both output tabs. Configured and manual scopes agree for each invoice. | Actual query period, results, loaded-tab and date mapping evidence needed under TD-033. TD-019/021/023 remain open. |
 | GBR | Synthetic exact-header/date/number-format contract and weekly totals verified; collected WorkSegments CSV headers identify GBR. | Raw units/totals not yet accepted and approved prepared workbook absent; TD-004 / EP-0009. |
 | CCB | Local formatting run retained 2676 rows and 11 RGB fills; Number `0.00` and AutoFilter verified by file inspection. | Stable approved correction key and destination acceptance; TD-005. |
 
@@ -115,11 +115,20 @@ as approved sanitized production fixtures.
 
 ## Latest repository verification
 
+2026-12-22 [ANA](../exec-plans/active/EP-0030-ana-load.md) integrated with the
+CBG invoice changes. Pytest passed 1,098 with 18 skipped, and documentation
+and Ruff checks passed.
+
 2026-12-17 ANA PR integration passed 1,094 tests with 17 skips, docs and
 Ruff. A temporary overlay of the existing local code changes passed 1,104
 tests with 17 skips, docs and Ruff; that overlay is not part of the PR.
 ANA filename variants are regression-tested. No new EXE or destination
-certification is claimed. See [EP-0026](../exec-plans/active/EP-0026-ana-load.md).
+certification is claimed. See [EP-0030](../exec-plans/active/EP-0030-ana-load.md).
+
+2026-12-17 [CBG invoice](../exec-plans/active/EP-0026-cbg-invoice.md)
+in the full local checkout passed 1,059 tests with 15 skipped, all 12 manual sample checks, Ruff and
+documentation checks. The four original invoices and their staged copies
+kept their hashes. Evidence is in `data/reports/cbg-recheck/exe/verification.json`.
 
 2026-12-17 Explorer validation exercised all twelve profiles with an exact copy
 of the installed EXE. Six local-sample XLSX flows matched 253,046 prior detail
