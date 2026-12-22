@@ -1,4 +1,4 @@
-"""Synthetic source contracts: shared gates must hold for every bundled profile."""
+"""Synthetic source contracts for profiles with named-column fixtures."""
 import csv
 import hashlib
 import json
@@ -11,10 +11,9 @@ from openpyxl import load_workbook
 from factoryprep.config import available_profiles, load_profile
 from factoryprep.engine import run
 
-# Reno has date-column timecards rather than a named-column tabular contract;
-# its aggregation is exercised by the restored dedicated profile test.
+# Profiles with positional or multi-source layouts use dedicated fixtures.
 PROFILES = [name for name in available_profiles()
-            if load_profile(name).get("processor") not in ("reno", "fagl")]
+            if load_profile(name).get("processor", "tabular") in ("tabular", "jz")]
 WEEK_END = date(2026, 3, 14)
 
 

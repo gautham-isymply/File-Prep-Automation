@@ -109,6 +109,25 @@ def _weekly(profile: str, d: dict) -> list[str]:
 
 def comparison_lines(report: RunReport) -> list[str]:
     profile, d = report.profile, report.diagnostics
+    if "source_file" in d and "duplicate_keys" in d:
+        lines = ["ZPE Orders | Source controls"]
+        if report.status == "FAILED":
+            lines.append("Preparation blocked. Totals describe the source file.")
+        scopes = [("Entire file", d["source_file"])]
+        scopes.extend((year, totals) for year, totals in d["by_year"].items())
+        if d["comparison_month"]:
+            scopes.append((d["comparison_month"], d["month"]))
+        for label, values in scopes:
+            lines.append(f"  {label} | {values['rows']} rows | Quantity {values['quantity']} | "
+                         f"Gross {values['gross_value']} | Unit price sum {values['unit_price']}")
+        for field, groups in d.get("monthly_gross", {}).items():
+            for group in groups:
+                lines.append(f"  {field} {group['value']} | Gross {group['gross_value']}")
+        keys = d["duplicate_keys"]
+        lines.append(f"Duplicate check | {len(keys['groups'])} complete duplicate groups | "
+                     f"{len(keys['incomplete_rows'])} rows with incomplete key")
+        lines.append("Destination comparisons pending.")
+        return lines
     if report.status not in {"PREPARED", "VALIDATED"} or report.errors:
         return ["Comparison unavailable - preparation or validation failed."]
     label = "Post-prep" if report.status == "PREPARED" else "Validation only"

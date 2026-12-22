@@ -1,6 +1,6 @@
 # Architecture — FactoryPrep v0.1.0
 
-**Reviewed:** 2026-12-22. Version 0.1.0 has thirteen profiles and four processing strategies. **Scope:** local source-file preparation, format validation, candidate output and JSON audit. Current verification and sample limits live in [current state](docs/progress/CURRENT_STATE.md). Detailed behavior lives in [design docs](docs/design-docs/index.md).
+**Reviewed:** 2026-12-22. Version 0.1.0 has fourteen profiles and five processing strategies. **Scope:** local source-file preparation, format validation, candidate output and JSON audit. Current verification and sample limits live in [current state](docs/progress/CURRENT_STATE.md). Detailed behavior lives in [design docs](docs/design-docs/index.md).
 
 ## Dataflow and trust boundaries
 
@@ -16,7 +16,8 @@ read_book(): io.py -> SourceBook / RawSheet / CellValue
 engine.run() -> Context -> processor dispatch
         |-- tabular: pipelines/tabular.py (10 profiles)
         |-- reno:    pipelines/reno.py (1 profile)
-        `-- jz:      pipelines/jz.py (staging, approved cells, 2026 weekly matrix)
+        |-- jz:      pipelines/jz.py (staging, approved cells, 2026 weekly matrix)
+        `-- zpe_orders: pipelines/zpe_orders.py (positional XLSX and source controls)
         |  transform.py: parse dates, numeric/hours, label normalization
         v
 Prepared rows + issues + diagnostic reconciliation totals
@@ -66,6 +67,7 @@ Intentional custom configuration requires explicit CLI options. See
 | `pipelines/reno.py` | Unique contiguous header/calendar selection and actual-cell daily aggregation across sheets of one workbook | models, transform |
 | `pipelines/jz.py` | Five-category transformation, guarded 2026 weekly/approved-cell extraction | models, transform, tabular |
 | `pipelines/fagl.py` | Guarded inventory summary exclusion, seven-field projection and source controls | models, stdlib |
+| `pipelines/zpe_orders.py` | Exact Orders layout and values, positional projection, duplicate evidence and source totals | io, models, transform, stdlib |
 | `engine.py` | Orchestration, quality gate, report, output lifecycle | config, detect, io, models, pipelines |
 | `validation.py` | Project existing report metrics, scope, filters and issues into optional supporting-sheet data; no new calculations | models, stdlib |
 | `fagl.py` | Three-source orchestration, full optional reference comparison and workbook publication | config, io, models, pipelines.fagl |

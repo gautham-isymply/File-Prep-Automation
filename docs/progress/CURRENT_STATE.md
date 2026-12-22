@@ -17,16 +17,17 @@ Historical checkpoints and exact commands remain in the append-only
   earned hours and both template workflows show the contributing rows.
   Destination queries and duplicate checks remain external.
 
-- Thirteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+- Fourteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`.
-- Four processing strategies: ten tabular profiles (including `farmingdale`
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`, `zpe_orders`.
+- Five processing strategies: ten tabular profiles (including `farmingdale`
   and `ana` open orders with positional duplicate passthrough, opt-in `2xx`
   year-typo audit warnings, and exact `clear_values` placeholder cleanup on
-  `ana`), Reno timecards, JZ category/weekly extraction, and monthly
-  FAGL consolidation. See the [process index](../processes/index.md),
-  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
-  [EP-0030](../exec-plans/active/EP-0030-ana-load.md) for exact
+  `ana`), Reno timecards, JZ category/weekly extraction, monthly FAGL
+  consolidation and positional ZPE Orders. See the [process index](../processes/index.md),
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md),
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md) and
+  [EP-0028](../exec-plans/active/EP-0028-zpe-orders.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -45,7 +46,7 @@ Historical checkpoints and exact commands remain in the append-only
   two quality reports. Each clean report includes the combined source sums.
   Explicit single-component jobs retain Validation snapshots.
   See the [manual and query review](../quality/CBG_QUERY_REVIEW.md).
-- Scripted prepare/drop use thirteen mirrored automation policies to resolve
+- Scripted prepare/drop use mirrored automation policies to resolve
   sheets, periods and correction/evidence locations;
   ambiguity fails without fallback. CCB defaults to Temp/latest source week and
   the packaged user-designated corrections file; CBG runs configured companions;
@@ -69,7 +70,7 @@ Historical checkpoints and exact commands remain in the append-only
   The previous Explorer test of the named Reno workbook passed for week 50 and for
   cancellation. Week 48's separate hours approval remains unverified (TD-032).
   See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
-  source embeds all thirteen profiles and the approved corrections. Default runtime
+  source embeds all fourteen profiles and the approved corrections. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Source and destination certification stays open. See
   [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md),
@@ -104,6 +105,7 @@ Historical checkpoints and exact commands remain in the append-only
 | CBG | [Four weekly EXE comparisons](../quality/CBG_QUERY_REVIEW.md) checked 17,848 cells across both output tabs. Configured and manual scopes agree for each invoice. | Actual query period, results, loaded-tab and date mapping evidence needed under TD-033. TD-019/021/023 remain open. |
 | GBR | Synthetic exact-header/date/number-format contract and weekly totals verified; collected WorkSegments CSV headers identify GBR. | Raw units/totals not yet accepted and approved prepared workbook absent; TD-004 / EP-0009. |
 | CCB | Local formatting run retained 2676 rows and 11 RGB fills; Number `0.00` and AutoFilter verified by file inspection. | Stable approved correction key and destination acceptance; TD-005. |
+| ZPE Orders | A local EXE drop retained all 5,098 details and audited 4,919 spelling corrections. Independent verification matched all projected cells and stored measure values. | Item mapping, receiving schema and sanitized fixture under [TD-035](../exec-plans/tech-debt-tracker.md). |
 
 FAGL artifacts: ignored `data/fagl_output/FAGL_MM_RECON.XLSX`, adjacent quality
 JSON and `data/fagl_review/saved_output_verification.json`.
@@ -114,6 +116,14 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-22 [ZPE Orders](../processes/zpe_orders.md) integrated with ANA. Pytest
+passed 1,113 with 18 skipped, and documentation and Ruff checks passed. A
+standalone Windows build passed a two-file ANA and ZPE Orders drop.
+
+2026-12-22 [ZPE Orders](../processes/zpe_orders.md). The isolated branch passed
+1,064 tests with 15 skipped, plus documentation and Ruff checks. An EXE built
+from the branch prepared the test export with zero errors and warnings.
 
 2026-12-22 [ANA](../exec-plans/active/EP-0030-ana-load.md) integrated with the
 CBG invoice changes. Pytest passed 1,098 with 18 skipped, and documentation

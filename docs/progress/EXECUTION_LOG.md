@@ -1077,6 +1077,20 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   Backed up the actual previous local EXE and ZIP in `dist/pre-cbg-dc48a7eb/`.
   All three neighboring data files retained their hashes.
 
+## 2026-12-22 ZPE Orders Windows verification
+
+- Added a standalone smoke fixture for the bundled Orders profile. It exercises
+  the bare-path drop with the observed SO Type spelling, checks the saved YTD
+  value and compares the source bytes before and after. The standalone suite
+  passed in the operator checkout.
+- Built a separate Windows EXE from the Orders branch and dropped a byte-matched
+  copy of the original export onto it. Preparation retained every detail row
+  with zero errors or warnings. The saved YTD values and JSON normalization
+  audit matched the expected spelling, and both source hashes matched.
+- Isolated branch verification passed with 1,064 pytest tests and 15 skipped.
+  The documentation checker and Ruff passed. Item key and receiving acceptance
+  remain open under [TD-035](../exec-plans/tech-debt-tracker.md).
+
 ## 2026-12-22 ANA and CBG integration
 
 - Reconciled ANA PR #12 with the CBG invoice changes on `main`. Both profile
@@ -1086,3 +1100,13 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
 - `uv run --no-sync pytest -q` passed 1,098 tests with 18 skipped.
   The documentation checker and Ruff passed. Receiving acceptance remains
   open under TD-001.
+
+## 2026-12-22 ANA and ZPE Orders integration
+
+- Reconciled Orders PR #15 with `main` after ANA PR #12 merged. Preserved
+  ANA placeholder cleanup, the Orders SO Type alias and both smoke fixtures.
+  The integrated package has fourteen profiles.
+- `uv run --no-sync pytest -q` passed 1,113 tests with 18 skipped.
+  Documentation and Ruff checks passed. A fresh standalone Windows build
+  prepared both synthetic inputs in one drop with zero errors and warnings.
+  The saved values, quality reports and source bytes matched expectations.

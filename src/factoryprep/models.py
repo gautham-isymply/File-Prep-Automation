@@ -20,6 +20,7 @@ class CellValue:
 class RawSheet:
     name: str
     rows: list[list[CellValue]]
+    hidden_columns: list[tuple[int, int]] = field(default_factory=list)
 
 
 @dataclass
@@ -54,6 +55,7 @@ class Prepared:
     auto_filter: bool = False
     positional_rows: list[list[Any]] | None = None
     xlsx_layout: str | None = None
+    exact_xlsx_numbers: bool = False
 
 
 @dataclass

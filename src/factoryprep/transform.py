@@ -63,6 +63,17 @@ def parse_date(value: Any, mode: str = "auto") -> date:
     raise ValueError(f"invalid date {s!r} for {mode} convention")
 
 
+def parse_decimal(value: Any) -> Decimal:
+    """Read an explicit decimal value without converting through float."""
+    raw = str(value).strip()
+    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", raw):
+        raise ValueError(f"expected a decimal number, got {value!r}")
+    try:
+        return Decimal(raw)
+    except InvalidOperation as exc:
+        raise ValueError(f"invalid decimal number: {value!r}") from exc
+
+
 def parse_number(value: Any, decimal_separator: str = ".") -> float:
     if isinstance(value, bool):
         raise TypeError("boolean is not a numeric hour")

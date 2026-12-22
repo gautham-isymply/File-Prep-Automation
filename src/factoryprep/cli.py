@@ -101,7 +101,7 @@ def _execute(profile: str, input: Path, output: Path | None, config_dir: Path | 
              sheet: str | None, week_ending: str | None, reference: Path | None,
              overrides: Path | None, strict: bool, report: Path | None,
              validate_only: bool, overwrite: bool = False,
-             interactive: bool | None = False) -> None:
+             interactive: bool | None = False, month: str | None = None) -> None:
     enabled = interactive is True
     automatic = interactive is None and not validate_only
     try:
@@ -129,7 +129,7 @@ def _execute(profile: str, input: Path, output: Path | None, config_dir: Path | 
                          sheet=sheet, week_ending=parsed_week,
                          reference=reference, overrides=overrides, strict=strict,
                          validate_only=validate_only, report_path=report, overwrite=overwrite,
-                         input_resolution=resolution)
+                         input_resolution=resolution, month=month)
     except (SkipFile, CancelRun, KeyboardInterrupt) as exc:
         typer.echo(str(exc) or "Preparation skipped or cancelled; no prepared output created.")
         raise typer.Exit(2) from exc
@@ -155,10 +155,11 @@ def prepare(
     report: Annotated[Path | None, typer.Option("--report", help="Path for JSON quality report")] = None,
     overwrite: Annotated[bool, typer.Option("--overwrite", help="Replace existing output after checks pass")] = False,
     interactive: Annotated[bool | None, typer.Option("--interactive/--no-interactive", help="Legacy guided questions / explicit CLI-only inputs; default: automatic config resolution")] = None,
+    month: Annotated[str | None, typer.Option("--month", help="ZPE Orders comparison month in YYYYMM")] = None,
 ):
     """Validate, normalize and generate a candidate prepared file (no BW loading)."""
     _execute(profile, input, output, config_dir, sheet, week_ending, reference,
-             overrides, strict, report, False, overwrite, interactive)
+             overrides, strict, report, False, overwrite, interactive, month)
 
 
 @app.command("validate")
@@ -173,10 +174,11 @@ def validate(
     overrides: Annotated[Path | None, typer.Option("--overrides")] = None,
     strict: Annotated[bool, typer.Option("--strict/--allow-warnings")] = True,
     report: Annotated[Path | None, typer.Option("--report")] = None,
+    month: Annotated[str | None, typer.Option("--month", help="ZPE Orders comparison month in YYYYMM")] = None,
 ):
     """Run every check, produce JSON report, but do not create prepared output."""
     _execute(profile, input, output, config_dir, sheet, week_ending, reference,
-             overrides, strict, report, True)
+             overrides, strict, report, True, month=month)
 
 
 @app.command("batch")
