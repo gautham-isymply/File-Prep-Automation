@@ -155,7 +155,7 @@ def prepare(
     report: Annotated[Path | None, typer.Option("--report", help="Path for JSON quality report")] = None,
     overwrite: Annotated[bool, typer.Option("--overwrite", help="Replace existing output after checks pass")] = False,
     interactive: Annotated[bool | None, typer.Option("--interactive/--no-interactive", help="Legacy guided questions / explicit CLI-only inputs; default: automatic config resolution")] = None,
-    month: Annotated[str | None, typer.Option("--month", help="ZPE Orders comparison month in YYYYMM")] = None,
+    month: Annotated[str | None, typer.Option("--month", help="ZPE Orders comparison month or ZPE Revenue target month in YYYYMM")] = None,
 ):
     """Validate, normalize and generate a candidate prepared file (no BW loading)."""
     _execute(profile, input, output, config_dir, sheet, week_ending, reference,
@@ -174,7 +174,7 @@ def validate(
     overrides: Annotated[Path | None, typer.Option("--overrides")] = None,
     strict: Annotated[bool, typer.Option("--strict/--allow-warnings")] = True,
     report: Annotated[Path | None, typer.Option("--report")] = None,
-    month: Annotated[str | None, typer.Option("--month", help="ZPE Orders comparison month in YYYYMM")] = None,
+    month: Annotated[str | None, typer.Option("--month", help="ZPE Orders comparison month or ZPE Revenue target month in YYYYMM")] = None,
 ):
     """Run every check, produce JSON report, but do not create prepared output."""
     _execute(profile, input, output, config_dir, sheet, week_ending, reference,

@@ -39,7 +39,7 @@ def smoke(executable: Path) -> None:
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
                     "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale",
-                    "ana", "zpe_orders")
+                    "ana", "zpe_orders", "zpe_revenue")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -169,6 +169,31 @@ def smoke(executable: Path) -> None:
         assert wb["YTD"]["AF2"].value == "External Revenue"
         wb.close()
         assert orders.read_bytes() == orders_before
+
+        revenue = root / "ZPE Revenue.xlsx"
+        revenue_headers = yaml.safe_load(command("describe", "zpe_revenue"))["source_headers"]
+        wb = Workbook()
+        wb.active.title = "DPC DSR Revenue YTD"
+        wb.active.append(revenue_headers)
+        rev_row = {
+            "Billing Document": "MTD CM back out", "Sales Document": "MTD CM back out",
+            "Billing Doc Date": date(2026, 9, 30), "Profit Center": "Deferred Revenue",
+            "Company": "ZPE USA", "Line of Business": "Deferred Revenue",
+            "Sales Order Type": "External Revenue", "ZBURegion/Territory": "NAR",
+            "Sales Group": "Def. Rev.", "Sale Quantity": 1,
+            "Gross Revenue": 100.5, "Net Revenue": -12.345678,
+        }
+        wb.active.append([rev_row.get(column) for column in revenue_headers])
+        wb.save(revenue)
+        wb.close()
+        revenue_before = revenue.read_bytes()
+        assert "1 succeeded; 0 failed" in command(str(revenue), input_text="")
+        revenue_output, = (root / "factoryprep/zpe_revenue").rglob("*_zpe_revenue_prepared.csv")
+        csv_text = revenue_output.read_text(encoding="utf-8-sig")
+        assert "MTD Def. Rev. CM 2026.09" in csv_text
+        assert ",20260930," in csv_text
+        assert ",100.50000,-12.34568," in csv_text
+        assert revenue.read_bytes() == revenue_before
 
         ccb = root / "ccb.xlsx"
         wb = Workbook()

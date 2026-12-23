@@ -1,0 +1,62 @@
+id: zpe_revenue
+description: ZPE Revenue monthly load CSV and source validation
+processor: zpe_revenue
+header_scan_rows: 1
+automation:
+  period: {strategy: none}
+source_headers:
+  - Billing Document
+  - Billing Document item
+  - Sales Document
+  - Sales Document Item
+  - Billing Doc Date
+  - Billing Type
+  - Billing Type Desc
+  - Item Category
+  - Item Category Desc
+  - Account Assignment
+  - Division
+  - Profit Center
+  - Company
+  - Segment
+  - Sold to Party
+  - Sold to Name
+  - Sold to Country
+  - Sold to Party Region
+  - Ship to Party
+  - Ship to Name
+  - Ship to Country
+  - Bill to Party
+  - Bill to Name
+  - End Customer Name
+  - Plant ID
+  - Plant Name
+  - Material ID
+  - Material Desc
+  - Sales Group - Orders
+  - Line of Business
+  - Sales Order Type
+  - ZBURegion/Territory
+  - Sale Quantity
+  - Gross Revenue
+  - Net Revenue
+  - Sales Group
+exact_values:
+  Profit Center: [Deferred Revenue, Freight, Products, Service]
+  Line of Business: [Deferred Revenue, Ent dist, Hyperscale, Intercompany]
+  Sales Order Type: [External Revenue, Intercompany]
+  Company: [ZPE BRAZIL, ZPE EUROPE, ZPE USA]
+  ZBURegion/Territory: [EMEA, NAR]
+  Sales Group: [Def. Rev., GKA, Intercompany, Other, ROW Ent., US Ent.]
+sales_document_rewrites:
+  MTD PY Regular add back USD: MTD Def. Rev. PY
+  MTD CM back out: MTD Def. Rev. CM
+  MTD PM Regular add back USD: MTD Def. Rev. PM
+segment_value: ZPE
+output:
+  format: csv
+  sheet: ZPE Revenue Load
+  date_format: yyyymmdd
+  number_formats:
+    Gross Revenue: '0.00000'
+    Net Revenue: '0.00000'

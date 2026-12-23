@@ -164,3 +164,15 @@ may be available even when the exact-value gate fails. `duplicate_keys`
 records complete groups and incomplete rows. `external_checks` remains
 pending, and `saved_file` records whether the temporary workbook matched
 the local projection before publication.
+
+### ZPE Revenue controls
+
+The [ZPE Revenue runbook](../processes/zpe_revenue.md) describes the 36-column
+A–AJ layout. `target_month` and `month_origin` record the selected `YYYYMM`
+filter (`explicit` or `latest_source_date`). `source_file`, `by_year`, `month`,
+and `monthly_net_revenue` record Decimal strings for full-file and monthly sums.
+`null_required`, `exact_values`, and `value_mismatches` record pre-load table
+checks (blocking on `Profit Center`, `Line of Business`, `Sales Order Type`, and
+`Company`; `INFO` review on `ZBURegion/Territory` and `Sales Group`).
+`deferred_revenue_rewrites`, `segment_populated`, and `saved_file` audit the
+applied CSV transformations and staged CSV verification.

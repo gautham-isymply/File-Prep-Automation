@@ -96,7 +96,7 @@ def _validate_structure(data: dict, location: str) -> None:
           "date_continuity_column date_continuity external_refresh source_schema_status output metadata "
           "defaults timecard source_mode raw_source weekly_source category_mapping exclude_rows "
           "clear_values companies source_headers exact_values so_type_aliases "
-          "detection source_sheet automation", location)
+          "sales_document_rewrites segment_value detection source_sheet automation", location)
     if "automation" in data:
         _validate_automation(data["automation"], location, data.get("processor", "tabular"))
     if "source_sheet" in data:
@@ -403,6 +403,11 @@ def _validate_structure(data: dict, location: str) -> None:
               "source_sheet automation header_scan_rows", location)
         _keys(output, "format sheet number_formats", f"{location}.output")
         _validate_zpe_orders(data, output, location)
+    elif processor == "zpe_revenue":
+        _keys(data, "id description processor source_headers exact_values sales_document_rewrites "
+              "segment_value output detection source_sheet automation header_scan_rows", location)
+        _keys(output, "format sheet date_format number_formats", f"{location}.output")
+        _validate_zpe_revenue(data, output, location)
     elif processor == "jz":
         _keys(output, "format sheet columns date_format validation_sheet", f"{location}.output")
     elif "date_format" in output:
@@ -410,12 +415,15 @@ def _validate_structure(data: dict, location: str) -> None:
     groups = {"reno": ("defaults", "timecard"),
               "jz": ("source_mode", "raw_source", "weekly_source", "category_mapping"),
               "fagl": ("companies",),
-              "zpe_orders": ("exact_values", "so_type_aliases")}
+              "zpe_orders": ("so_type_aliases",),
+              "zpe_revenue": ("sales_document_rewrites", "segment_value")}
     for owner, keys in groups.items():
         if processor != owner and any(key in data for key in keys):
             raise ConfigError(f"{location}: {owner} options cannot be used by {processor}")
-    if "source_headers" in data and processor not in {"fagl", "zpe_orders"}:
-        raise ConfigError(f"{location}: source_headers requires FAGL or ZPE Orders")
+    if "exact_values" in data and processor not in {"zpe_orders", "zpe_revenue"}:
+        raise ConfigError(f"{location}: exact_values requires ZPE Orders or ZPE Revenue")
+    if "source_headers" in data and processor not in {"fagl", "zpe_orders", "zpe_revenue"}:
+        raise ConfigError(f"{location}: source_headers requires FAGL, ZPE Orders or ZPE Revenue")
     if "clear_values" in data and processor != "tabular":
         raise ConfigError(f"{location}: clear_values is only supported by tabular")
     for key in ("required", "drop", "expected", "numeric", "numeric_if_present",
@@ -519,6 +527,17 @@ def _validate_structure(data: dict, location: str) -> None:
                 raise ConfigError(f"{location}.raw_source cell addresses must be distinct")
 
 
+def _validate_exact_values(data: dict, fields: set[str], location: str, label: str) -> dict[str, list[str]]:
+    exact_values = _mapping(data.get("exact_values"), f"{location}.exact_values")
+    if set(exact_values) != fields:
+        raise ConfigError(f"{location}: exact_values must cover the six {label} value checks")
+    for field, choices in exact_values.items():
+        _strings(choices, f"{location}.exact_values.{field}")
+        if not choices or len(choices) != len(set(choices)):
+            raise ConfigError(f"{location}: exact_values.{field} needs distinct choices")
+    return exact_values
+
+
 def _validate_zpe_orders(data: dict, output: dict, location: str) -> None:
     headers = data.get("source_headers")
     _strings(headers, f"{location}.source_headers")
@@ -529,13 +548,7 @@ def _validate_zpe_orders(data: dict, output: dict, location: str) -> None:
     if (len(headers) != 42 or headers[-1] != "Month" or headers.count("Currency Code") != 2
             or repeated != {"Currency Code"} or not required <= set(headers[:-1])):
         raise ConfigError(f"{location}: expected 41 ZPE Orders fields, two Currency Code columns and Month at AP")
-    exact_values = _mapping(data.get("exact_values"), f"{location}.exact_values")
-    if set(exact_values) != fields:
-        raise ConfigError(f"{location}: exact_values must cover the six ZPE Orders value checks")
-    for field, choices in exact_values.items():
-        _strings(choices, f"{location}.exact_values.{field}")
-        if not choices or len(choices) != len(set(choices)):
-            raise ConfigError(f"{location}: exact_values.{field} needs distinct choices")
+    exact_values = _validate_exact_values(data, fields, location, "ZPE Orders")
     alias_location = f"{location}.so_type_aliases"
     so_types = exact_values["SO Type"]
     for source, target in _mapping(data.get("so_type_aliases", {}), alias_location).items():
@@ -546,6 +559,29 @@ def _validate_zpe_orders(data: dict, output: dict, location: str) -> None:
     if (output.get("sheet") != "YTD" or output.get("format") != "xlsx"
             or set(output.get("number_formats", {})) != measures or data.get("header_scan_rows", 1) != 1):
         raise ConfigError(f"{location}: ZPE Orders requires a row-one header and formatted YTD XLSX")
+
+
+def _validate_zpe_revenue(data: dict, output: dict, location: str) -> None:
+    headers = data.get("source_headers")
+    _strings(headers, f"{location}.source_headers")
+    fields = {"Profit Center", "Line of Business", "Sales Order Type", "Company", "ZBURegion/Territory", "Sales Group"}
+    measures = {"Gross Revenue", "Net Revenue"}
+    required = fields | measures | {"Billing Document", "Sales Document", "Billing Doc Date", "Segment", "Sale Quantity"}
+    if len(headers) != 36 or len(set(headers)) != 36 or not required <= set(headers):
+        raise ConfigError(f"{location}: expected 36 distinct ZPE Revenue A–AJ headers")
+    _validate_exact_values(data, fields, location, "ZPE Revenue")
+    rewrites = _mapping(data.get("sales_document_rewrites"), f"{location}.sales_document_rewrites")
+    if not rewrites:
+        raise ConfigError(f"{location}.sales_document_rewrites must be nonempty")
+    for source, target in rewrites.items():
+        _text(source, f"{location}.sales_document_rewrites key")
+        _text(target, f"{location}.sales_document_rewrites value")
+    _text(data.get("segment_value"), f"{location}.segment_value")
+    if (output.get("sheet") != "ZPE Revenue Load" or output.get("format") != "csv"
+            or output.get("date_format") != "yyyymmdd"
+            or output.get("number_formats") != {"Gross Revenue": "0.00000", "Net Revenue": "0.00000"}
+            or type(data.get("header_scan_rows", 1)) is not int or data.get("header_scan_rows", 1) < 1):
+        raise ConfigError(f"{location}: ZPE Revenue requires formatted ZPE Revenue Load CSV config")
 
 
 def _validate_automation(value: Any, location: str, processor: str) -> None:
@@ -708,7 +744,7 @@ def load_profile(name: str, config_dir: Path | None = None) -> dict[str, Any]:
     data = _read_yaml(path)
     if not isinstance(data, dict) or data.get("id") != name:
         raise ConfigError(f"{path}: profile must be a mapping with id: {name}")
-    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl", "zpe_orders"):
+    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl", "zpe_orders", "zpe_revenue"):
         raise ConfigError(f"{path}: unknown processor '{data.get('processor')}'")
     _validate_structure(data, str(path))
     if data.get("processor") == "fagl":

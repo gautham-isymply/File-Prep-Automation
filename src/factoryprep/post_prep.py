@@ -109,6 +109,28 @@ def _weekly(profile: str, d: dict) -> list[str]:
 
 def comparison_lines(report: RunReport) -> list[str]:
     profile, d = report.profile, report.diagnostics
+    if profile == "zpe_revenue" or ("source_file" in d and "monthly_net_revenue" in d):
+        lines = ["ZPE Revenue | Source controls"]
+        if report.status == "FAILED":
+            lines.append("Preparation blocked. Inform Damien Joly and request an updated source file.")
+        if "source_file" not in d:
+            return lines
+        scopes = [("Entire file", d["source_file"])]
+        scopes.extend((year, totals) for year, totals in d["by_year"].items())
+        if d.get("target_month"):
+            scopes.append((d["target_month"], d["month"]))
+        for label, values in scopes:
+            lines.append(
+                f"  {label} | {values['rows']} rows | Quantity {values['quantity']} | "
+                f"Gross {values['gross_revenue']} | Net {values['net_revenue']}"
+            )
+        for field, groups in d.get("monthly_net_revenue", {}).items():
+            for group in groups:
+                lines.append(f"  {field} {group['value']} | Net {group['net_revenue']}")
+        rewrites = sum(item["rows"] for item in d.get("deferred_revenue_rewrites", []))
+        populated = d.get("segment_populated", {}).get("rows", 0)
+        lines.append(f"Transformations | Deferred Revenue rewrites: {rewrites} | Segment populated: {populated}")
+        return lines
     if "source_file" in d and "duplicate_keys" in d:
         lines = ["ZPE Orders | Source controls"]
         if report.status == "FAILED":

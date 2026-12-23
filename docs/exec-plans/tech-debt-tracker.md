@@ -115,6 +115,12 @@ does not close TD-019/021/022/023 or approve the inspected per-file filters/boun
 |---|---|---|---|
 | TD-035 | P1 blocked | Owner unassigned. [ZPE Orders](active/EP-0028-zpe-orders.md) retains all 5,098 rows from the local export. Every item key is blank, leaving duplicate validation incomplete. | Confirm the item mapping and receiving schema, then compare a sanitized YTD fixture with independent source and same-period controls. |
 
+## 2026-12-22 ZPE Revenue receiving evidence
+
+| ID | Priority/status | Scope and evidence | Closure test |
+|---|---|---|---|
+| TD-036 | P1 open | Owner unassigned. [ZPE Revenue](active/EP-0031-zpe-revenue.md) prepares monthly CSV output (`202609`: 472 rows, matching local workbook Net Revenue summary) and passes synthetic tests. PBI downstream CSV schema/BOM tolerance and sanitized golden fixture remain unconfirmed. | Confirm PBI receiving CSV ingestion (headers, `YYYYMMDD` text, 5-decimal strings, UTF-8 BOM) and add a sanitized real-layout golden fixture. |
+
 ## Updating a debt item
 
 Never erase history to declare progress. For significant changes append a dated note to [execution log](../progress/EXECUTION_LOG.md), link tests and plan, then update table status/closure. Do not mark closed because a speculative design exists.

@@ -1,15 +1,14 @@
 """ZPE Orders A–AO projection and source-side reconciliation."""
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from pathlib import Path
 
 from ..io import read_book
 from ..models import Prepared, RawSheet, RunReport
-from ..transform import is_blank, parse_date, parse_decimal
+from ..transform import exact_decimal_sum, is_blank, parse_decimal, parse_unambiguous_date
 
 DATE = "Order Input Date"
 SO_TYPE = "SO Type"
@@ -32,23 +31,11 @@ def matches_orders(sheet: RawSheet, spec: dict) -> bool:
 
 
 def _date(value) -> date:
-    if isinstance(value, datetime) and (value.hour or value.minute or value.second or value.microsecond):
-        raise ValueError("Order Input Date contains a time")
-    if isinstance(value, date) or isinstance(value, str) and re.fullmatch(
-        r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8})", value
-    ):
-        return parse_date(value)
-    raise ValueError("Expected a native Excel date or unambiguous YYYY-MM-DD or YYYYMMDD text")
+    return parse_unambiguous_date(value, DATE)
 
 
 def _sum(values: list[Decimal]) -> str:
-    if not values:
-        return "0"
-    with localcontext() as context:
-        context.prec = max(1, max(value.adjusted() for value in values)
-                           - min(value.as_tuple().exponent for value in values)
-                           + len(str(len(values))) + 2)
-        return format(sum(values, Decimal(0)), "f")
+    return exact_decimal_sum(values)
 
 
 def _totals(rows: list[list], positions: dict[str, int]) -> dict:
