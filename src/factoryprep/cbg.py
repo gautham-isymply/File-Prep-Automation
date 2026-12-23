@@ -68,4 +68,5 @@ def prepare_invoice(source: Path, jobs: list[ResolvedInput], folder: Path,
             tmp.unlink(missing_ok=True)
         for path, report in reports.items():
             write_json(path, report.as_dict())
+            report.report_path = path
     return reports

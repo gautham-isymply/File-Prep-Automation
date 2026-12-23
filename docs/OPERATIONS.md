@@ -1,5 +1,22 @@
 # Operations runbook — source preparation only
 
+## Read terminal results
+
+Start with the status line for each workflow. **PREPARED** confirms the candidate
+was written. **VALIDATED** confirms validation completed and provides the audit
+path. **FAILED** identifies a blocked run. The result lists the source, worksheet,
+row counts, quality counts and saved paths. On failure, the result row count
+describes the rows processed before publication was blocked.
+
+Read **Issues** in severity order, starting with errors. Issue codes and source
+coordinates identify where to look. Open the printed **Quality report** path for
+the full issue list and audit details. Startup failures appear on stderr and
+may occur before the report can be written.
+
+Rich adds color, sections and a live processing indicator in a terminal.
+Redirected runs use plain text with full paths. Batch and drop runs end with a
+count of completed jobs.
+
 ## Post-prep comparisons
 
 Read **Post-prep** after a successful drop, prepare or batch job. Compare
@@ -64,15 +81,16 @@ Copy `dist\singlefile\factoryprep.exe` to the receiving Windows PC; Python and u
 required there. Build on the Windows architecture you intend to distribute.
 The spec bundles the entire embedded profile directory using
 [PyInstaller's data-file support](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
-The smoke script checks all fifteen profile descriptions, guided and automatic
-drops, JZ weekly extraction, three-company FAGL consolidation, ANA placeholder
-handling, ZPE Orders SO Type spelling and explicit-month ZPE Revenue CSV preparation. The execution log records build
-results and platform acceptance limits (TD-025).
+The smoke script checks all fifteen profile descriptions, prompted/noninteractive
+drops, JZ weekly extraction, three-company FAGL consolidation, ANA open orders, ZPE Orders
+SO Type normalization and ZPE Revenue monthly CSV preparation. The execution
+log records actual build results and platform acceptance limits (TD-025).
 
 ```powershell
 .\factoryprep.exe --help
 .\factoryprep.exe profiles
 .\factoryprep.exe prepare --profile sgp --input "C:\Exports\source.xlsx"
+.\factoryprep.exe prepare --profile zpe_revenue --input "C:\Exports\Revenue.xlsx" --month 202612 --output "ZPE Revenue Load.csv"
 .\factoryprep.exe drop "C:\Exports\first.xlsx" "C:\Exports\second.csv"
 .\factoryprep.exe drop "C:\Exports\source.xlsx" --profile sgp --strict
 .\factoryprep.exe "C:\Exports\Attendance 23 - 29 Nov 2026.xlsx"
@@ -118,6 +136,8 @@ external step. Explicit individual profile jobs still use their own folders. Onl
 configured companion groups resolve multiple profiles from one input. Explicitly
 scoped Taiwan drops use `WE-<date>`. Jobs without an available period use
 `Unscoped`. When inputs come from different directories, look beside each input.
+Automatic rolling Taiwan drops also show the resolved source dates in the
+console. See the [Taiwan runbook](processes/taiwan.md) for its CSV validation rules.
 
 ### Configure a drop
 

@@ -15,7 +15,7 @@ OT measures. SAP/BW/PBI actions are outside scope. The user confirmed on2026-12-
 **Rolling export; Sundays excluded.** This is an approved business rule, not a
 calendar inferred from a missing row.
 
-## Implemented automatic contract (2026-12-11)
+## Implemented automatic contract
 
 Production Hours filename plus required Date/Earn_Hours/Paid_Hours/Overtime_Hours
 headers identifies the flow. Source dates are authoritative; no filename, current
@@ -28,9 +28,11 @@ applies. The default drop needs no period input.
 Only absent Sundays are exempt from continuity. Observed Sunday rows remain
 retained and undergo all date/numeric checks. Missing working dates and repeated
 dates still warn/block by default. No row is synthesized, deduplicated or removed.
-All three hour measures reject nulls, negatives and nonfinite values. Date accepts
-native/ISO values and the explicitly configured MDY text convention. CSV remains
-UTF-8 BOM with MDY date serialization; source files stay read-only.
+All three hour measures require explicit decimals with a dot as the decimal
+separator. The CSV retains the precision supplied in the source. Blank fields,
+negative values, nonfinite values, dash placeholders and clock text block the
+run. Date accepts native/ISO values and the configured MDY text convention.
+The CSV uses a UTF-8 BOM and `MM/DD/YYYY` dates. Source files stay read-only.
 
 ## Actual evidence and remaining acceptance
 
@@ -47,7 +49,9 @@ sanitized fixtures stay open under TD-008/001; no production certification.
 
 ## Running
 
-Drag the CSV onto the EXE; no week/sheet/correction questions.
+Drag the CSV onto `factoryprep.exe` in Explorer. The console shows the resolved
+source date span, then the output and quality report paths. It waits for Enter
+after the run so the result stays visible. Taiwan preparation has no prompts.
 
 ```powershell
 uv run factoryprep drop SOURCE.csv
@@ -56,6 +60,7 @@ uv run factoryprep drop SOURCE.csv
 Prepared CSV and JSON appear in `factoryprep\taiwan` beside the source. The
 run folder shows the local run date and the source date span, or the explicitly
 requested week ending.
-Errors/warnings block publication by default. See [quality gates](../design-docs/QUALITY_GATES.md),
+A quality-gate failure saves the JSON with `FAILED` status. Errors and warnings
+block CSV publication by default. See [quality gates](../design-docs/QUALITY_GATES.md),
 [ADR-0014](../decisions/ADR-0014-reno-and-taiwan-calendars.md) and
 [debt](../exec-plans/tech-debt-tracker.md).

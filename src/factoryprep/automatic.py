@@ -15,7 +15,7 @@ from .pipelines.reno import calendar_week, reno_header_dates
 from .pipelines.tabular import _find_header, _header_mapping, _row_is_summary
 from .safety import file_hash
 from .table import table_end
-from .transform import is_blank, norm, parse_date, parse_number
+from .transform import is_blank, norm, numeric_parser, parse_date
 
 
 def _source_dates(sheet: RawSheet, spec: dict, column: str, mode: str | None = None) -> list[date]:
@@ -40,6 +40,7 @@ def _source_dates(sheet: RawSheet, spec: dict, column: str, mode: str | None = N
     by_name = {name: col for col, name in mapping.items()}
     if any(name not in by_name for name in activity):
         raise ValueError("Period activity rule references a missing hour column")
+    parse_numeric = numeric_parser(spec.get("columns", {}))
     dates = []
     active_dates = []
     for number, row in enumerate(sheet.rows[index + 1:], index + 2):
@@ -58,13 +59,22 @@ def _source_dates(sheet: RawSheet, spec: dict, column: str, mode: str | None = N
             value = value.split(rule["split_delimiter"])[0].strip()
         try:
             parsed = parse_date(value, mode or rule.get("input", "auto"))
-            dates.append(parsed)
-            if activity:
-                hours = [row[by_name[name]].value if by_name[name] < len(row) else None for name in activity]
-                if any(not is_blank(value) and parse_number(value) != 0 for value in hours):
-                    active_dates.append(parsed)
         except (ValueError, TypeError) as exc:
             raise ValueError(f"{sheet.name}: invalid {column} at source row {number}: {exc}") from exc
+        dates.append(parsed)
+        active = False
+        for name in activity:
+            position = by_name[name]
+            hours = row[position].value if position < len(row) else None
+            if is_blank(hours):
+                continue
+            try:
+                if parse_numeric(hours) != 0:
+                    active = True
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise ValueError(f"{sheet.name}: invalid {name} at source row {number}: {exc}") from exc
+        if active:
+            active_dates.append(parsed)
     if not dates:
         raise ValueError(f"{sheet.name}: no usable dates in {column!r}; cannot infer period")
     return active_dates if active_dates else dates

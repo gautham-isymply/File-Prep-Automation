@@ -1,6 +1,6 @@
 # Current state / agent resume checkpoint
 
-**As of:** 2026-12-22. **Package:** `factoryprep` 0.1.0 (version unchanged).
+**As of:** 2026-12-23. **Package:** `factoryprep` 0.1.0 (version unchanged).
 **Scope:** local source-file preparation and quality reports with Python + uv.
 No SAP extraction/loading, BW/DTP/ADSO, email, PBI or external Excel refresh.
 **Assurance:** synthetic regression coverage plus the local sample comparisons
@@ -8,7 +8,29 @@ below; no workflow has documented production/destination certification.
 Historical checkpoints and exact commands remain in the append-only
 [execution log](EXECUTION_LOG.md); this page describes the current state only.
 
+## ZPE workflows
+
+[Orders](../processes/zpe_orders.md) prepares the original received XLSX with
+the rebuilt EXE from merge 83df951 and the resolved local edits. The new
+workbook matched the verified workbook's values, types, formats and controls.
+The profile maps the exact `External revenue` spelling to
+`External Revenue` in YTD and audits 4,919 changes. All 5,098 rows are retained
+and their item keys are blank. Independent verification matched the workbook
+projection, stored measure values and source hash. The receiving schema and
+same-period results remain open under TD-035.
+[Revenue](../processes/zpe_revenue.md) prepares a monthly CSV from the received
+YTD XLSX. The December candidate has 363 rows including 83 zero-gross rows,
+nine deferred Sales Document edits and 254 audited amount roundings.
+An independent comparison matched all 13,068 detail fields and the source
+hash. The approved receiving layout and fiscal comparisons remain open under TD-034.
+[Backlog](../exec-plans/active/EP-0029-zpe-backlog.md) remains proposed.
+
 ## Implemented behavior
+
+- [Terminal run results](../OPERATIONS.md#read-terminal-results) use Rich for
+  status, row counts, saved paths, severity-ordered issues and source comparisons.
+  Prepare, validate, batch, drop and FAGL show the exact saved quality report
+  location. Redirected output uses plain text with full paths.
 
 - [Post-prep comparisons](../OPERATIONS.md#post-prep-comparisons) print
   scoped values after successful preparation or validation. Drop and batch
@@ -19,17 +41,13 @@ Historical checkpoints and exact commands remain in the append-only
 
 - Fifteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`, `zpe_orders`,
-  `zpe_revenue`.
-- Six processing strategies: ten tabular profiles (including `farmingdale`
-  and `ana` open orders with positional duplicate passthrough, opt-in `2xx`
-  year-typo audit warnings, and exact `clear_values` placeholder cleanup on
-  `ana`), Reno timecards, JZ category/weekly extraction, monthly FAGL
-  consolidation, positional ZPE Orders, and monthly ZPE Revenue CSV export. See the [process index](../processes/index.md),
-  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md),
-  [EP-0030](../exec-plans/active/EP-0030-ana-load.md),
-  [EP-0028](../exec-plans/active/EP-0028-zpe-orders.md), and
-  [EP-0031](../exec-plans/active/EP-0031-zpe-revenue.md) for exact
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`, `zpe_orders`, `zpe_revenue`.
+- Six processing strategies: ten tabular profiles (including `farmingdale` and `ana`
+  open orders with positional duplicate passthrough and opt-in `2xx` year-typo
+  audit warnings and ANA-specific Notes placeholder cleanup), Reno timecards, JZ category/weekly extraction, monthly
+  FAGL consolidation, positional ZPE Orders and monthly ZPE Revenue preparation.
+  See the [process index](../processes/index.md) and
+  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -56,7 +74,7 @@ Historical checkpoints and exact commands remain in the append-only
   unique-sheet layout/filename detection with `period: {strategy: none}`. Dayforce evidence and
   FAGL month remain explicit contracts. The known November source set has an
   exact three-hash embedded month binding; unknown exports cannot reuse it.
-  Rich logs prioritize causes; the first failed automatic job stops later work.
+  The first failed automatic job stops later work.
   Explorer drops of recognized Reno Excel files open the three-sheet picker.
   Other guided operation uses explicit `--interactive`. See
   [readiness audit](../quality/DROP_READINESS.md) and
@@ -65,19 +83,16 @@ Historical checkpoints and exact commands remain in the append-only
   and reader warnings fail. SGP's zero-only padding is excluded solely from period inference; all348
   actual rows are retained. GBR's blank inactive clock-outs stay blank only when
   all three parsed hour fields are zero, checked after corrections. Packaged YAML assets are mirror-checked.
-- Operator build: `dist/singlefile/factoryprep.exe`, 21,136,185 bytes, built
-  2026-12-17 with paired CBG workbooks and combined query comparisons.
-  SHA-256 `e2b42bd8f287b5a1f8e93329cbffb72ac8df02e4d483daffcab575d28fff73da`.
-  This local build includes independent SGP and Taiwan edits outside the CBG PR.
+- Operator build: `dist/singlefile/factoryprep.exe`, 21,169,579 bytes, built
+  2026-12-23 from merge 83df951 and the resolved local edits.
+  SHA-256 `04285dab9dcb4a5d64973a6715e95dde22da652d5ca62ac5ddaf4012cce122d8`.
   The previous Explorer test of the named Reno workbook passed for week 50 and for
   cancellation. Week 48's separate hours approval remains unverified (TD-032).
-  See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). A build from current
-  source embeds all fourteen profiles and the approved corrections. Default runtime
+  See [EP-0021](../exec-plans/active/EP-0021-reno-sheet-picker.md). This release
+  embeds fifteen profiles and the approved corrections. Default runtime
   ignores adjacent YAML; intentional overrides require explicit CLI options.
   Source and destination certification stays open. See
-  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md),
-  [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md), and
-  [EP-0030](../exec-plans/active/EP-0030-ana-load.md).
+  [EP-0017](../exec-plans/completed/EP-0017-single-exe-build.md).
 - Drops allocate a fresh folder under `factoryprep/<profile>` beside the source.
   Folder names include the local run date and the resolved week ending, month
   or rolling source span. Farmingdale and ANA use `Unscoped`. See
@@ -107,8 +122,8 @@ Historical checkpoints and exact commands remain in the append-only
 | CBG | [Four weekly EXE comparisons](../quality/CBG_QUERY_REVIEW.md) checked 17,848 cells across both output tabs. Configured and manual scopes agree for each invoice. | Actual query period, results, loaded-tab and date mapping evidence needed under TD-033. TD-019/021/023 remain open. |
 | GBR | Synthetic exact-header/date/number-format contract and weekly totals verified; collected WorkSegments CSV headers identify GBR. | Raw units/totals not yet accepted and approved prepared workbook absent; TD-004 / EP-0009. |
 | CCB | Local formatting run retained 2676 rows and 11 RGB fills; Number `0.00` and AutoFilter verified by file inspection. | Stable approved correction key and destination acceptance; TD-005. |
-| ZPE Orders | A local EXE drop retained all 5,098 details and audited 4,919 spelling corrections. Independent verification matched all projected cells and stored measure values. | Item mapping, receiving schema and sanitized fixture under [TD-035](../exec-plans/tech-debt-tracker.md). |
-| ZPE Revenue | Local verification of uploaded `ZPE_Revenue_AI_Ready.xlsx` (`--month 202609`) filtered 1,262 -> 472 rows, applied 9 Deferred Revenue rewrites, populated 472 `Segment` values, and wrote verified 5-decimal CSV matching the summary tab's September Net Revenue totals. | Receiving PBI CSV schema confirmation and sanitized golden fixture under [TD-036](../exec-plans/tech-debt-tracker.md). |
+| SGP | Explorer and standalone drops retained all 348 rows, including 49 Sunday padding rows. The week ending 2026-11-28 reconciles 209 selected rows to 1,272 paid and 355 OT hours. | Approved sanitized golden, receiving XLSX schema and desktop signoff; TD-001/015/027. |
+| Taiwan | Explorer and standalone runs on source copies produced identical CSVs. Seven rows over Dec 1–8, 2026, with 1,048 paid and 97 OT hours. All 28 fields matched the source. | Approved sanitized golden and receiving CSV schema; TD-001/008. |
 
 FAGL artifacts: ignored `data/fagl_output/FAGL_MM_RECON.XLSX`, adjacent quality
 JSON and `data/fagl_review/saved_output_verification.json`.
@@ -120,38 +135,59 @@ as approved sanitized production fixtures.
 
 ## Latest repository verification
 
+2026-12-23 [merged Revenue EXE rebuild](../exec-plans/active/EP-0027-zpe-revenue.md).
+The copied standalone EXE smoke passed for all fifteen profiles.
+December validation and preparation reported zero errors and warnings.
+The 363-row CSV matched the verified baseline byte for byte. The source
+workbook hash matched. Pytest passed 1,145 tests with 18 skipped. Documentation
+and Ruff checks passed.
+
 2026-12-23 [Revenue PR integration](../exec-plans/active/EP-0031-zpe-revenue.md).
+GitHub merged PR #16 into main at 83df951. The local checkout includes the
+resolved edits on top of that revision.
 The received December workbook produced 363 rows with zero errors and
 warnings. The CSV matched the verified December candidate byte for byte
-and the workbook hash was unchanged. Pytest passed 1,132 tests with 18 skipped. The focused Revenue, Orders and
+and the workbook hash was unchanged. Pytest passed 1,145 tests with 18 skipped. The focused Revenue, Orders and
 ANA suite passed 46 tests after extending the formula-cache precision case.
 The documentation and Ruff checks passed.
 
-2026-12-22 [ZPE Revenue](../processes/zpe_revenue.md) added (`EP-0031`). Pytest
-passed 1,130 with 18 skipped; documentation check (101 Markdown files, 15 profiles)
-and Ruff checks passed. Verified against uploaded `ZPE_Revenue_AI_Ready.xlsx`
-(`--month 202609`).
+2026-12-23 [terminal results](../exec-plans/completed/EP-0032-terminal-results.md).
+Pytest reported 1,095 passed and 15 skipped. Documentation, Ruff and the
+copied-EXE smoke passed. `dist/terminal-results/factoryprep.exe` also rendered
+the synthetic blocking issue and saved its audit in a legacy Windows encoding.
 
-2026-12-22 [ZPE Orders](../processes/zpe_orders.md) integrated with ANA. Pytest
-passed 1,113 with 18 skipped, and documentation and Ruff checks passed. A
-standalone Windows build passed a two-file ANA and ZPE Orders drop.
-
-2026-12-22 [ZPE Orders](../processes/zpe_orders.md). The isolated branch passed
-1,064 tests with 15 skipped, plus documentation and Ruff checks. An EXE built
-from the branch prepared the test export with zero errors and warnings.
-
-2026-12-22 [ANA](../exec-plans/active/EP-0030-ana-load.md) integrated with the
-CBG invoice changes. Pytest passed 1,098 with 18 skipped, and documentation
+2026-12-23 [ZPE Revenue standalone EXE](../exec-plans/active/EP-0027-zpe-revenue.md).
+The standalone smoke passed with fourteen embedded profiles. The EXE
+validated and prepared the received December workbook using `--month 202612`.
+The source hash matched and the saved CSV matched the verified source-run
+CSV byte for byte. Pytest passed with 1,092 passed and 15 skipped. Documentation
 and Ruff checks passed.
 
-2026-12-17 ANA PR integration passed 1,094 tests with 17 skips, docs and
-Ruff. A temporary overlay of the existing local code changes passed 1,104
-tests with 17 skips, docs and Ruff; that overlay is not part of the PR.
-ANA filename variants are regression-tested. No new EXE or destination
-certification is claimed. See [EP-0030](../exec-plans/active/EP-0030-ana-load.md).
+2026-12-22 [ZPE Revenue](../processes/zpe_revenue.md). Pytest reported
+1,092 passed and 15 skipped. Documentation and Ruff checks passed. The
+December validation and preparation both finished with zero errors and
+warnings. The independent check matched all saved fields and grouped
+controls against the received workbook. Evidence is in
+`data/reports/zpe-revenue/`.
+
+2026-12-22 [ZPE Orders](../processes/zpe_orders.md). Pytest passed 1,074 with
+15 skipped. Docs, Ruff and the standalone EXE smoke passed. The rebuilt EXE prepared the original
+workbook with zero errors or warnings. The independent comparison matched
+209,059 projected cells with the specified spelling applied and all 15,294
+stored measure decimals.
+
+2026-12-21 [ZPE Orders](../processes/zpe_orders.md). Pytest passed 1,071
+with 15 skipped. Docs and Ruff passed. Strict preparation of the received
+workbook exited 2 on the exact SO Type discrepancy. A test-only profile
+round trip verified 209,059 cell values and all 15,294 measure decimals.
+The source hash matched. Receiving acceptance and the EXE build remain open.
+
+2026-12-21. Planning review only. The existing suite passed 1,060 tests
+with 14 skipped. Documentation and Ruff checks passed. These results
+cover the existing project. No ZPE input or implementation was tested.
 
 2026-12-17 [CBG invoice](../exec-plans/active/EP-0026-cbg-invoice.md)
-in the full local checkout passed 1,059 tests with 15 skipped, all 12 manual sample checks, Ruff and
+passed 1,059 tests with 15 skipped, all 12 manual sample checks, Ruff and
 documentation checks. The four original invoices and their staged copies
 kept their hashes. Evidence is in `data/reports/cbg-recheck/exe/verification.json`.
 
@@ -182,6 +218,21 @@ Ruff, documentation and standalone smoke passed. Staged EXE runs produced
 eight outputs and blocked CCB on the existing 0.54-hour discrepancy. Ten
 original and staged hashes matched. Dayforce remains synthetic. Evidence
 is in `data/reports/post-prep-exe/`.
+
+2026-12-16 SGP desktop drop ([EP-0024](../exec-plans/completed/EP-0024-sgp-drop.md)):
+**1,036 passed, 15 skipped**. Both local SGP sample tests, the Taiwan sample
+recheck, docs, Ruff, PyInstaller and standalone smoke passed. The local Explorer
+drop showed the resolved week, both output paths and the Enter-to-close prompt.
+The two saved workbooks agreed on all 6,631 cell values, types and formats.
+All 348 SGP date displays, NORM/OT values and source hashes passed independent
+comparison. Evidence is in `data/reports/sgp-final/`.
+
+2026-12-16 Taiwan desktop drop ([EP-0023](../exec-plans/completed/EP-0023-taiwan-drop.md)):
+**1,033 passed, 15 skipped**. The local Taiwan sample audit, docs, Ruff, PyInstaller
+build and standalone smoke passed. The Explorer drop showed the rolling span,
+published the same CSV as the closed-stdin run, and kept the result visible
+until Enter. Original and staged source hashes matched. Evidence is in
+`data/reports/taiwan-final/`.
 
 2026-12-16 Reno load gate: the copied EXE reproduced the 64 cells of the
 February example on `Reno 2026 wk 9!A1:H8` and rejected an incomplete week.

@@ -163,7 +163,25 @@ saved_output_verification.json,*.stdout.txt,*.stderr.txt}. Reproduce cell checks
 with scripts/verify_actual_outputs.py and the prior data/fagl_output workbook.
 
 
-## Latest Reno/Taiwan EXE evidence (2026-12-11)
+## SGP Explorer and standalone evidence (2026-12-16)
+
+The rebuilt EXE automatically prepared the local SGP XLS for the week ending
+November 28. Explorer showed 348 retained rows, zero errors or warnings, both
+output paths, and the Enter-to-close prompt. Its saved workbook matched the
+closed-stdin run cell for cell. All 49 November 29 padding rows remained, and the
+209 selected rows reconciled to 1,272 paid and 355 OT hours. The source hash was
+unchanged. See [EP-0024](../exec-plans/completed/EP-0024-sgp-drop.md) and the local
+evidence in `data/reports/sgp-final/`.
+
+## Taiwan Explorer and standalone evidence (2026-12-16)
+
+An Explorer drop of the local Taiwan CSV on the rebuilt EXE showed December 1–8
+as the source span, published seven rows with zero errors or warnings, and held the
+console at the Enter-to-close prompt. The standalone EXE produced an identical CSV
+with closed stdin. Independent comparison checked all 28 fields and source hashes.
+Evidence is in `data/reports/taiwan-final/`. See [EP-0023](../exec-plans/completed/EP-0023-taiwan-drop.md).
+
+## Reno/Taiwan EXE evidence (2026-12-11)
 
 Rebuilt embedded-only EXE:18082754 bytes, SHA-256
 7caf922e77be306a559b447e31d01c8fa240bbc61a1d8e189d9804ca6d26e37a.

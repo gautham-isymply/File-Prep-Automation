@@ -1,7 +1,6 @@
 """Unified CLI entry point; all business differences come from YAML profile/plugin."""
 from __future__ import annotations
 
-from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -13,13 +12,13 @@ from .automatic import resolve_automatic
 from .config import available_profiles, load_batch_manifest, load_profile, profiles_directory
 from .detect import detect_profile
 from .drop import prepare_dropped
-from .engine import format_report, run
+from .engine import run
 from .fagl import run_fagl
 from .interactive import CancelRun, SkipFile, resolve_input, show_summary
 from .post_prep import combined_lines, companion_lines
 from .reconcile import combine_reports
 from .safety import same_path
-from .terminal import preparing
+from .terminal import message, preparing, section, show_comparisons, show_report
 
 app = typer.Typer(help="Factory Insights preparation and source-data quality checks (no BW integration)",
                   no_args_is_help=True)
@@ -38,12 +37,13 @@ def prepare_fagl_command(
 ):
     """Rebuild all FAGL company tabs; no SAP extraction or loading."""
     try:
-        result = run_fagl(manifest, year_month, output, report, reference,
-                          overwrite, strict, validate_only)
+        with preparing():
+            result = run_fagl(manifest, year_month, output, report, reference,
+                              overwrite, strict, validate_only)
     except (ValueError, OSError) as exc:
-        typer.echo(f"Could not start: {exc}", err=True)
+        message(f"Could not start: {exc}", "bold red", stderr=True)
         raise typer.Exit(2) from exc
-    typer.echo(format_report(result))
+    show_report(result)
     if result.status == "FAILED":
         raise typer.Exit(2)
 
@@ -124,20 +124,20 @@ def _execute(profile: str, input: Path, output: Path | None, config_dir: Path | 
                 request.profile, request.sheet, request.week_ending, request.overrides)
             resolution = request.provenance
             sheet_label = " + ".join(resolution.get("sheets", [])) or sheet
-            typer.echo(f"Resolved: {profile} | sheet: {sheet_label} | week ending: {parsed_week or 'not required'}")
-        with preparing(True) if enabled else nullcontext():
+            message(f"Resolved: {profile} | sheet: {sheet_label} | week ending: {parsed_week or 'not required'}", "cyan")
+        with preparing(announce=enabled):
             result = run(profile=profile, source=input, output=output, config_dir=config_dir,
                          sheet=sheet, week_ending=parsed_week,
                          reference=reference, overrides=overrides, strict=strict,
                          validate_only=validate_only, report_path=report, overwrite=overwrite,
                          input_resolution=resolution, month=month, fiscper=fiscper)
     except (SkipFile, CancelRun, KeyboardInterrupt) as exc:
-        typer.echo(str(exc) or "Preparation skipped or cancelled; no prepared output created.")
+        message(str(exc) or "Preparation skipped or cancelled; no prepared output created.", "yellow")
         raise typer.Exit(2) from exc
     except (ValueError, OSError) as exc:
-        typer.echo(f"Could not start: {exc}", err=True)
+        message(f"Could not start: {exc}", "bold red", stderr=True)
         raise typer.Exit(2) from exc
-    typer.echo(format_report(result, concise=automatic))
+    show_report(result, concise=automatic)
     if result.status == "FAILED":
         raise typer.Exit(2)
 
@@ -214,32 +214,34 @@ def batch(manifest: Annotated[Path, typer.Option("--manifest", help="YAML contai
         if any(same_path(a, b) for a in writes for b in protected):
             raise ValueError("Batch output/report must not overwrite any declared input or manifest")
     except (ValueError, OSError) as exc:
-        typer.echo(f"Could not start batch: {exc}", err=True)
+        message(f"Could not start batch: {exc}", "bold red", stderr=True)
         raise typer.Exit(2) from exc
     failed = 0
     reports = []
     for index, job in enumerate(jobs, 1):
+        section(f"Job {index}/{len(jobs)}")
         try:
-            result = run(profile=job["profile"], source=Path(job["input"]),
-                         output=Path(job["output"]) if job.get("output") else None,
-                         config_dir=Path(job["config_dir"]) if job.get("config_dir") else None,
-                         sheet=job.get("sheet"),
-                         week_ending=_parse_week_ending(job.get("week_ending")),
-                         reference=Path(job["reference"]) if job.get("reference") else None,
-                         overrides=Path(job["overrides"]) if job.get("overrides") else None,
-                         strict=strict or job.get("strict", True),
-                         overwrite=job.get("overwrite", False), protected_paths=protected,
-                         report_path=Path(job["report"]))
-            typer.echo(f"Job {index}/{len(jobs)}:\n{format_report(result)}")
+            with preparing():
+                result = run(profile=job["profile"], source=Path(job["input"]),
+                             output=Path(job["output"]),
+                             config_dir=Path(job["config_dir"]) if job.get("config_dir") else None,
+                             sheet=job.get("sheet"),
+                             week_ending=_parse_week_ending(job.get("week_ending")),
+                             reference=Path(job["reference"]) if job.get("reference") else None,
+                             overrides=Path(job["overrides"]) if job.get("overrides") else None,
+                             strict=strict or job.get("strict", True),
+                             overwrite=job.get("overwrite", False), protected_paths=protected,
+                             report_path=Path(job["report"]))
+            show_report(result)
             reports.append(result)
             if result.status == "FAILED":
                 failed += 1
         except (ValueError, OSError, KeyError) as exc:
             failed += 1
-            typer.echo(f"Job {index}: ERROR: {exc}", err=True)
-    for line in companion_lines(reports):
-        typer.echo(line)
-    typer.echo(f"Batch complete: {len(jobs) - failed} succeeded; {failed} failed")
+            message(f"Job {index}: ERROR: {exc}", "bold red", stderr=True)
+    show_comparisons(companion_lines(reports))
+    message(f"Batch complete: {len(jobs) - failed} succeeded; {failed} failed",
+            "bold red" if failed else "bold green")
     if failed:
         raise typer.Exit(2)
 
@@ -272,11 +274,12 @@ def reconcile(
     try:
         result = combine_reports(group, reports, output)
     except (ValueError, OSError, KeyError, TypeError) as exc:
-        typer.echo(f"Cannot reconcile: {exc}", err=True)
+        message(f"Cannot reconcile: {exc}", "bold red", stderr=True)
         raise typer.Exit(2) from exc
-    typer.echo(f"[{result['status']}] {group}: paid={result['paid_hours']}, OT={result['ot_hours']}")
-    for line in combined_lines(result):
-        typer.echo(line)
+    message(f"[{result['status']}] {group}: paid={result['paid_hours']}, OT={result['ot_hours']}",
+            "bold green")
+    message(f"Output: {output}")
+    show_comparisons(combined_lines(result))
 
 
 if __name__ == "__main__":

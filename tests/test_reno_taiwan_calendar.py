@@ -237,6 +237,7 @@ def test_taiwan_rolling_export_skips_required_sunday_but_retains_observed_sunday
     before = source.read_bytes()
     result = CliRunner().invoke(app, ["drop", str(source)])
     assert result.exit_code == 0, result.output
+    assert "source dates: 2026-12-01 through 2026-12-08" in result.output
     report = json.loads(next(tmp_path.glob("factoryprep/taiwan/*/*_quality.json")).read_text())
     assert report["rows_out"] == 8
     assert report["diagnostics"]["input_resolution"]["week_ending"] is None
@@ -244,6 +245,45 @@ def test_taiwan_rolling_export_skips_required_sunday_but_retains_observed_sunday
         "scope": "source_span", "start": "2026-12-01", "end": "2026-12-08",
         "excluded_weekdays": [6], "observed_excluded_dates": ["2026-12-06"], "missing_dates": []}
     assert source.read_bytes() == before
+
+
+def test_taiwan_drop_preserves_decimal_digits_on_each_run(tmp_path):
+    source = tmp_path / "Production Hours Update - 20261108.csv"
+    hours = ["103.735833333333123456789", "152.0000000000000000001", "6.0000"]
+    source.write_text("Date,Earn_Hours,Paid_Hours,Overtime_Hours\n"
+                      f"2026-12-08,{','.join(hours)}\n", encoding="utf-8")
+    original = source.read_bytes()
+    for _ in range(2):
+        result = CliRunner().invoke(app, ["drop", str(source)])
+        assert result.exit_code == 0, result.output
+    outputs = list(tmp_path.glob("factoryprep/taiwan/*_Span-2026-12-08_to_2026-12-08_*/*.csv"))
+    assert len(outputs) == 2
+    for output in outputs:
+        with output.open(encoding="utf-8-sig", newline="") as stream:
+            assert list(csv.reader(stream))[1:] == [["12/08/2026", *hours]]
+        assert output.with_name(output.stem + "_quality.json").is_file()
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("bad_hours,code", [
+    ("-", "FORMAT_MISMATCH"), ("—", "FORMAT_MISMATCH"), ("1:30", "FORMAT_MISMATCH"),
+    ("NaN", "FORMAT_MISMATCH"), ("-0.000000000000000000001", "NEGATIVE_VALUE"),
+])
+def test_taiwan_drop_blocks_invalid_hours_and_stops_later_files(tmp_path, bad_hours, code):
+    good = taiwan(tmp_path)
+    bad = tmp_path / "Taiwan invalid.csv"
+    bad.write_text("Date,Earn_Hours,Paid_Hours,Overtime_Hours\n"
+                   f"2026-12-08,103.735833333333,{bad_hours},6\n", encoding="utf-8")
+    before = bad.read_bytes()
+    result = CliRunner().invoke(app, ["drop", str(bad), str(good), "--allow-warnings"])
+    assert result.exit_code == 2 and "later files/jobs not processed" in result.output
+    folder, = (tmp_path / "factoryprep" / "taiwan").iterdir()
+    audit, = folder.glob("*_quality.json")
+    report = json.loads(audit.read_text())
+    assert report["status"] == "FAILED"
+    assert any(issue["code"] == code and issue["row"] == 2 and issue["column"] == "Paid_Hours"
+               for issue in report["issues"])
+    assert not list(folder.glob("*.csv")) and bad.read_bytes() == before
 
 
 def test_taiwan_missing_working_day_and_duplicate_date_still_block(tmp_path):
@@ -256,6 +296,7 @@ def test_taiwan_missing_working_day_and_duplicate_date_still_block(tmp_path):
 
 
 @pytest.mark.parametrize("profile,section,changes", [
+    ("taiwan", "columns", {"numeric_input": "guess"}),
     ("taiwan", "date_continuity", {"excluded_weekdays": [True]}),
     ("taiwan", "date_continuity", {"excluded_weekdays": [6, 6]}),
     ("taiwan", "date_continuity", {"excluded_weekdays": list(range(7))}),

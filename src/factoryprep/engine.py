@@ -7,6 +7,7 @@ from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
+from . import post_prep
 from .config import _reporting_month, load_overrides, load_profile, profiles_directory
 from .detect import detect_profile
 from .io import read_book, read_reference_columns, write_prepared
@@ -26,10 +27,12 @@ from .pipelines.reno import (
 from .pipelines.tabular import prepare_tabular, select_tabular_sheet
 from .pipelines.zpe_orders import prepare_orders, verify_saved_orders
 from .pipelines.zpe_revenue import prepare_revenue, verify_saved_revenue
-from .post_prep import comparison_lines
 from .reno_sheet import prepare_picked_reno
 from .safety import file_hash, publish, same_path, temporary_path, write_json
 from .validation import build_validation_sheet
+
+# Keep the plain formatter available to Python callers of the engine.
+format_report = post_prep.format_report
 
 
 def run(profile: str, source: Path, output: Path | None = None,
@@ -197,10 +200,9 @@ def run(profile: str, source: Path, output: Path | None = None,
             result.add("ERROR", "EMPTY_OUTPUT", "No usable rows in prepared output")
         if reference and (orders or revenue):
             if read_reference_columns(reference, strip=False) != prepared.columns:
-                msg = ("Expected the exact 41 YTD headers, including their spelling, spaces and order"
-                       if orders else
-                       "Expected the exact 36 A–AJ ZPE Revenue headers, including their spelling, spaces and order")
-                result.add("ERROR", "DESTINATION_COLUMN_ORDER", msg)
+                result.add("ERROR", "DESTINATION_COLUMN_ORDER",
+                           "Expected the exact 41 YTD headers, including their spelling, spaces and order"
+                           if orders else "Expected the exact 36 Revenue headers and their order")
         elif reference and prepared.columns:
             expected = read_reference_columns(reference)
             _validate_reference(
@@ -257,6 +259,7 @@ def run(profile: str, source: Path, output: Path | None = None,
                        f"Old output at {target} was NOT replaced; do not treat it as this run's result")
         if staged_sheets is None:
             write_json(report_file, result.as_dict())
+            result.report_path = report_file
     return result
 
 
@@ -286,32 +289,3 @@ def _validate_reference(
             return
         report.add("INFO", "DESTINATION_COLUMN_ORDER", "Reordered output to reference template")
         prepared.columns = expected
-
-
-def format_report(r: RunReport, *, concise: bool = False) -> str:
-    lines = [f"[{r.status}] {r.profile} | source: {r.input_path}",
-             (f"Sheet: {r.source_sheet or '?'} | rows: {r.rows_in} -> {r.rows_out} | "
-              f"errors: {r.errors} | warnings: {r.warnings}")]
-    if r.output_path:
-        lines.append(f"Output: {r.output_path}")
-    issues = r.issues
-    limit = 30
-    if concise:
-        issues = [i for level in ("ERROR", "WARNING") for i in r.issues if i.severity == level]
-        issues += [i for i in r.issues if i.code in {
-            "APPROVED_CORRECTION", "WARNINGS_ALLOWED", "EXTERNAL_REFRESH_ATTESTED"}]
-        limit = 8
-    displayed = issues[:limit] + [i for i in issues[limit:]
-                                  if i.code in {HOLIDAY_HOURS, CONFIRMED_HOURS, MISSING_DATES}]
-    for issue in displayed:
-        location = f" (row {issue.row}, {issue.column})" if issue.row else (
-            f" ({issue.column})" if issue.column else "")
-        lines.append(f"  {issue.severity}: {issue.code}{location}: {issue.message}")
-    if len(issues) > len(displayed):
-        lines.append(f"  ... {len(issues) - len(displayed)} further issues in JSON report")
-    if concise:
-        count = sum(i.severity == "INFO" for i in r.issues)
-        if count:
-            lines.append(f"  Audit: {count} informational event(s) recorded in JSON report")
-    lines.extend(comparison_lines(r))
-    return "\n".join(lines)

@@ -14,7 +14,9 @@ from ..transform import (
     fix_three_digit_year,
     is_blank,
     norm,
+    numeric_parser,
     parse_date,
+    parse_decimal,
     parse_number,
     suggest_header,
 )
@@ -213,6 +215,7 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                                        if not item.get("if_present") or item["column"] in columns}
     numeric = set(cfg.get("numeric", []))
     numeric.update(set(cfg.get("numeric_if_present", [])) & set(columns))
+    parse_numeric = numeric_parser(cfg)
     hours = set(profile.get("time_to_hours", []))
     strict_null = set(cfg.get("non_null", []))
     allow_blank = set(cfg.get("allow_blank", []))
@@ -349,8 +352,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
                     val = excel_hours(cell, report, row_index, name,
                                       profile.get("hours_encoding", {}).get(name, "cell_format"))
                 elif name in numeric or name in no_negative:
-                    val = parse_number(val)
-                if name in no_negative and isinstance(val, (int, float)) and val < 0:
+                    val = parse_numeric(val)
+                if name in no_negative and isinstance(val, (int, float, Decimal)) and val < 0:
                     report.add("ERROR", "NEGATIVE_VALUE", f"Unexpected negative value: {val}", row_index, name)
             except (ValueError, TypeError, OverflowError) as exc:
                 report.add("ERROR", "FORMAT_MISMATCH", str(exc), row_index, name)
@@ -364,7 +367,7 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
         for column, activity in conditional_blank.items():
             if not is_blank(record.get(column)):
                 continue
-            if all(type(record.get(name)) in (int, float) and record[name] == 0 for name in activity):
+            if all(type(record.get(name)) in (int, float, Decimal) and record[name] == 0 for name in activity):
                 report.add("INFO", "INACTIVE_BLANK_PRESERVED",
                            "Blank preserved because every configured hour field is zero", origin, column)
             else:
@@ -449,6 +452,8 @@ def prepare_tabular(sheet: RawSheet, header_index: int, ctx: Context, report: Ru
 
 
 def _apply_overrides(rows: list[dict], origins: list[int], ctx: Context, report: RunReport) -> None:
+    cfg = ctx.profile.get("columns", {})
+    parse_numeric = numeric_parser(cfg)
     for fix in ctx.overrides.get("corrections", []):
         if fix.get("profile") != ctx.profile["id"]:
             continue
@@ -461,18 +466,29 @@ def _apply_overrides(rows: list[dict], origins: list[int], ctx: Context, report:
                        f"Correction must match exactly one row and a valid column: {fix}")
             continue
         record, source_row = matching[0]
-        if str(record[target]) != str(fix.get("expected_old")):
+        old = record[target]
+        expected = fix["expected_old"]
+        old_matches = str(old) == str(expected)
+        if isinstance(old, Decimal):
+            try:
+                old_matches = old == parse_decimal(expected)
+            except ValueError:
+                old_matches = False
+        if not old_matches:
             report.add("ERROR", "OVERRIDE_OLD_VALUE_MISMATCH",
-                       f"Expected {fix.get('expected_old')!r}, found {record[target]!r}", source_row, target)
+                       f"Expected {fix['expected_old']!r}, found {old!r}", source_row, target)
             continue
         candidate = fix["new_value"]
-        cfg = ctx.profile.get("columns", {})
         try:
-            if target in cfg.get("numeric", []) + cfg.get("numeric_if_present", []) + ctx.profile.get("time_to_hours", []):
+            numeric = cfg.get("numeric", []) + cfg.get("numeric_if_present", [])
+            if target in ctx.profile.get("time_to_hours", []):
                 candidate = parse_number(candidate)
+            elif target in numeric + cfg.get("negative_forbidden", []):
+                candidate = parse_numeric(candidate)
             if target in cfg.get("non_null", []) and is_blank(candidate):
                 raise ValueError("blank correction for required value")
-            if target in cfg.get("negative_forbidden", []) and isinstance(candidate, (int, float)) and candidate < 0:
+            if (target in cfg.get("negative_forbidden", [])
+                    and isinstance(candidate, (int, float, Decimal)) and candidate < 0):
                 raise ValueError("negative correction")
             for rule in ctx.profile.get("dates", []):
                 if target == rule["column"]:
@@ -501,12 +517,12 @@ def _check_cross_field_sums(rows: list[dict], origins: list[int], profile: dict,
         for rule in profile.get("cross_field_sums", []):
             parts = rule["parts"]
             total = rule["total"]
-            if all(isinstance(record.get(c), (int, float)) for c in [*parts, total]):
-                observed = sum(record[c] for c in parts)
+            if all(isinstance(record.get(c), (int, float, Decimal)) for c in [*parts, total]):
+                observed = sum(float(record[c]) for c in parts)
                 if not math.isfinite(observed):
                     report.add("ERROR", "INVALID_SUM_VALUE", "Sum-check total must be finite", origin, total)
                     continue
-                if abs(observed - record[total]) > rule.get("tolerance", 0.02):
+                if abs(observed - float(record[total])) > rule.get("tolerance", 0.02):
                     report.add("WARNING", "TOTAL_MISMATCH",
                                f"{total}={record[total]} vs sum({', '.join(parts)})={observed:.4f}",
                                origin, total)

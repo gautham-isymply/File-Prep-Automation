@@ -11,7 +11,7 @@
 | TD-005 | P1 in-progress | Owner: unassigned. 2026-12-10 user-designated YAML matches one selected Temp row and applies the expected 65.75→75.75 during read-only validation. Automation uses that asset; recurring-key approval and sanitized fixture remain open. Separate arithmetic discrepancy: TD-028. | Approved recurring exact-row mapping and case-specific sanitized fixture; no global replacement or invented totals. |
 | TD-006 | P2 open | Module dependency boundaries documented but not statically enforced. | Import/layer linter + negative regression test. |
 | TD-007 | P1 blocked | Dayforce refresh is external; program cannot prove workbook data freshness. | Approved freshness evidence/check in operational gate or certified export contract. |
-| TD-008 | P1 blocked | Taiwan date output format/complete schema not explicit in manual; current CSV assumptions. | Real target spec and byte/cell-level golden fixture comparison. |
+| TD-008 | P1 blocked | Taiwan date output format and full schema are unstated in the manual. The local [Taiwan desktop drop](completed/EP-0023-taiwan-drop.md) verified exact decimal values and the current UTF-8 BOM / `MM/DD/YYYY` CSV. | Receiving schema with approved column order, types, date format, encoding and precision, plus a byte/field-level golden fixture comparison. |
 | TD-009 | P1 in-progress | Owner: unassigned. SSI uses conservative auto parsing. Received 2026-12-03 workbook has native 2026-11-07 dates; text-date YMD/MDY discrepancy remains unresolved for other exports. See [CBG review](../quality/CBG_WE20261107_REVIEW.md). | Representative supported layouts and approved ambiguous text-date examples pass weekly-date comparisons. |
 | TD-010 | P1 blocked | Sunday–Saturday stated overall, some SQL date examples differ. | Written business rule for all load windows and tests. |
 | TD-011 | P2 open | Only local docs checker; CI, full link/code symbol lint, drift checks not integrated into remote pipeline. | CI enforces tests/docs/schema checks; reproducible failure evidence. |
@@ -62,6 +62,11 @@ All owners below are **unassigned**. Evidence and per-process acceptance are det
 |---|---|---|---|
 | TD-028 | P1 blocked | Owner: unassigned. [Ten-file read-only audit](../quality/DROP_READINESS.md): CCB row-2244 total 73.0534 vs parts 73.5934 remains after its approved correction; GBR DATEOUT is blank at rows 122/332; SGP spans two reporting windows; Taiwan has conflicting filename/source periods and incomplete windows; Reno lacks Saturday evidence. Existing CBG, JZ and Dayforce business limits retain their prior debt. No raw sources changed or gates waived. | Owner supplies corrected/complete inputs or approved case-specific correction/period rules; sanitized fixtures prove exact retention, approved totals and required date evidence without fabricated hours. Applicable default strict gates pass with unchanged source hashes. |
 
+The [Taiwan sample](completed/EP-0023-taiwan-drop.md) now passes using the approved
+rolling calendar and source dates. The [SGP sample](completed/EP-0024-sgp-drop.md)
+passes with zero/blank-only padding excluded from period inference. Receiving
+acceptance remains under TD-008 for Taiwan and TD-001/015/027 for SGP.
+
 ## 2026-12-14 weekly manual output audit
 
 | ID | Priority/status | Scope / evidence | Closure test |
@@ -89,6 +94,17 @@ See the [weekly manual audit](../quality/MANUAL_OUTPUT_AUDIT.md) for the compari
 |---|---|---|---|
 | TD-033 | P1 open | Owner unassigned. The operator reports a CBG mismatch. Four local invoice checks agree with the [manual sums](../quality/CBG_QUERY_REVIEW.md). The failing period and external results are unknown. | Compare both component contributions with the same week's CBG Temp Paid/OT sums. Verify loaded tabs, date mapping and relevant duplicate groups, document the variance and add a regression for any source defect. |
 
+## 2026-12-21 ZPE manual and source discrepancies
+
+The [manual evidence](../references/ZPE_MANUAL.md) distinguishes the source
+lists from the partial result screenshot. Each workflow needs sanitized input,
+an approved receiving layout and independent same-period controls.
+
+| ID | Priority/status | Scope / evidence | Closure test |
+|---|---|---|---|
+| TD-034 | P1 open | Owner unassigned. [Revenue](active/EP-0027-zpe-revenue.md) verifies matched A/C markers, five-decimal rounding and the December source projection. Plant and duplicate keys need receiving mappings. Some prior rows have date-formatted numeric zeros in F/G with unconfirmed CSV representation. The fiscal period and final gross field are unresolved. | Compare with an approved same-month CSV and receiving schema. Confirm F/G handling, fiscal period and duplicate mappings, then compare independent same-period counts and totals. |
+| TD-036 | P1 blocked | Owner unassigned. [Backlog](active/EP-0029-zpe-backlog.md) ¶243 names Orders measures. Period examples, generated keys and the month-end mapping are unresolved. A merge or period shift could misstate backlog. | Approve duplicate measures, date and key mappings. Verify regular controls and a sanitized export/template pair, including prior versus current month amount equality. |
+
 ## Plan ownership
 
 2026-12-10 — EP-0016 encodes unattended defaults and audits all eleven flows.
@@ -113,13 +129,7 @@ does not close TD-019/021/022/023 or approve the inspected per-file filters/boun
 
 | ID | Priority/status | Scope and evidence | Closure test |
 |---|---|---|---|
-| TD-035 | P1 blocked | Owner unassigned. [ZPE Orders](active/EP-0028-zpe-orders.md) retains all 5,098 rows from the local export. Every item key is blank, leaving duplicate validation incomplete. | Confirm the item mapping and receiving schema, then compare a sanitized YTD fixture with independent source and same-period controls. |
-
-## 2026-12-22 ZPE Revenue receiving evidence
-
-| ID | Priority/status | Scope and evidence | Closure test |
-|---|---|---|---|
-| TD-034 | P1 open | Owner unassigned. [Revenue](active/EP-0027-zpe-revenue.md) verifies matched A/C markers, five-decimal rounding and the December source projection. Plant and duplicate keys need receiving mappings. Some prior rows have date-formatted numeric zeros in F/G with unconfirmed CSV representation. The fiscal period and final gross field are unresolved. | Compare with an approved same-month CSV and receiving schema. Confirm F/G handling, fiscal period and duplicate mappings, then compare independent same-period counts and totals. |
+| TD-035 | P1 blocked | Owner unassigned. [Orders](active/EP-0028-zpe-orders.md) confirms Month at AP and preserves both Currency Code columns. The profile maps `External revenue` to `External Revenue` in YTD and audits affected source rows. All 5,098 item keys in the received export are blank. | Confirm the receiving schema and item mapping, then compare accepted YTD details, source controls and independent duplicate results. |
 
 ## Updating a debt item
 

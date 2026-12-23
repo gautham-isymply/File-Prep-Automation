@@ -6,15 +6,16 @@ Compare weekly NORM and OT for selected DAYFORCEUC1 codes. The console includes 
 **Manual evidence:** `FactoryInsights_MANUAL_LOAD_Process.docx`, pages 1–3 (preparation on pp. 1–2; source reconciliation on p. 3)  
 **Configuration:** [`config/profiles/sgp.yaml`](../../config/profiles/sgp.yaml) (mirrored in `src/factoryprep/profiles/`)  
 **Code:** [`src/factoryprep/pipelines/tabular.py`](../../src/factoryprep/pipelines/tabular.py)  
-**Status:** implemented with synthetic tests; not certified on real sources. **No BW integration.**
+**Status:** implemented and verified on the local attendance sample. Receiving schema and production certification remain open.
 
 ## Input identification
 
 **Automatic drop (2026-12-11):** Attendance filename and layout select SGP,
 including native read-only XLS. `automation.period.active_hours: [NORM, OT]`
 uses nonzero-hour DATE values to infer one reporting week; zero/blank-only padding
-is ignored only for inference. All 348 source rows, including the 49 Sunday
-padding rows, remain in output. Invalid hours still fail. If every row is inactive,
+is ignored only for inference. The local sample retains all 348 rows, including
+49 Sunday padding rows. Invalid hours fail and identify the source field and row.
+If every row is inactive,
 all source dates must still identify one week. Positive hours spanning weeks fail.
 Dayforce UC1 aliases DAYFORCEUC1. See [readiness](../quality/DROP_READINESS.md)
 and `tests/test_source_policies.py`.
@@ -36,6 +37,10 @@ bare code or `code - label` text such as `1025 - Plugs`. The filter keeps the
 original Dayforce cell values and all rows in the saved workbook. It applies to
 both NORM and OT inside the requested Sunday–Saturday week.
 
+**2026-12-16 validation:** A dash in NORM or OT blocks preparation. Numeric zero
+and actual blanks retain their existing behavior. The two scheduled-time columns
+are recognized by their normalized names, including title case.
+
 **Output:** `xlsx`; source files are read-only. `--reference` validates destination column names/order only. See [EP-0007](../exec-plans/active/EP-0007-manual-parsing-corrections.md) and [profile contract](../design-docs/PROFILE_CONTRACT.md).
 
 ## Quality risks, unknowns and safeguards
@@ -45,8 +50,23 @@ Real source/target cell types and complete schema remain unverified. Diagnostic 
 The [2026-12-14 local audit](../quality/MANUAL_OUTPUT_AUDIT.md) verified all 348
 saved rows and date displays. The corrected diagnostic matches 209 source rows
 with 1,272 paid / 355 OT hours, closing TD-029 for the documented layout.
+The rebuilt EXE reproduced that result in File Explorer and with closed stdin.
+See the [desktop verification](../exec-plans/completed/EP-0024-sgp-drop.md).
 
 ## Operator command
+
+In Explorer, drag the attendance file onto `factoryprep.exe`. The console shows
+the selected sheet, inferred week ending, result paths, and the final
+Enter-to-close prompt. The XLSX and quality JSON appear in a fresh
+`factoryprep\sgp\<run-date>_WE-<week-ending>_<run-id>` folder beside the source.
+An ambiguous week or malformed period evidence stops the drop during preflight.
+Once preparation starts, a quality-gate failure writes the JSON without a new XLSX.
+
+```powershell
+uv run factoryprep drop 'Attendance 23 - 29 Nov 2026.xls'
+```
+
+To prepare a specific week explicitly:
 
 ```bash
 uv run factoryprep prepare --profile sgp --input SOURCE.xlsx --week-ending 2026-03-14 --output sgp_prepared.xlsx --report sgp_quality.json

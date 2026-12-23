@@ -25,7 +25,7 @@ def test_inventory():
 
 def test_sgp_removes_scheduled_fields_and_reformats_dates(workbook_factory, tmp_path):
     src = workbook_factory('sgp', ['DAYFORCEUC1','DATE','NORM','OT',
-        'SCHEDULED START TIME', 'SCHEDULED END TIME'],
+        'Scheduled Start Time', 'Scheduled End Time'],
         [['1000', 20260504, 8, 1, '08:00', '17:00']])
     target = tmp_path / 'sgp_clean.xlsx'
     result = run('sgp', src, target, week_ending=date(2026, 5, 9))

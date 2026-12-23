@@ -16,7 +16,7 @@ by document and item and requires review of remaining fields and measures.
 ## Run it
 
 ```powershell
-$source = 'ZPE Orders source.xlsx'
+$source = 'data/file/ZPE/orders/2026.12.16 YTD EOM ZPE Order (Sent 12-17-2026).xlsx'
 uv run factoryprep validate -p zpe_orders -i $source --month 202612 --report orders-validation.json
 uv run factoryprep prepare -p zpe_orders -i $source --month 202612 -o 'ZPE Orders.xlsx'
 ```
@@ -55,13 +55,15 @@ only affect comparisons.
 
 ## Received workbook evidence
 
-The December 2026 local test export contained 5,098 rows on
+On 2026-12-21 the workbook identified above contained 5,098 rows on
 `DPC DSR Orders YTD`, January 2 through December 16, 2026. The detail table
 has no hidden columns and Month formulas occupy only AP. The other two
 sheets contain a formula summary and a pivot table.
 
-The December comparison covers 266 rows. File and month controls were checked
-against the local source workbook.
+| Scope | Rows | Quantity | Gross value | Unit price sum |
+|---|---:|---:|---:|---:|
+| File and 2026 | 5,098 | 92,025 | 171642135.02727951150151969 | 10251518.82026298638134271 |
+| December 2026 through December 16 | 266 | 4,616 | 4620127.22825298822890684 | 609970.38550909790809316 |
 
 The supplied `SO Type` is `External revenue` on 4,919 rows. The user
 confirmed the screenshot's exact value, `External Revenue`. The other 179

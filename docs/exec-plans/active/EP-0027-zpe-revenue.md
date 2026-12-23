@@ -210,3 +210,11 @@ received YTD workbook, the original PR rejected formula cells before selecting
 December and reported 158 errors. Both the scoped PR revision and integrated local checkout prepared 363
 rows with zero errors or warnings and matched the independently verified
 December CSV byte for byte. The source workbook hash matched before and after.
+
+2026-12-23. Rebuilt the standalone executable from the checkout at
+83df951 with the resolved local edits. The staged executable detected,
+validated and prepared the received December workbook with explicit
+month 202612 and zero errors or warnings. Its 363-row CSV matched the
+verified CSV byte for byte. The workbook hash matched before and after.
+The reports and verification record are in
+`data/reports/zpe-revenue/exe-merged-83df951/`.
