@@ -53,13 +53,11 @@ def prepare_fagl_drop(source: Path, config_dir: Path | None, strict: bool, run_d
     manifest = folder / "resolved-fagl-run.yaml"
     manifest.write_text(yaml.safe_dump({"sources": entries}, sort_keys=False), encoding="utf-8")
     target = folder / "FAGL_MM_RECON.xlsx"
-    report = target.with_name(target.stem + "_quality.json")
-    message(f"Resolved: FAGL | companies: 3600/5600/7600 | month: {month} ({origin})")
-    message(f"Results folder: {folder}")
-    with preparing(True):
-        result = run_fagl(manifest, month, target, report, strict=strict,
-                          config_dir=config_dir, expected_hashes=expected, period_source=origin)
-    return result, report
+    message(f"Resolved: FAGL | companies: 3600/5600/7600 | month: {month} ({origin})", "cyan")
+    message(f"Results folder: {folder}", "cyan")
+    with preparing(announce=True):
+        return run_fagl(manifest, month, target, strict=strict, config_dir=config_dir,
+                        expected_hashes=expected, period_source=origin)
 
 
 def resolve_fagl_period(source: Path, profile_path: Path, auto: dict):

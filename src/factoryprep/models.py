@@ -80,6 +80,7 @@ class RunReport:
     rows_out: int = 0
     columns_out: list[str] = field(default_factory=list)
     status: str = "FAILED"
+    report_path: Path | None = field(default=None, repr=False, compare=False)
 
     def add(self, severity: str, code: str, message: str,
             row: int | None = None, column: str | None = None) -> None:
@@ -95,6 +96,7 @@ class RunReport:
 
     def as_dict(self) -> dict[str, Any]:
         out = asdict(self)
+        del out["report_path"]  # The saved location belongs to the current run, not the JSON schema.
         out["summary"] = {"errors": self.errors, "warnings": self.warnings,
                           "info": sum(i.severity == "INFO" for i in self.issues)}
         return out

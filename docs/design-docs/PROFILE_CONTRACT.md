@@ -13,6 +13,8 @@
 | `columns.drop` | columns removed from prepared output, if present |
 | `columns.expected` | optional complete schema; extra columns WARN, missing ERROR |
 | `columns.numeric` / `negative_forbidden` | parse floats; block negatives for specified columns |
+| `columns.numeric_input` | Optional `decimal` for tabular CSV output. Accepts explicit dot-decimal numbers (including exponent notation), preserves source precision and rejects placeholder, currency, grouping and clock text. |
+| `columns.allow_dash_zero` | Tabular boolean, default true. Set to false to reject a lone hyphen or em dash in numeric fields during preparation, numeric corrections and active-hours period inference. Blank-cell rules apply independently. |
 | `columns.allow_blank` | optional list of numeric/hours columns permitted to have blank/empty cells on unworked/off days |
 | `columns.non_null` / `duplicate_keys` | optional strict nulls / duplicate-key WARN |
 | `columns.allow_duplicate_headers` | boolean, default false; allows non-rule passthrough columns with repeated or `norm()`-colliding headers to be retained positionally (`Prepared.positional_rows`); rule columns still block on duplicates |
@@ -20,7 +22,6 @@
 | `time_to_hours`, `hours_encoding` | Per-column `cell_format`, `excel_days` or `decimal_hours`; unformatted fractional values block in cell_format mode |
 | `header_scan_rows`, `skip_summary_rows`, `table` | Detection budget; summary labels in first mapped column by default, or declared summary_columns; explicit first_data_row/last_data_row and summary_labels; row-removal audit |
 | `exclude_rows` | *actual source row exclusion*, with optional expected label safeguard |
-| `clear_values` | Tabular only: list of `{column, values}`; clears exact trimmed cell strings in `values` to blank while retaining rows (`INFO: CLEARED_PLACEHOLDER_VALUE`); duplicates in rule column header are blocked |
 | `reconciliation` | `{name, column, filters}` diagnostics. Optional nonblank `label` names the workbook summary row. Operators include `in`, `exact_in` (whole value, case-insensitive, trimmed, integral numeric codes accepted), `not_in`, `contains_any`, `cost_center_in` (exact `code > label` pairs), and `code_in` (exact numeric codes). Selected nonnumeric cells error. |
 | `reconciliation_date_column` | Requested-week diagnostic date predicate; resolved week from automation or --week-ending supplies metrics; never trims output rows |
 | `manual_departments` | Optional CBG Core list of distinct department labels for the manual REG/OT comparison. Independent of configured weekly metrics. |
@@ -34,6 +35,7 @@
 | `output.xlsx_layout` | `reno_load` for Reno XLSX, matching the supplied load tab's visual format |
 | `source_sheet` | Optional exact input worksheet for single-source profiles. `--sheet` takes precedence. Detection and preparation honor it; absent/incompatible configured tabs fail without fallback. Distinct from `output.sheet`, which only names the generated tab. FAGL uses manifest sheets. |
 | `output.number_formats`, `output.preserve_fill_columns`, `output.auto_filter` | Tabular XLSX presentation: canonical column-to-format mapping; static fills follow retained source rows; full-table filter dropdowns without active criteria. Date formats take precedence. CSV has no styling. |
+| `clear_values` | Tabular only: list of `{column, values}`; clears exact trimmed cell strings in `values` to blank while retaining rows (`INFO: CLEARED_PLACEHOLDER_VALUE`); duplicates in rule column header are blocked |
 | `output.preserve_source_headers` | Boolean, default false. Tabular output retains trimmed source labels/order after canonical validation and reconciliation; row keys and date/number/fill mappings follow the labels. References must use emitted labels. Enabled for GBR to retain angle brackets. |
 | `output.validation_sheet` | Boolean, default false; enabled for CBG Core/SSI. Single-source XLSX only, with a detail tab other than Validation. Appends a Validation snapshot of existing report metrics, filters, scope/provenance and issues. Missing metrics stay blank/UNAVAILABLE; unconfirmed or unscoped values stay PROVISIONAL. Regenerate after editing details. Does not create a native PivotTable or alter JSON metrics/quality gates. |
 | `defaults`, `category_mapping` | processor-specific Reno/JZ fields |

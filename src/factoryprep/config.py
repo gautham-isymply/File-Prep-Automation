@@ -138,7 +138,8 @@ def _validate_structure(data: dict, location: str) -> None:
             raise ConfigError("comparison_start needs YYYY-MM-DD") from exc
     columns = _mapping(data.get("columns", {}), f"{location}.columns")
     _keys(columns, "required drop expected numeric negative_forbidden non_null duplicate_keys "
-          "allow_blank allow_blank_when_inactive allow_duplicate_headers aliases numeric_if_present",
+          "allow_blank allow_blank_when_inactive allow_duplicate_headers aliases numeric_if_present "
+          "numeric_input allow_dash_zero",
           f"{location}.columns")
     for key in ("required", "drop", "expected", "numeric", "negative_forbidden",
                 "non_null", "duplicate_keys", "allow_blank"):
@@ -150,6 +151,8 @@ def _validate_structure(data: dict, location: str) -> None:
             _strings(columns[key], f"{location}.columns.{key}")
     if "allow_duplicate_headers" in columns and type(columns["allow_duplicate_headers"]) is not bool:
         raise ConfigError(f"{location}.columns.allow_duplicate_headers must be boolean")
+    if "allow_dash_zero" in columns and type(columns["allow_dash_zero"]) is not bool:
+        raise ConfigError(f"{location}.columns.allow_dash_zero must be boolean")
     encodings = _mapping(data.get("hours_encoding", {}), f"{location}.hours_encoding")
     inactive = _mapping(columns.get("allow_blank_when_inactive", {}), f"{location}.columns.allow_blank_when_inactive")
     if "time_to_hours" in data:
@@ -393,6 +396,12 @@ def _validate_structure(data: dict, location: str) -> None:
     if data.get("source_schema_status", "provisional") not in ("provisional", "confirmed"):
         raise ConfigError(f"{location}.source_schema_status must be provisional or confirmed")
     processor = data.get("processor", "tabular")
+    if "allow_dash_zero" in columns and processor != "tabular":
+        raise ConfigError(f"{location}.columns.allow_dash_zero requires the tabular processor")
+    if "numeric_input" in columns and (
+        columns["numeric_input"] != "decimal" or processor != "tabular" or output.get("format") != "csv"
+    ):
+        raise ConfigError(f"{location}.columns.numeric_input supports decimal for tabular CSV output")
     if processor == "reno":
         _keys(data, "id description processor metadata defaults timecard table output "
               "source_schema_status external_refresh detection source_sheet automation", location)

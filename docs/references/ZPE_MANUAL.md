@@ -3,6 +3,7 @@
 Reviewed 2026-12-21. The weekly manual calls all three files **ZPE**.
 [Revenue](../processes/zpe_revenue.md) and [Orders](../processes/zpe_orders.md)
 have local preparation workflows.
+[Backlog](../exec-plans/active/EP-0029-zpe-backlog.md) is proposed.
 The Monday or Tuesday cadence does not define a reporting period.
 
 ## Source and locators

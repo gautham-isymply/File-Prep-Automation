@@ -1,6 +1,6 @@
 # Execution plans and technical debt
 
-**Reviewed:** 2026-12-17. Engineering completion and business acceptance are
+**Reviewed:** 2026-12-21. Engineering completion and business acceptance are
 separate. Keep a plan active while its required acceptance evidence is missing.
 
 ## Active
@@ -10,11 +10,12 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 | [EP-0027 — ZPE Revenue](active/EP-0027-zpe-revenue.md) | Monthly CSV prepared and independently verified for December 2026 | Compare to an approved CSV and confirm fiscal period and duplicate keys (TD-034) |
 | [EP-0031 — Revenue PR integration](active/EP-0031-zpe-revenue.md) | December CSV reproduced after resolving the parallel implementations | Receiving acceptance tracked in EP-0027 (TD-034) |
 | [EP-0030 — ANA open-orders load](active/EP-0030-ana-load.md) | Engineering/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
-| [EP-0028 — ZPE Orders](active/EP-0028-zpe-orders.md) | YTD preparation with audited SO Type normalization | Confirm item key mapping and receiving schema (TD-035) |
+| [EP-0028 — ZPE Orders](active/EP-0028-zpe-orders.md) | YTD preparation includes audited SO Type spelling correction. | Confirm blank item mapping and receiving schema (TD-035) |
+| [EP-0029 — ZPE Backlog](active/EP-0029-zpe-backlog.md) | Proposed regular file, snapshot checks and month-end template | Confirm measures, periods, export and template (TD-036) |
 | [EP-0026 — CBG invoice](active/EP-0026-cbg-invoice.md) | Paired workbook and manual reconciliation | Matching external query results |
 | [EP-0022 — Farmingdale open-orders load](active/EP-0022-farmingdale-load.md) | Synthetic/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
 | [EP-0021 — Reno worksheet picker](active/EP-0021-reno-sheet-picker.md) | Explorer week 50 and cancel checks passed | Resolve the week 48 hours-review behavior (TD-032) |
-| [EP-0014 — filename detection and terminal questions](active/EP-0014-interactive-file-drop.md) | Engineering/current EXE/standalone, console and local Explorer drop pass | Receiving-desktop acceptance; real Dayforce and readable SGP layout evidence |
+| [EP-0014 — filename detection and terminal questions](active/EP-0014-interactive-file-drop.md) | Engineering/current EXE/standalone, console and local Explorer drop pass | Receiving-desktop acceptance and real Dayforce exports |
 | [EP-0011 — monthly FAGL preparation](active/EP-0011-fagl-workbook-preparation.md) | M1–M4 implemented and locally compared; M5 open | Approved sanitized fixture and receiving-schema/operational acceptance (TD-024) |
 | [EP-0001 — source/destination certification](active/EP-0001-source-contract-certification.md) | Cross-profile certification open; JZ/FAGL local comparisons available | Approved sanitized sources/expected outputs and signoff for all twelve profiles |
 | [EP-0007 — original ten-workflow corrections](active/EP-0007-manual-parsing-corrections.md) | Engineering safeguards implemented; later JZ/CBG evidence recorded | Remaining source contracts, locale/filter decisions and operational acceptance |
@@ -23,8 +24,17 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 
 ## Completed engineering plans
 
+- [EP-0032 — readable terminal results](completed/EP-0032-terminal-results.md)
+  covers Rich output, plain redirection, legacy Windows encoding and standalone smoke.
+
 - [EP-0025 — post-prep checks](completed/EP-0025-post-prep-checks.md) covers
   console values, matching companion reports and standalone checks.
+
+- [EP-0024 — SGP desktop drop](completed/EP-0024-sgp-drop.md): native XLS intake,
+  placeholder rejection, and matching Explorer and standalone results with weekly reconciliation.
+
+- [EP-0023 — Taiwan desktop drop](completed/EP-0023-taiwan-drop.md): exact decimal
+  values, on-screen source span, and matching Explorer and standalone sample results.
 
 - [EP-0020 — drop results folders](completed/EP-0020-drop-results-folders.md):
   profile/run-date/period folders, long Windows path coverage and copied-EXE rerun.

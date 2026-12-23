@@ -317,8 +317,8 @@ and optional YAML fields together; existing explicit CLI workflows remain usable
 
 ## Next step
 
-Use the built EXE for receiving-desktop operational acceptance. Add Dayforce raw
-exports and a separate SGP XLSX for further real-layout naming evidence. Engineering
-and local Explorer routing are ready to try; keep this plan active until M6 is evidenced.
+Use the built EXE for receiving-desktop operational acceptance and add Dayforce
+raw exports. The local SGP XLS layout and Explorer route were verified under
+[EP-0024](../completed/EP-0024-sgp-drop.md). Keep this plan active until M6 is evidenced.
 
 2026-12-10 follow-on: [EP-0016](../completed/EP-0016-prompt-free-drops.md) supersedes default questions with explicit automatic policy and fail-fast errors. Its updated/ release and readiness audit are current; the 2026-12-09 console/Explorer evidence above remains historical.

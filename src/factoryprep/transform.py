@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from difflib import get_close_matches
+from functools import partial
 from typing import Any
 
 from openpyxl.utils.datetime import from_excel
@@ -64,17 +66,17 @@ def parse_date(value: Any, mode: str = "auto") -> date:
 
 
 def parse_decimal(value: Any) -> Decimal:
-    """Read an explicit decimal value without converting through float."""
+    """Read an explicit decimal value and retain its precision for CSV output."""
     raw = str(value).strip()
     if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", raw):
-        raise ValueError(f"expected a decimal number, got {value!r}")
+        raise ValueError(f"expected decimal hours, got {value!r}")
     try:
         return Decimal(raw)
     except InvalidOperation as exc:
-        raise ValueError(f"invalid decimal number: {value!r}") from exc
+        raise ValueError(f"invalid decimal hours: {value!r}") from exc
 
 
-def parse_number(value: Any, decimal_separator: str = ".") -> float:
+def parse_number(value: Any, decimal_separator: str = ".", *, allow_dash_zero: bool = True) -> float:
     if isinstance(value, bool):
         raise TypeError("boolean is not a numeric hour")
     if isinstance(value, (int, float, Decimal)):
@@ -86,6 +88,8 @@ def parse_number(value: Any, decimal_separator: str = ".") -> float:
         raise ValueError("blank number")
     raw = str(value).strip()
     if raw in {"-", "—"}:
+        if not allow_dash_zero:
+            raise ValueError(f"dash placeholder {raw!r} is not a numeric hour")
         return 0.0
     if raw.endswith("%"):
         raise ValueError("unexpected percentage")
@@ -112,6 +116,12 @@ def parse_number(value: Any, decimal_separator: str = ".") -> float:
         return result
     except InvalidOperation as exc:
         raise ValueError(f"not a numeric value: {value!r}") from exc
+
+
+def numeric_parser(columns: dict[str, Any]) -> Callable[[Any], float | Decimal]:
+    if columns.get("numeric_input") == "decimal":
+        return parse_decimal
+    return partial(parse_number, allow_dash_zero=columns.get("allow_dash_zero", True))
 
 
 def excel_hours(cell: CellValue, report: RunReport, row: int, column: str,

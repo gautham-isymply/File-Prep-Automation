@@ -1,12 +1,15 @@
 """Evidence-based automatic policies retain source detail and fail on unsafe variants."""
 import hashlib
+import json
 from datetime import date
 
 import pytest
 import yaml
 from openpyxl import load_workbook
+from typer.testing import CliRunner
 
 from factoryprep.automatic import resolve_automatic
+from factoryprep.cli import app
 from factoryprep.config import ConfigError, load_profile
 from factoryprep.engine import run
 from factoryprep.fagl_drop import resolve_fagl_period
@@ -72,6 +75,32 @@ def test_all_zero_multiple_windows_are_still_ambiguous(workbook_factory):
         resolve_automatic(source)
 
 
+@pytest.mark.parametrize("placeholder", ["-", "—"])
+def test_sgp_drop_blocks_dash_in_overtime_with_or_without_explicit_week(
+    workbook_factory, tmp_path, placeholder,
+):
+    headers = ["DATE", "NORM", "OT", "DAYFORCEUC1"]
+    bad = workbook_factory("sgp-bad", headers, [[20261128, 8, placeholder, "1000"]])
+    later = workbook_factory("sgp-later", headers, [[20261128, 8, 0, "1000"]])
+    source_bytes = bad.read_bytes()
+    args = ["drop", str(bad), str(later)]
+    runner = CliRunner()
+    automatic = runner.invoke(app, args)
+    assert automatic.exit_code == 2, automatic.output
+    assert "invalid OT at source row 2: dash placeholder" in automatic.output
+    assert "later files/jobs not processed" in automatic.output
+    assert not (tmp_path / "factoryprep").exists()
+
+    explicit = runner.invoke(app, [*args, "--week-ending", "2026-11-28", "--allow-warnings"])
+    assert explicit.exit_code == 2 and "later files/jobs not processed" in explicit.output
+    report, = tmp_path.glob("factoryprep/sgp/*/*_quality.json")
+    records = json.loads(report.read_text())
+    assert records["status"] == "FAILED"
+    assert any(item["code"] == "FORMAT_MISMATCH" and item["column"] == "OT" for item in records["issues"])
+    assert not list(report.parent.glob("*.xlsx"))
+    assert bad.read_bytes() == source_bytes
+
+
 def footer(rows, **changes):
     rule = {"column": "Control", "numeric_only": True, "blank_columns": ["Hours"], **changes}
     raw = RawSheet("synthetic", [[CellValue(value) for value in row] for row in rows])
@@ -132,6 +161,7 @@ def test_fagl_month_binding_is_exact_and_cannot_conflict(tmp_path):
 
 @pytest.mark.parametrize("profile,path,value", [
     ("sgp", ("automation", "period", "active_hours"), ["DATE"]),
+    ("sgp", ("columns", "allow_dash_zero"), "false"),
     ("gbr", ("columns", "allow_blank_when_inactive"), {"DATEOUT": ["MISSING"]}),
     ("cbg_core", ("table", "end_before", "check_sum"), "false"),
     ("jz", ("weekly_source", "source_schema_status"), "maybe"),

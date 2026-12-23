@@ -1,7 +1,16 @@
 # Completed execution plans
 
+- [EP-0032 — readable terminal results](EP-0032-terminal-results.md) completed 2026-12-23.
+  Shared Rich summaries and audit paths verified in the CLI and standalone EXE.
+
 - [EP-0025 — post-prep checks](EP-0025-post-prep-checks.md) completed 2026-12-16.
   Source comparisons and companion totals verified in the CLI and EXE.
+
+- [EP-0024 — SGP desktop drop](EP-0024-sgp-drop.md): completed 2026-12-16.
+  The real XLS drop verified all 348 rows and weekly reconciliation on the rebuilt EXE.
+
+- [EP-0023 — Taiwan desktop drop](EP-0023-taiwan-drop.md): completed 2026-12-16.
+  Exact decimals and the rolling date span were verified with a local Explorer drop.
 
 - [EP-0020 — drop results folders](EP-0020-drop-results-folders.md): completed
   2026-12-14. Weekly, rolling and monthly folders verified with ten actual inputs

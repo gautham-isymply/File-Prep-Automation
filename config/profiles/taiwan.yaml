@@ -18,6 +18,7 @@ columns:
     Paid_Hours: [Paid Hours]
     Overtime_Hours: [Overtime Hours, OT Hours]
   numeric: [Earn_Hours, Paid_Hours, Overtime_Hours]
+  numeric_input: decimal
   negative_forbidden: [Earn_Hours, Paid_Hours, Overtime_Hours]
 dates:
   - {column: Date, input: MDY, excel_format: m/d/yyyy}

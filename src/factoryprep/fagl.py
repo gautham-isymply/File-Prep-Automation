@@ -169,4 +169,5 @@ def run_fagl(manifest: Path, year_month: str, output: Path,
             result.add("WARNING", "PREVIOUS_OUTPUT_REMAINS",
                        "Existing output was not replaced; do not treat it as this run's result")
         write_json(report_path, result.as_dict())
+        result.report_path = report_path
     return result

@@ -4,7 +4,8 @@ from __future__ import annotations
 from collections import defaultdict
 from decimal import Decimal
 
-from .models import RunReport
+from .models import Issue, RunReport
+from .pipelines.reno import CONFIRMED_HOURS, HOLIDAY_HOURS, MISSING_DATES
 from .reconcile import GROUPS, combine_components
 
 # Paid first, then the additive OT terms. The profile owns the actual filters.
@@ -24,6 +25,52 @@ SCOPE = {
 }
 DUPLICATES = ("External duplicate check: expect 0 groups with count > 1 by date, segment, "
               "plant, profit center and record source (not checked here).")
+
+
+def report_issues(report: RunReport, concise: bool) -> tuple[list[Issue], list[str]]:
+    issues = [issue for severity in ("ERROR", "WARNING", "INFO")
+              for issue in report.issues if issue.severity == severity]
+    if concise:
+        issues = [issue for issue in issues if issue.severity != "INFO" or issue.code in {
+            "APPROVED_CORRECTION", "WARNINGS_ALLOWED", "EXTERNAL_REFRESH_ATTESTED"}]
+    limit = 8 if concise else 30
+    displayed = issues[:limit] + [issue for issue in issues[limit:]
+                                  if issue.code in {HOLIDAY_HOURS, CONFIRMED_HOURS, MISSING_DATES}]
+    notes = []
+    if len(issues) > len(displayed):
+        notes.append(f"... {len(issues) - len(displayed)} further issues in JSON report")
+    if concise:
+        count = sum(issue.severity == "INFO" for issue in report.issues)
+        if count:
+            notes.append(f"Audit: {count} informational event(s) recorded in JSON report")
+    return displayed, notes
+
+
+def issue_detail(issue: Issue) -> str:
+    coordinates = [f"row {issue.row}"] if issue.row is not None else []
+    if issue.column:
+        coordinates.append(issue.column)
+    location = f" ({', '.join(coordinates)})" if coordinates else ""
+    return f"{issue.code}{location}: {issue.message}"
+
+
+def format_report(report: RunReport, *, concise: bool = False) -> str:
+    lines = [f"[{report.status}] {report.profile} | source: {report.input_path}",
+             (f"Sheet: {report.source_sheet or '?'} | rows: {report.rows_in} -> {report.rows_out}"
+              f" | errors: {report.errors} | warnings: {report.warnings}")]
+    if report.output_path:
+        lines.append(f"Output: {report.output_path}")
+    if report.report_path:
+        lines.append(f"Quality report: {report.report_path}")
+    issues, notes = report_issues(report, concise)
+    if issues or notes:
+        lines.extend(["", "Issues"])
+        lines.extend(f"  {issue.severity}: {issue_detail(issue)}" for issue in issues)
+        lines.extend(f"  {note}" for note in notes)
+    comparisons = comparison_lines(report)
+    if comparisons:
+        lines.extend(["", *comparisons])
+    return "\n".join(lines)
 
 
 def _hours(paid, ot) -> str:

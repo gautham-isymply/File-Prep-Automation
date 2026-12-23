@@ -357,7 +357,6 @@ def smoke(executable: Path) -> None:
                              "B", "D2", "CON", "5/13/226", "ON TRACK", "12/03/26"])
         assert "DATE_TYPO_CORRECTED" in command(str(farm_typo), expected=2, input_text="")
         assert "PREPARED" in command(str(farm_typo), "--allow-warnings", input_text="")
-
         # ANA: bare EXE drop, Profit Center removal, Notes exact placeholder cleanup, blank optional dates, and 2xx typo gate.
         ana_headers = [
             "ID", "Sales Document", "Description", "Created On", "Goods Issue Date",
@@ -397,13 +396,13 @@ def smoke(executable: Path) -> None:
                              "5/13/226", " ...", "3/20/26", "5/7/226", "D2", "CON"])
         assert "DATE_TYPO_CORRECTED" in command(str(ana_typo), expected=2, input_text="")
         assert "PREPARED" in command(str(ana_typo), "--allow-warnings", input_text="")
-        print("PASS standalone EXE: help, 15 embedded profiles, prepare, validate, repeated "
+        print(f"PASS standalone EXE: help, {len(profiles)} embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
               "interactive retry/cancel/EOF/skip, noninteractive no-hang, filename detection, "
               "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit, "
               "CCB embedded corrections, ignored adjacent config, explicit config opt-in, JZ weekly matrix, "
-              "FAGL command/automatic drops, Farmingdale/ANA positional CSV/typo gates, "
-              "ZPE Orders spelling, native XLS and fail-fast ordering")
+              "FAGL command/automatic drops, Farmingdale positional CSV/typo gate, "
+              "ZPE Orders spelling, ZPE Revenue monthly CSV, native XLS and fail-fast ordering")
 
 
 if __name__ == "__main__":

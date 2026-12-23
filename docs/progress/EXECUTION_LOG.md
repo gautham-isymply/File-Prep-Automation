@@ -1153,3 +1153,204 @@ December CSV byte for byte. The source workbook hash matched before and after.
 Pytest passed 1,132 tests with 18 skipped. The focused Revenue, Orders and
 ANA suite passed 46 tests after extending the formula-cache precision case.
 The documentation and Ruff checks passed.
+
+### 2026-12-16 — Taiwan decimal validation and Explorer drop
+
+- Taiwan now requires explicit decimal hour values and preserves their precision
+  in the CSV. A dash, clock text, or nonfinite value fails with the source row
+  and column. The automatic drop displays the same source span used in the folder.
+- `uv run pytest -q --basetemp build/tw-full` returned **1,033 passed, 15 skipped**.
+  The opt-in Taiwan local sample comparison returned **1 passed**. `uv run python
+  scripts/check_docs.py` and `uv run ruff check src tests` passed. The PyInstaller
+  build and `scripts/smoke_exe.py` passed for the standalone EXE.
+- The local sample was run using `scripts/test_actual_exe.py`, then dragged onto
+  a copy of the same EXE in File Explorer. Explorer showed the successful drop,
+  paths, and Enter-to-close prompt. Both runs saved seven rows over December 1–8
+  with zero errors or warnings. All 28 fields and the source SHA-256 matched.
+  Totals were 814.4678333333333 earned, 1,048 paid and 97 overtime hours. See
+  `data/reports/taiwan-final/saved-output-check.json`.
+- Installed the 21,117,181-byte EXE at `dist/singlefile/factoryprep.exe`, SHA-256
+  `06bd717a9646d77dc5e91fe9667f7d75aeec8e20fb760d6c6a00c0791bf8790e`.
+  The previous EXE is backed up under `build/tw-release`. Receiving CSV acceptance
+  remains under TD-008.
+
+### 2026-12-16 — SGP hour validation and Explorer drop
+
+- SGP rejects dash placeholders in NORM/OT during automatic period inference,
+  preparation and numeric corrections. True blanks remain blank. The two optional
+  scheduled-time columns are recognized by normalized header names.
+- `uv run pytest -q --basetemp build/sg-full` returned **1,036 passed, 15 skipped**.
+  Both opt-in SGP sample checks passed, and the Taiwan sample recheck passed.
+  Documentation, Ruff, PyInstaller and all-profile standalone smoke passed. The
+  rebuilt EXE rejected a dash in OT at the exact source row and stopped before
+  the next file.
+- The standalone and Explorer drops of the local XLS inferred week ending
+  November 28 and wrote 348 rows with zero errors or warnings. Explorer kept the
+  result visible at Enter-to-close. All 6,631 saved values, types and formats
+  matched between runs. The source comparison found one `LATE` serialization
+  difference under 6e-17, matching the previous workbook. Both NORM and OT
+  values matched exactly, and the 209 selected rows yielded 1,272 paid and 355
+  OT hours. All source copies kept the original SHA-256. Evidence is in
+  `data/reports/sgp-final/saved-output-check.json`.
+- Installed the 21,116,304-byte standalone EXE at `dist/singlefile/factoryprep.exe`,
+  SHA-256 `7cfc051b6da381026f9818e1f7361292c8a169868de3f7a03464b862789dcc1f`.
+  The previous EXE is retained under `build/sg-release`. Receiving acceptance
+  remains open under TD-001/015/027.
+
+## 2026-12-21 ZPE preparation plans
+
+- Reviewed the supplied DOCX and its 28 images. Recorded [source values and
+  result examples](../references/ZPE_MANUAL.md), three proposed plans
+  [EP-0027](../exec-plans/active/EP-0027-zpe-revenue.md),
+  [EP-0028](../exec-plans/active/EP-0028-zpe-orders.md) and
+  [EP-0029](../exec-plans/active/EP-0029-zpe-backlog.md), and TD-034–036.
+  The manual hash was unchanged. No runtime or profile changes for ZPE.
+- Checked the plan sections, example arithmetic, screenshot tuple count and
+  month-end field count. Real input and receiving evidence remain open.
+- The sandbox denied the first uv interpreter cache write. With normal
+  cache access, `uv run pytest -q` passed 1,060 with 14 skipped.
+  `uv run python scripts/check_docs.py` passed for 100 Markdown files and
+  12 profiles. `uv run ruff check src tests` passed.
+
+## 2026-12-21 ZPE Orders source and implementation
+
+- Added the mirrored `zpe_orders` profile and tested the Orders processor,
+  detection and prepare and validate commands. See the
+  [runbook](../processes/zpe_orders.md) and [EP-0028](../exec-plans/active/EP-0028-zpe-orders.md).
+- Strict preparation of the supplied December 16 YTD workbook exited 2 on
+  4,919 case mismatches, with the JSON report written and candidate absent.
+  All 5,098 item identifiers were blank. December contained 266 rows with
+  gross USD 4620127.22825298822890684. The YTD gross USD was
+  171642135.02727951150151969. Both totals matched the check tab to cents.
+- An isolated test-only config accepted the observed spelling and produced a
+  YTD workbook for verification. Independent comparison matched 209,059
+  header and detail values and 15,294 exact numeric cells. Original SHA-256
+  `322ef98b9277e6d23ef6faaefbb57bf5ca93a170df525972577fa83e59755128`
+  matched afterward. TD-035 remains open. No executable was rebuilt.
+- `uv run pytest -q` passed with 1,071 passed and 15 skipped.
+  `uv run python scripts/check_docs.py` passed for 101 Markdown files and 13
+  profiles. `uv run ruff check src tests` passed.
+
+## 2026-12-21 ZPE Orders exact value confirmation
+
+- The user confirmed `External Revenue` as the correct exact Orders value.
+  Both profile copies already enforce it. The received file still needs
+  correction before publication. Updated the runbook, EP-0028 and TD-035.
+
+## 2026-12-21 ZPE Orders authorized correction and rerun
+
+- Corrected 4,919 `External revenue` values to `External Revenue` in AF
+  on a staging copy at the user's request. Strict `validate` and `prepare`
+  both exited 0 with no errors or warnings. The local results folder
+  contains the prepared workbook, both quality reports and a cell-level
+  correction audit.
+- Compared all 209,059 projected values with the original and verified all
+  15,294 stored measure decimals. The original hash and source controls
+  matched. The prepared file SHA-256 is
+  `2aa6682a471827ace64bcfb1ba09b73fb83f29bba1ad6e6e3ffdb5679677fe6e`.
+  Duplicate validation remains incomplete because all item IDs are blank.
+
+## 2026-12-22 ZPE Orders EXE spelling fix
+
+- Added an exact SO Type alias to the mirrored Orders profiles. Preparation
+  writes `External Revenue` for source `External revenue` and audits each
+  affected row in JSON. Other unknown spellings still fail.
+- Rebuilt the bundle with PyInstaller and tested a bare-path drop of the
+  original December 16 export. It prepared all 5,098 details with zero errors
+  or warnings and 4,919 audited replacements. Independent verification matched
+  209,059 projected cells, all 15,294 stored measure decimals, the source hash
+  and control totals. Evidence is in `data/reports/zpe-orders-exe/`.
+- Replaced `dist/singlefile/factoryprep.exe` with the verified 21,150,649-byte
+  build, SHA-256 `987656ee1cb618f747253a1ca8d38a3c88980196f6ac05bf48c1409679a8d771`.
+  TD-035 still tracks blank item keys and destination acceptance.
+- `uv run pytest -q` passed with 1,074 passed and 15 skipped.
+  `uv run python scripts/check_docs.py` and `uv run ruff check src tests`
+  passed. The standalone EXE smoke passed across all thirteen profiles.
+
+## 2026-12-22 ZPE Revenue December CSV
+
+- Inspected the received YTD export and confirmed one A–AJ detail layout,
+  native billing dates and all 108 deferred marker pairs in A and C.
+  The operator approved Excel ROUND to five fractional digits for Gross and Net.
+- Added mirrored `zpe_revenue` profiles, monthly preparation and saved-file
+  verification. The quality report records excluded rows, marker edits,
+  source and CSV scopes, and amount rounding differences.
+- Validated and prepared `202612` with zero errors or warnings. The CSV has
+  363 rows, including 83 zero-gross rows. Nine Sales Document values changed,
+  and 127 Gross and 127 Net amounts required rounding. The saved gross
+  and net totals are each `9003842.44693`. Quantity is 5,019.
+- Independently compared 36 headers, 13,068 saved detail fields and grouped
+  totals with the source. The original hash matched. Local evidence is in
+  `data/reports/zpe-revenue/`. The approved receiving layout, historical F/G
+  representation and fiscal/duplicate comparisons remain open under TD-034.
+- Using the repository cache and existing environment, `uv run --offline
+  --no-sync pytest -q` passed 1,092 with 15 skipped. The documentation and
+  Ruff commands passed with the same uv options.
+
+## 2026-12-23 ZPE Revenue standalone EXE
+
+- Ran `scripts/build_exe.ps1 -OutputDirectory .tmp/zpe-revenue-release-20261223`
+  with the repository uv cache. PyInstaller 6.22.3 built the binary, and the
+  copied-EXE smoke passed across fourteen embedded profiles. The smoke now
+  checks Revenue detection, validation and five-decimal monthly CSV output.
+- Ran the rebuilt EXE on the received December workbook. Detection selected
+  `zpe_revenue`. Missing month exited 2. Validation and preparation with
+  `--month 202612` reported zero errors and warnings. The 363-row CSV and
+  grouped controls matched the prior verified run, and the source hash matched.
+  The CSV SHA-256 is
+  `d2a15c5e0a3513e44853e8744f6c490880dae05181e2cfb67bdf93b5f8f6f242`.
+  Evidence is in `data/reports/zpe-revenue/exe-20261223/`.
+- Installed the tested 21,166,191-byte EXE as `dist/singlefile/factoryprep.exe`.
+  Its SHA-256 is `610adb749d65543e1a273e23a91fb066b7f90b87f25cf35be2baf3476ea03018`.
+  Archived the previous on-disk binary as
+  `dist/pre-zpe-revenue-c25b9b61/factoryprep.exe` and verified the hashes of
+  five files beside the installed binary.
+- Pytest passed with 1,092 passed and 15 skipped. The documentation and Ruff
+  checks passed.
+
+## 2026-12-23 — readable terminal results (EP-0032)
+
+- Extended Rich summaries across prepare, validate, batch, drop and FAGL.
+  Results show the saved quality report path, severity-ordered issues and
+  separate source comparisons. Redirected logs use plain text.
+- `uv run pytest -q` reported 1,095 passed and 15 skipped.
+  `uv run python scripts/check_docs.py` and `uv run ruff check src tests` passed.
+- Built `dist/terminal-results/factoryprep.exe` with PyInstaller 6.22.3 and
+  passed the copied-EXE smoke across fourteen embedded profiles. Forced Rich
+  output on a legacy Windows stream used the ASCII spinner, showed the
+  synthetic issue at row 2 in NORM and saved the quality report with exit 2.
+
+## 2026-12-23 Standalone EXE rebuild after Revenue merge
+
+GitHub merged Revenue PR #16 into main at 83df951. The build used that
+revision together with the resolved local changes.
+
+- Ran `scripts/build_exe.ps1 -OutputDirectory dist/revenue-merged-83df951` from
+  merge 83df951 with the resolved local edits. The copied-EXE smoke passed
+  with fifteen embedded profiles.
+- The staged EXE detected the December YTD workbook and passed `validate` and
+  `prepare` with `--month 202612`. Validation wrote only the quality report.
+  Preparation produced 363 rows with 36 columns, including 83 zero-gross rows.
+  Both runs had zero errors and warnings. The CSV matched the verified
+  baseline byte for byte and the workbook hash matched before and after.
+  Logs, quality reports and verification are in
+  `data/reports/zpe-revenue/exe-merged-83df951/`.
+- Installed the verified binary at `dist/singlefile/factoryprep.exe`.
+  SHA-256 `04285dab9dcb4a5d64973a6715e95dde22da652d5ca62ac5ddaf4012cce122d8`.
+  The earlier binary is backed up as
+  `build/factoryprep-before-revenue-merged-83df951.exe`.
+- `uv run pytest -q` passed 1,145 tests with 18 skipped.
+  `uv run python scripts/check_docs.py` and `uv run ruff check src tests` passed.
+
+## 2026-12-23 December Orders check on rebuilt EXE
+
+- Ran `detect`, `validate -p zpe_orders` and `prepare -p auto` using
+  `dist/singlefile/factoryprep.exe` and comparison month 202612.
+  Validation and preparation each reported zero errors and warnings.
+- Compared the output with the verified Orders workbook. All 5,098 YTD
+  rows, 41 headers, 209,059 cell values, types and formats, and 15,294
+  stored measure values matched. Only the creation and modification
+  timestamps differed within the XLSX package.
+- The December comparison contained 266 rows, quantity 4,616 and gross
+  value 4620127.22825298822890684. The controls and source hash matched.
+  Evidence is in `data/reports/zpe-orders-exe/exe-merged-83df951/`.

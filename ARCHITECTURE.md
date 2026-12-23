@@ -18,7 +18,7 @@ engine.run() -> Context -> processor dispatch
         |-- reno:    pipelines/reno.py (1 profile)
         |-- jz:      pipelines/jz.py (staging, approved cells, 2026 weekly matrix)
         |-- zpe_orders: pipelines/zpe_orders.py (positional XLSX and source controls)
-        `-- zpe_revenue: pipelines/zpe_revenue.py (monthly filter, pre-load checks, 5dp CSV)
+        `-- zpe_revenue: pipelines/zpe_revenue.py (monthly CSV and source controls)
         |  transform.py: parse dates, numeric/hours, label normalization
         v
 Prepared rows + issues + diagnostic reconciliation totals
@@ -63,18 +63,18 @@ Intentional custom configuration requires explicit CLI options. See
 | `automatic.py` | Resolve prompt-free companion jobs, sheets/periods, correction assets and evidence under explicit policy | config, detect, io, interactive validators/types, models, pipelines read helpers, safety, transform |
 | `fagl_drop.py` | Resolve configured monthly sibling sources/period, create manifest and invoke existing consolidation | config, drop_paths, fagl, safety, terminal |
 | `interactive.py` | Resolve prepare/drop workflow/sheet/period/corrections/evidence with validated terminal questions; no transformations | config, detect, safety, terminal |
-| `terminal.py` | Literal-safe Rich panels, choices, messages and preparation status | Rich, stdlib |
+| `terminal.py` | Literal-safe Rich run summaries, issues, comparisons, prompts and live preparation status | models, post_prep, Rich, stdlib |
 | `pipelines/tabular.py` | Header selection, row cleanup, validation, source metrics | models, transform |
 | `pipelines/reno.py` | Unique contiguous header/calendar selection and actual-cell daily aggregation across sheets of one workbook | models, transform |
 | `pipelines/jz.py` | Five-category transformation, guarded 2026 weekly/approved-cell extraction | models, transform, tabular |
 | `pipelines/fagl.py` | Guarded inventory summary exclusion, seven-field projection and source controls | models, stdlib |
 | `pipelines/zpe_orders.py` | Exact Orders layout and values, positional projection, duplicate evidence and source totals | io, models, transform, stdlib |
-| `pipelines/zpe_revenue.py` | Monthly Revenue A–AJ filtering, pre-load NULL/vocabulary checks, Deferred Revenue & Segment transforms, 5dp CSV check | models, transform, stdlib |
+| `pipelines/zpe_revenue.py` | Exact Revenue layout and values, billing-month selection, five-decimal CSV and source totals | models, transform, stdlib |
 | `engine.py` | Orchestration, quality gate, report, output lifecycle | config, detect, io, models, pipelines |
 | `validation.py` | Project existing report metrics, scope, filters and issues into optional supporting-sheet data; no new calculations | models, stdlib |
 | `fagl.py` | Three-source orchestration, full optional reference comparison and workbook publication | config, io, models, pipelines.fagl |
 | `reconcile.py` | Combine successful matching-week CBG/US source reports in memory or from JSON, validate component evidence | config, safety, stdlib |
-| `post_prep.py` | Format source comparisons and group current-run companion reports for the console | models, reconcile, stdlib |
+| `post_prep.py` | Format plain run results, select display issues and group current-run source comparisons | models, reconcile, Reno issue codes, stdlib |
 | `cli.py` | Typer commands, CLI exit codes and sequential batch | config, detect, engine, fagl, drop, reconcile |
 | `launcher.py`, `drop.py` | Console/EXE dispatch, Explorer closing pause, automatic fail-fast drops; guided mode only by explicit opt-in | cli (launcher only), automatic, drop_paths, fagl_drop, interactive, engine |
 | `reno_picker.py`, `reno_sheet.py` | Desktop Reno worksheet choice, sparse cached-cell reading, and projection through the existing Reno hours processor | config, io, detect, interactive, pipelines.reno, models, safety |
