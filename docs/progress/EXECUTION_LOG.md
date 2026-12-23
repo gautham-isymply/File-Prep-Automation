@@ -1110,3 +1110,46 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   Documentation and Ruff checks passed. A fresh standalone Windows build
   prepared both synthetic inputs in one drop with zero errors and warnings.
   The saved values, quality reports and source bytes matched expectations.
+
+## 2026-12-22 ZPE Revenue profile and pipeline addition
+
+- Added the `zpe_revenue` profile (`config/profiles/zpe_revenue.yaml` and identical
+  `src/factoryprep/profiles/zpe_revenue.yaml`), strict YAML validation in
+  `src/factoryprep/config.py`, `src/factoryprep/pipelines/zpe_revenue.py`, and
+  detection/engine/post-prep/CLI/smoke wiring. Extracted shared `parse_unambiguous_date`
+  and `exact_decimal_sum` helpers into `src/factoryprep/transform.py`.
+- Added 17 regression tests in [tests/test_zpe_revenue.py](../../tests/test_zpe_revenue.py)
+  and updated `test_inventory()` in [tests/test_profiles.py](../../tests/test_profiles.py)
+  plus `scripts/smoke_exe.py` for 15 profiles.
+- Verified locally against uploaded `ZPE_Revenue_AI_Ready.xlsx` (`--month 202609`):
+  detected `zpe_revenue`, filtered `DPC DSR Revenue YTD` from 1,262 to 472 rows,
+  applied 9 Deferred Revenue `Sales Document` rewrites (`2026.09`), populated
+  472 `Segment` values with `'ZPE'`, wrote `YYYYMMDD` dates and 5-decimal revenue
+  CSV strings matching `TCD Revenue check` September Net Revenue totals, with
+  `saved_file == "matched"`, zero errors, and zero warnings.
+- `uv run --offline pytest -q`: **1130 passed, 18 skipped in 107.33s**, exit 0.
+- `uv run --offline python scripts/check_docs.py`: **PASS**, 101 Markdown files, 15 profiles, exit 0.
+- `uv run --offline ruff check src tests scripts/smoke_exe.py`: **All checks passed!**, exit 0.
+- Documented [ZPE Revenue runbook](../processes/zpe_revenue.md),
+  [EP-0031](../exec-plans/active/EP-0031-zpe-revenue.md), and
+  [TD-036](../exec-plans/tech-debt-tracker.md) for downstream PBI CSV acceptance
+  and sanitized golden fixture coverage.
+
+## 2026-12-23 Revenue PR #16 integration
+
+Require an explicit billing month and keep the source-row exclusions in
+the report. Use the received XLSX's saved formula values, validate the
+Billing Document and Sales Document markers together, and retain the
+zero-gross scope and staged CSV controls. Keep the PR's hidden-column audit
+and reject hidden ranges beyond AJ.
+
+PR #16 reported 472 September 2026 rows against a formula-free
+AI-ready export. That sample was unavailable for the merge recheck. On the
+received YTD workbook, the original PR rejected formula cells before selecting
+December and reported 158 errors. Both the scoped PR revision and integrated local checkout prepared 363
+rows with zero errors or warnings and matched the independently verified
+December CSV byte for byte. The source workbook hash matched before and after.
+
+Pytest passed 1,132 tests with 18 skipped. The focused Revenue, Orders and
+ANA suite passed 46 tests after extending the formula-cache precision case.
+The documentation and Ruff checks passed.

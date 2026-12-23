@@ -164,3 +164,17 @@ may be available even when the exact-value gate fails. `duplicate_keys`
 records complete groups and incomplete rows. `external_checks` remains
 pending, and `saved_file` records whether the temporary workbook matched
 the local projection before publication.
+
+### ZPE Revenue controls
+
+The [Revenue runbook](../processes/zpe_revenue.md) defines the 36-column CSV.
+`billing_month` records the requested calendar month, while `fiscper` records
+an optional operator-supplied fiscal period. `excluded_rows` contains each
+out-of-month source row and billing date. `deferred_rewrites` and
+`rounding.changes` record source coordinates and before/after values.
+`source_totals` and `csv_totals` use exact decimal strings and split records
+into all, zero-gross and nonzero-gross scopes. `gross_scope_changes` identifies
+rows whose membership changed on rounding. `eligible_groups` uses saved CSV
+amounts and the nonzero-gross scope. `saved_csv` changes from `pending` to
+`matched` after the temporary file's detail and controls pass. External and
+duplicate checks list the missing destination inputs and mappings.

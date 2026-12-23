@@ -115,6 +115,12 @@ does not close TD-019/021/022/023 or approve the inspected per-file filters/boun
 |---|---|---|---|
 | TD-035 | P1 blocked | Owner unassigned. [ZPE Orders](active/EP-0028-zpe-orders.md) retains all 5,098 rows from the local export. Every item key is blank, leaving duplicate validation incomplete. | Confirm the item mapping and receiving schema, then compare a sanitized YTD fixture with independent source and same-period controls. |
 
+## 2026-12-22 ZPE Revenue receiving evidence
+
+| ID | Priority/status | Scope and evidence | Closure test |
+|---|---|---|---|
+| TD-034 | P1 open | Owner unassigned. [Revenue](active/EP-0027-zpe-revenue.md) verifies matched A/C markers, five-decimal rounding and the December source projection. Plant and duplicate keys need receiving mappings. Some prior rows have date-formatted numeric zeros in F/G with unconfirmed CSV representation. The fiscal period and final gross field are unresolved. | Compare with an approved same-month CSV and receiving schema. Confirm F/G handling, fiscal period and duplicate mappings, then compare independent same-period counts and totals. |
+
 ## Updating a debt item
 
 Never erase history to declare progress. For significant changes append a dated note to [execution log](../progress/EXECUTION_LOG.md), link tests and plan, then update table status/closure. Do not mark closed because a speculative design exists.

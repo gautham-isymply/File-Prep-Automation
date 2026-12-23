@@ -95,8 +95,8 @@ def _validate_structure(data: dict, location: str) -> None:
           "reconciliation_contract_confirmed manual_review cross_field_sums manual_departments comparison_start "
           "date_continuity_column date_continuity external_refresh source_schema_status output metadata "
           "defaults timecard source_mode raw_source weekly_source category_mapping exclude_rows "
-          "clear_values companies source_headers exact_values so_type_aliases "
-          "detection source_sheet automation", location)
+          "clear_values companies source_headers exact_values so_type_aliases deferred_markers detection source_sheet automation",
+          location)
     if "automation" in data:
         _validate_automation(data["automation"], location, data.get("processor", "tabular"))
     if "source_sheet" in data:
@@ -316,9 +316,13 @@ def _validate_structure(data: dict, location: str) -> None:
         allowed = "column equals contains in cost_center_code expect_label expect_label_contains"
         if data.get("processor") == "fagl":
             allowed += " match require_summary_structure"
+        if data.get("processor") == "zpe_revenue":
+            allowed = "column outside_reporting_month"
         _keys(rule, allowed, f"{location}.exclude_rows")
         _text(rule.get("column"), f"{location}.exclude_rows.column")
-        if sum(key in rule for key in ("equals", "contains", "in", "cost_center_code")) != 1:
+        if sum(key in rule for key in (
+            "equals", "contains", "in", "cost_center_code", "outside_reporting_month"
+        )) != 1:
             raise ConfigError(f"{location}.exclude_rows needs exactly one matching operator")
         if "in" in rule:
             _choices(rule["in"], f"{location}.exclude_rows.in")
@@ -403,6 +407,11 @@ def _validate_structure(data: dict, location: str) -> None:
               "source_sheet automation header_scan_rows", location)
         _keys(output, "format sheet number_formats", f"{location}.output")
         _validate_zpe_orders(data, output, location)
+    elif processor == "zpe_revenue":
+        _keys(data, "id description processor source_headers exact_values deferred_markers exclude_rows "
+              "output detection source_sheet automation header_scan_rows", location)
+        _keys(output, "format", f"{location}.output")
+        _validate_zpe_revenue(data, output, location)
     elif processor == "jz":
         _keys(output, "format sheet columns date_format validation_sheet", f"{location}.output")
     elif "date_format" in output:
@@ -410,12 +419,14 @@ def _validate_structure(data: dict, location: str) -> None:
     groups = {"reno": ("defaults", "timecard"),
               "jz": ("source_mode", "raw_source", "weekly_source", "category_mapping"),
               "fagl": ("companies",),
-              "zpe_orders": ("exact_values", "so_type_aliases")}
+              "zpe_orders": ("so_type_aliases",), "zpe_revenue": ("deferred_markers",)}
     for owner, keys in groups.items():
         if processor != owner and any(key in data for key in keys):
             raise ConfigError(f"{location}: {owner} options cannot be used by {processor}")
-    if "source_headers" in data and processor not in {"fagl", "zpe_orders"}:
-        raise ConfigError(f"{location}: source_headers requires FAGL or ZPE Orders")
+    if "exact_values" in data and processor not in {"zpe_orders", "zpe_revenue"}:
+        raise ConfigError(f"{location}: exact_values requires a ZPE processor")
+    if "source_headers" in data and processor not in {"fagl", "zpe_orders", "zpe_revenue"}:
+        raise ConfigError(f"{location}: source_headers requires FAGL or a ZPE processor")
     if "clear_values" in data and processor != "tabular":
         raise ConfigError(f"{location}: clear_values is only supported by tabular")
     for key in ("required", "drop", "expected", "numeric", "numeric_if_present",
@@ -546,6 +557,33 @@ def _validate_zpe_orders(data: dict, output: dict, location: str) -> None:
     if (output.get("sheet") != "YTD" or output.get("format") != "xlsx"
             or set(output.get("number_formats", {})) != measures or data.get("header_scan_rows", 1) != 1):
         raise ConfigError(f"{location}: ZPE Orders requires a row-one header and formatted YTD XLSX")
+
+
+def _validate_zpe_revenue(data: dict, output: dict, location: str) -> None:
+    headers = data.get("source_headers")
+    _strings(headers, f"{location}.source_headers")
+    fields = {"Profit Center", "Company", "Line of Business", "Sales Order Type",
+              "ZBURegion/Territory", "Sales Group"}
+    if (len(headers) != 36 or len(set(headers)) != 36 or not fields <= set(headers)
+            or headers[:5] != ["Billing Document", "Billing Document item", "Sales Document",
+                               "Sales Document Item", "Billing Doc Date"]
+            or headers[13] != "Segment"
+            or headers[32:] != ["Sale Quantity", "Gross Revenue", "Net Revenue", "Sales Group"]):
+        raise ConfigError(f"{location}: expected the 36 positional ZPE Revenue headers")
+    vocabulary = _mapping(data.get("exact_values"), f"{location}.exact_values")
+    if set(vocabulary) != fields:
+        raise ConfigError(f"{location}: exact_values must cover the six Revenue pre-checks")
+    for field, choices in vocabulary.items():
+        _choices(choices, f"{location}.exact_values.{field}")
+        _strings(choices, f"{location}.exact_values.{field}")
+    markers = _mapping(data.get("deferred_markers"), f"{location}.deferred_markers")
+    if markers != {"MTD PY Regular add back USD": "PY", "MTD CM back out": "CM",
+                   "MTD PM Regular add back USD": "PM"}:
+        raise ConfigError(f"{location}: expected the three exact Revenue deferred markers")
+    if data.get("exclude_rows") != [{"column": "Billing Doc Date", "outside_reporting_month": True}]:
+        raise ConfigError(f"{location}: exclude_rows must declare the Billing Doc Date month filter")
+    if output.get("format") != "csv" or data.get("header_scan_rows", 1) != 1:
+        raise ConfigError(f"{location}: ZPE Revenue requires row-one headers and CSV output")
 
 
 def _validate_automation(value: Any, location: str, processor: str) -> None:
@@ -708,7 +746,7 @@ def load_profile(name: str, config_dir: Path | None = None) -> dict[str, Any]:
     data = _read_yaml(path)
     if not isinstance(data, dict) or data.get("id") != name:
         raise ConfigError(f"{path}: profile must be a mapping with id: {name}")
-    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl", "zpe_orders"):
+    if data.get("processor", "tabular") not in ("tabular", "reno", "jz", "fagl", "zpe_orders", "zpe_revenue"):
         raise ConfigError(f"{path}: unknown processor '{data.get('processor')}'")
     _validate_structure(data, str(path))
     if data.get("processor") == "fagl":

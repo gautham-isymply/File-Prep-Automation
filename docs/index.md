@@ -25,8 +25,8 @@
 
 **Executable behavior:** `src/factoryprep/*.py`, `src/factoryprep/pipelines/*.py`, embedded profiles in `src/factoryprep/profiles/`; **specification:** original 39-page weekly manual plus the inventory ECC extract manual's FAGL section, user-confirmed rules and designated templates, indexed in the evidence map; **development profile editing:** `config/profiles/`; **intent/decisions:** docs; **evidence:** tests and checked-in execution log. If sources disagree, do not silently reconcile; file debt, preserve evidence, and ask for the business contract where needed.
 
-Current scope is fourteen profiles, including dedicated `prepare-fagl` consolidation,
-Farmingdale and ANA open orders, and ZPE Orders.
+Current scope is fifteen profiles, including dedicated `prepare-fagl` consolidation,
+Farmingdale and ANA open orders, ZPE Orders and ZPE Revenue.
 Use [current state](progress/CURRENT_STATE.md) for current checks and local sample
 results; historical baseline counts belong in the execution log and completed plans.
 

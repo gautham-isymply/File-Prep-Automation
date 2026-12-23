@@ -39,7 +39,7 @@ def smoke(executable: Path) -> None:
         assert "drop" in command()
         profiles = ("sgp", "gbr", "ccb", "cbg_core", "cbg_starline", "jz",
                     "dayforce_ccb", "dayforce_non_ccb", "reno", "taiwan", "fagl", "farmingdale",
-                    "ana", "zpe_orders")
+                    "ana", "zpe_orders", "zpe_revenue")
         listed = command("profiles")
         for profile in profiles:
             assert profile in listed
@@ -169,6 +169,38 @@ def smoke(executable: Path) -> None:
         assert wb["YTD"]["AF2"].value == "External Revenue"
         wb.close()
         assert orders.read_bytes() == orders_before
+
+        revenue = root / "ZPE Revenue.xlsx"
+        revenue_output = root / "ZPE Revenue Load.csv"
+        revenue_headers = yaml.safe_load(command("describe", "zpe_revenue"))["source_headers"]
+        wb = Workbook()
+        wb.active.append(revenue_headers)
+        revenue_detail = {
+            "Billing Document": "MTD CM back out", "Sales Document": "MTD CM back out",
+            "Billing Doc Date": date(2026, 12, 15), "Profit Center": "Deferred Revenue",
+            "Company": "ZPE USA", "Line of Business": "Deferred Revenue",
+            "Sales Order Type": "External Revenue", "ZBURegion/Territory": "NAR",
+            "Sales Group": "Def. Rev.", "Sale Quantity": 2,
+            "Gross Revenue": -1.234565, "Net Revenue": 0,
+        }
+        wb.active.append([revenue_detail.get(header) for header in revenue_headers])
+        revenue_detail["Billing Doc Date"] = date(2026, 11, 30)
+        wb.active.append([revenue_detail.get(header) for header in revenue_headers])
+        wb.save(revenue)
+        wb.close()
+        revenue_before = revenue.read_bytes()
+        assert "zpe_revenue" in command("detect", "-i", str(revenue))
+        assert "VALIDATED" in command("validate", "-p", "zpe_revenue", "-i", str(revenue),
+                                      "--month", "202612", "--output", str(revenue_output))
+        assert not revenue_output.exists()
+        assert "PREPARED" in command("prepare", "-p", "auto", "-i", str(revenue),
+                                     "--month", "202612", "-o", str(revenue_output))
+        with revenue_output.open(encoding="utf-8-sig", newline="") as stream:
+            row, = csv.DictReader(stream)
+        assert row["Sales Document"] == "MTD Def. Rev. CM 2026.12"
+        assert row["Billing Doc Date"] == "20261215" and row["Segment"] == "ZPE"
+        assert row["Gross Revenue"] == "-1.23457" and row["Net Revenue"] == "0.00000"
+        assert revenue.read_bytes() == revenue_before
 
         ccb = root / "ccb.xlsx"
         wb = Workbook()
@@ -365,7 +397,7 @@ def smoke(executable: Path) -> None:
                              "5/13/226", " ...", "3/20/26", "5/7/226", "D2", "CON"])
         assert "DATE_TYPO_CORRECTED" in command(str(ana_typo), expected=2, input_text="")
         assert "PREPARED" in command(str(ana_typo), "--allow-warnings", input_text="")
-        print("PASS standalone EXE: help, 14 embedded profiles, prepare, validate, repeated "
+        print("PASS standalone EXE: help, 15 embedded profiles, prepare, validate, repeated "
               "multi-file bare paths, mixed failures, JSON reports, source preservation, "
               "interactive retry/cancel/EOF/skip, noninteractive no-hang, filename detection, "
               "GBR ambiguity gate, Reno DMY/comma hours, Dayforce evidence and combined US audit, "

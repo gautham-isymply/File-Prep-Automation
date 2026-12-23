@@ -7,6 +7,8 @@ separate. Keep a plan active while its required acceptance evidence is missing.
 
 | Plan | Current status | Next evidence/action |
 |---|---|---|
+| [EP-0027 — ZPE Revenue](active/EP-0027-zpe-revenue.md) | Monthly CSV prepared and independently verified for December 2026 | Compare to an approved CSV and confirm fiscal period and duplicate keys (TD-034) |
+| [EP-0031 — Revenue PR integration](active/EP-0031-zpe-revenue.md) | December CSV reproduced after resolving the parallel implementations | Receiving acceptance tracked in EP-0027 (TD-034) |
 | [EP-0030 — ANA open-orders load](active/EP-0030-ana-load.md) | Engineering/drop/EXE implementation complete; real destination signoff open | Formal downstream schema/template acceptance (TD-001) |
 | [EP-0028 — ZPE Orders](active/EP-0028-zpe-orders.md) | YTD preparation with audited SO Type normalization | Confirm item key mapping and receiving schema (TD-035) |
 | [EP-0026 — CBG invoice](active/EP-0026-cbg-invoice.md) | Paired workbook and manual reconciliation | Matching external query results |

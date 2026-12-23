@@ -17,17 +17,19 @@ Historical checkpoints and exact commands remain in the append-only
   earned hours and both template workflows show the contributing rows.
   Destination queries and duplicate checks remain external.
 
-- Fourteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
+- Fifteen byte-identical development/embedded YAML profile pairs: `sgp`, `gbr`,
   `cbg_core`, `cbg_starline`, `ccb`, `reno`, `jz`, `dayforce_ccb`,
-  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`, `zpe_orders`.
-- Five processing strategies: ten tabular profiles (including `farmingdale`
+  `dayforce_non_ccb`, `taiwan`, `fagl`, `farmingdale`, `ana`, `zpe_orders`,
+  `zpe_revenue`.
+- Six processing strategies: ten tabular profiles (including `farmingdale`
   and `ana` open orders with positional duplicate passthrough, opt-in `2xx`
   year-typo audit warnings, and exact `clear_values` placeholder cleanup on
   `ana`), Reno timecards, JZ category/weekly extraction, monthly FAGL
-  consolidation and positional ZPE Orders. See the [process index](../processes/index.md),
+  consolidation, positional ZPE Orders, and monthly ZPE Revenue CSV export. See the [process index](../processes/index.md),
   [EP-0022](../exec-plans/active/EP-0022-farmingdale-load.md),
-  [EP-0030](../exec-plans/active/EP-0030-ana-load.md) and
-  [EP-0028](../exec-plans/active/EP-0028-zpe-orders.md) for exact
+  [EP-0030](../exec-plans/active/EP-0030-ana-load.md),
+  [EP-0028](../exec-plans/active/EP-0028-zpe-orders.md), and
+  [EP-0031](../exec-plans/active/EP-0031-zpe-revenue.md) for exact
   contracts and tests.
 - CLI: `profiles`, `detect`, `describe`, `prepare`, `validate`, `batch`, `drop`,
   `reconcile`, `prepare-fagl`. FAGL uses its manifest command or the automatic
@@ -106,6 +108,7 @@ Historical checkpoints and exact commands remain in the append-only
 | GBR | Synthetic exact-header/date/number-format contract and weekly totals verified; collected WorkSegments CSV headers identify GBR. | Raw units/totals not yet accepted and approved prepared workbook absent; TD-004 / EP-0009. |
 | CCB | Local formatting run retained 2676 rows and 11 RGB fills; Number `0.00` and AutoFilter verified by file inspection. | Stable approved correction key and destination acceptance; TD-005. |
 | ZPE Orders | A local EXE drop retained all 5,098 details and audited 4,919 spelling corrections. Independent verification matched all projected cells and stored measure values. | Item mapping, receiving schema and sanitized fixture under [TD-035](../exec-plans/tech-debt-tracker.md). |
+| ZPE Revenue | Local verification of uploaded `ZPE_Revenue_AI_Ready.xlsx` (`--month 202609`) filtered 1,262 -> 472 rows, applied 9 Deferred Revenue rewrites, populated 472 `Segment` values, and wrote verified 5-decimal CSV matching the summary tab's September Net Revenue totals. | Receiving PBI CSV schema confirmation and sanitized golden fixture under [TD-036](../exec-plans/tech-debt-tracker.md). |
 
 FAGL artifacts: ignored `data/fagl_output/FAGL_MM_RECON.XLSX`, adjacent quality
 JSON and `data/fagl_review/saved_output_verification.json`.
@@ -116,6 +119,18 @@ JZ/CBG evidence: [JZ review](../quality/JZ_WK46_REVIEW.md),
 as approved sanitized production fixtures.
 
 ## Latest repository verification
+
+2026-12-23 [Revenue PR integration](../exec-plans/active/EP-0031-zpe-revenue.md).
+The received December workbook produced 363 rows with zero errors and
+warnings. The CSV matched the verified December candidate byte for byte
+and the workbook hash was unchanged. Pytest passed 1,132 tests with 18 skipped. The focused Revenue, Orders and
+ANA suite passed 46 tests after extending the formula-cache precision case.
+The documentation and Ruff checks passed.
+
+2026-12-22 [ZPE Revenue](../processes/zpe_revenue.md) added (`EP-0031`). Pytest
+passed 1,130 with 18 skipped; documentation check (101 Markdown files, 15 profiles)
+and Ruff checks passed. Verified against uploaded `ZPE_Revenue_AI_Ready.xlsx`
+(`--month 202609`).
 
 2026-12-22 [ZPE Orders](../processes/zpe_orders.md) integrated with ANA. Pytest
 passed 1,113 with 18 skipped, and documentation and Ruff checks passed. A
