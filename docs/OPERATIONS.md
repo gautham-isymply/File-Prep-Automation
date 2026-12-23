@@ -64,9 +64,9 @@ Copy `dist\singlefile\factoryprep.exe` to the receiving Windows PC; Python and u
 required there. Build on the Windows architecture you intend to distribute.
 The spec bundles the entire embedded profile directory using
 [PyInstaller's data-file support](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
-The smoke script checks all fourteen profile descriptions, guided and automatic
+The smoke script checks all fifteen profile descriptions, guided and automatic
 drops, JZ weekly extraction, three-company FAGL consolidation, ANA placeholder
-handling and ZPE Orders SO Type spelling. The execution log records build
+handling, ZPE Orders SO Type spelling and explicit-month ZPE Revenue CSV preparation. The execution log records build
 results and platform acceptance limits (TD-025).
 
 ```powershell

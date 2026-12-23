@@ -120,6 +120,13 @@ as approved sanitized production fixtures.
 
 ## Latest repository verification
 
+2026-12-23 [Revenue PR integration](../exec-plans/active/EP-0031-zpe-revenue.md).
+The received December workbook produced 363 rows with zero errors and
+warnings. The CSV matched the verified December candidate byte for byte
+and the workbook hash was unchanged. Pytest passed 1,132 tests with 18 skipped. The focused Revenue, Orders and
+ANA suite passed 46 tests after extending the formula-cache precision case.
+The documentation and Ruff checks passed.
+
 2026-12-22 [ZPE Revenue](../processes/zpe_revenue.md) added (`EP-0031`). Pytest
 passed 1,130 with 18 skipped; documentation check (101 Markdown files, 15 profiles)
 and Ruff checks passed. Verified against uploaded `ZPE_Revenue_AI_Ready.xlsx`

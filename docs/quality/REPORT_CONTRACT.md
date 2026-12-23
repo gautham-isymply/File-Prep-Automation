@@ -167,12 +167,14 @@ the local projection before publication.
 
 ### ZPE Revenue controls
 
-The [ZPE Revenue runbook](../processes/zpe_revenue.md) describes the 36-column
-A–AJ layout. `target_month` and `month_origin` record the selected `YYYYMM`
-filter (`explicit` or `latest_source_date`). `source_file`, `by_year`, `month`,
-and `monthly_net_revenue` record Decimal strings for full-file and monthly sums.
-`null_required`, `exact_values`, and `value_mismatches` record pre-load table
-checks (blocking on `Profit Center`, `Line of Business`, `Sales Order Type`, and
-`Company`; `INFO` review on `ZBURegion/Territory` and `Sales Group`).
-`deferred_revenue_rewrites`, `segment_populated`, and `saved_file` audit the
-applied CSV transformations and staged CSV verification.
+The [Revenue runbook](../processes/zpe_revenue.md) defines the 36-column CSV.
+`billing_month` records the requested calendar month, while `fiscper` records
+an optional operator-supplied fiscal period. `excluded_rows` contains each
+out-of-month source row and billing date. `deferred_rewrites` and
+`rounding.changes` record source coordinates and before/after values.
+`source_totals` and `csv_totals` use exact decimal strings and split records
+into all, zero-gross and nonzero-gross scopes. `gross_scope_changes` identifies
+rows whose membership changed on rounding. `eligible_groups` uses saved CSV
+amounts and the nonzero-gross scope. `saved_csv` changes from `pending` to
+`matched` after the temporary file's detail and controls pass. External and
+duplicate checks list the missing destination inputs and mappings.

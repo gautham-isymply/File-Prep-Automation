@@ -109,27 +109,25 @@ def _weekly(profile: str, d: dict) -> list[str]:
 
 def comparison_lines(report: RunReport) -> list[str]:
     profile, d = report.profile, report.diagnostics
-    if profile == "zpe_revenue" or ("source_file" in d and "monthly_net_revenue" in d):
-        lines = ["ZPE Revenue | Source controls"]
-        if report.status == "FAILED":
-            lines.append("Preparation blocked. Inform Damien Joly and request an updated source file.")
-        if "source_file" not in d:
-            return lines
-        scopes = [("Entire file", d["source_file"])]
-        scopes.extend((year, totals) for year, totals in d["by_year"].items())
-        if d.get("target_month"):
-            scopes.append((d["target_month"], d["month"]))
-        for label, values in scopes:
-            lines.append(
-                f"  {label} | {values['rows']} rows | Quantity {values['quantity']} | "
-                f"Gross {values['gross_revenue']} | Net {values['net_revenue']}"
-            )
-        for field, groups in d.get("monthly_net_revenue", {}).items():
+    if "csv_totals" in d and report.status in {"PREPARED", "VALIDATED"}:
+        lines = [f"ZPE Revenue | Billing month {d['billing_month']}"]
+        for title, key in (("All CSV rows", "all"), ("Zero gross", "zero_gross"),
+                           ("Nonzero gross", "nonzero_gross")):
+            total = d["csv_totals"][key]
+            lines.append(f"  {title} | {total['rows']} rows | Gross {total['gross']} | "
+                         f"Net {total['net']} | Quantity {total['quantity']}")
+        lines.append(f"Excluded outside billing month: {len(d['excluded_rows'])} rows")
+        for fields, groups in d["eligible_groups"].items():
+            if groups:
+                lines.append(f"Nonzero gross by {fields}")
             for group in groups:
-                lines.append(f"  {field} {group['value']} | Net {group['net_revenue']}")
-        rewrites = sum(item["rows"] for item in d.get("deferred_revenue_rewrites", []))
-        populated = d.get("segment_populated", {}).get("rows", 0)
-        lines.append(f"Transformations | Deferred Revenue rewrites: {rewrites} | Segment populated: {populated}")
+                label = " / ".join(group["key"].values())
+                lines.append(f"  {label} | {group['rows']} rows | Gross {group['gross']} | "
+                             f"Net {group['net']} | Quantity {group['quantity']}")
+        missing = d["duplicate_checks"]["stage"]["rows_missing_document_or_item"]
+        if missing:
+            lines.append(f"Duplicate evidence: {len(missing)} rows missing document or item fields")
+        lines.append(f"Saved CSV verification: {d['saved_csv']} | Destination comparisons pending")
         return lines
     if "source_file" in d and "duplicate_keys" in d:
         lines = ["ZPE Orders | Source controls"]

@@ -1,383 +1,228 @@
-"""ZPE Revenue pre-load checks, monthly filtering, and CSV preparation."""
+"""Prepare and independently reopen the monthly ZPE Revenue CSV."""
 from __future__ import annotations
 
 import csv
-import re
 from collections import Counter, defaultdict
-from decimal import ROUND_HALF_UP, Decimal
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
 
-from ..models import CellValue, Prepared, RawSheet, RunReport
-from ..transform import exact_decimal_sum, is_blank, parse_decimal, parse_unambiguous_date
+from ..models import Prepared, RawSheet, RunReport
+from ..transform import parse_decimal
+from .zpe import decimal_sum, matches_layout
 
 DATE = "Billing Doc Date"
-BILLING_DOC = "Billing Document"
-SALES_DOC = "Sales Document"
-PROFIT_CENTER = "Profit Center"
-LOB = "Line of Business"
-SEGMENT = "Segment"
-REQUIRED_NON_NULL = (PROFIT_CENTER, LOB)
+BILLING = "Billing Document"
+SALES = "Sales Document"
 MEASURES = ("Sale Quantity", "Gross Revenue", "Net Revenue")
-REVENUE_MEASURES = ("Gross Revenue", "Net Revenue")
-METRIC_NAMES = ("quantity", "gross_revenue", "net_revenue")
-OPTIONAL = {"ZBURegion/Territory", "Sales Group"}
-DEFERRED_LABEL = "Deferred Revenue"
-DATE_FORMAT = "yyyymmdd"
-FIVE_DP = Decimal("0.00001")
-FIVE_DP_RE = re.compile(r"^-?\d+\.\d{5}$")
+METRICS = ("quantity", "gross", "net")
+OPTIONAL_VALUES = {"ZBURegion/Territory", "Sales Group"}
+SCALE = Decimal("0.00001")
 
 
-def _trimmed_values(cells: list[CellValue]) -> list:
-    values = [cell.value for cell in cells]
-    while values and is_blank(values[-1]):
-        values.pop()
-    return values
+def _billing_date(value) -> date:
+    if isinstance(value, datetime) and value.time() == datetime.min.time():
+        return value.date()
+    if type(value) is date:
+        return value
+    raise ValueError("Expected a native Excel date without a time")
 
 
-def _header_row_index(sheet: RawSheet, spec: dict) -> int | None:
-    expected = spec["source_headers"]
-    scan_rows = min(spec.get("header_scan_rows", 1), len(sheet.rows))
-    matches = [idx for idx in range(scan_rows) if _trimmed_values(sheet.rows[idx]) == expected]
-    return matches[0] if len(matches) == 1 else None
+def _round(value: Decimal) -> Decimal:
+    with localcontext() as context:
+        context.prec = max(28, value.adjusted() + 8)
+        rounded = value.quantize(SCALE, rounding=ROUND_HALF_UP)
+    return rounded if rounded else rounded.copy_abs()
 
 
-def matches_revenue(sheet: RawSheet, spec: dict) -> bool:
-    """Return True when the worksheet contains a unique A–AJ ZPE Revenue header row."""
-    return _header_row_index(sheet, spec) is not None
+def _totals(values: list[tuple[Decimal, ...]]) -> dict:
+    return {"rows": len(values), **{
+        metric: format(decimal_sum([row[index] for row in values]), "f")
+        for index, metric in enumerate(METRICS)
+    }}
 
 
-def _totals(rows: list[list], positions: dict[str, int]) -> dict:
+def _scopes(values: list[tuple[Decimal, ...]]) -> dict:
     return {
-        "rows": len(rows),
-        **{
-            metric: exact_decimal_sum([row[positions[column]] for row in rows])
-            for column, metric in zip(MEASURES, METRIC_NAMES)
+        "all": _totals(values),
+        "zero_gross": _totals([row for row in values if not row[1]]),
+        "nonzero_gross": _totals([row for row in values if row[1]]),
+    }
+
+
+def _group_controls(records: list[dict], measures: list[tuple[Decimal, ...]]) -> dict:
+    controls = {}
+    for fields in (("Line of Business",), ("Profit Center",),
+                   ("Profit Center", "Line of Business")):
+        groups = defaultdict(list)
+        for row, values in zip(records, measures, strict=True):
+            if values[1]:
+                groups[tuple(row[field] for field in fields)].append(values)
+        controls[" / ".join(fields)] = [
+            {"key": dict(zip(fields, group)), **_totals(values)} for group, values in groups.items()
+        ]
+    return controls
+
+
+def _deferred(record: dict, day: date, markers: dict, origin: int, report: RunReport) -> dict | None:
+    billing, original = record[BILLING], record[SALES]
+    deferred = "Deferred Revenue" in (record["Profit Center"], record["Line of Business"])
+    if not deferred and not any(
+        isinstance(value, str) and value.lstrip().upper().startswith("MTD")
+        for value in (billing, original)
+    ):
+        return None
+    label = markers.get(billing)
+    replacement = f"MTD Def. Rev. {label} {day.isoformat()[:7].replace('-', '.')}"
+    if (not label or original not in (billing, replacement)
+            or record["Profit Center"] != "Deferred Revenue"
+            or record["Line of Business"] != "Deferred Revenue"):
+        report.add("ERROR", "REVENUE_DEFERRED_CONFLICT",
+                   "Expected a recognized Billing Document marker and matching Sales Document "
+                   "on a deferred-revenue detail", origin, SALES)
+        return None
+    record[SALES] = replacement
+    return {"row": origin, "trigger": billing, "before": original, "after": replacement}
+
+
+def _serialize(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    return str(value)
+
+
+def prepare_revenue(sheets: list[RawSheet], spec: dict, month: str, fiscper: str | None,
+                    report: RunReport) -> Prepared:
+    matches = [sheet for sheet in sheets if matches_layout(sheet, spec)]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one worksheet with the exact A–AJ Revenue layout, "
+                         f"found {[sheet.name for sheet in matches]}")
+    sheet = matches[0]
+    report.source_sheet = sheet.name
+    columns = spec["source_headers"]
+    report.rows_in = len(sheet.rows) - 1
+    if any(end > len(columns) for _, end in sheet.hidden_columns):
+        report.add("ERROR", "REVENUE_EXTRA_DATA", "Unexpected hidden columns beyond AJ")
+    elif sheet.hidden_columns:
+        report.add("INFO", "REVENUE_HIDDEN_COLUMNS", "Hidden source columns within A–AJ are retained")
+    date_column = spec["exclude_rows"][0]["column"]
+    date_index = columns.index(date_column)
+    diagnostics = {
+        "billing_month": month, "fiscper": fiscper, "saved_csv": "pending",
+        "hidden_source_columns": sheet.hidden_columns, "blank_rows": [],
+        "excluded_rows": [], "deferred_rewrites": [], "value_mismatches": [],
+        "rounding": {"digits": 5, "ties": "away_from_zero", "changes": []},
+        "external_checks": {
+            "stage": {"status": "not checked", "missing": ["same-load results", "receiving field mapping"]},
+            "full": {"status": "not checked", "missing": ["same-period results", "receiving field mapping"]
+                     + ([] if fiscper else ["confirmed FISCPER"])},
         },
     }
-
-
-def _format_5dp(value: Decimal) -> str:
-    quantized = value.quantize(FIVE_DP, rounding=ROUND_HALF_UP)
-    if quantized == 0:
-        quantized = Decimal("0.00000")
-    return format(quantized, "f")
-
-
-def _normalize_doc_value(value) -> str:
-    if isinstance(value, bool) or is_blank(value):
-        raise ValueError("Expected a non-blank identifier")
-    if isinstance(value, int):
-        return str(value)
-    if isinstance(value, Decimal):
-        if value != value.to_integral_value():
-            raise ValueError("Expected a text or integer document identifier")
-        return format(value, "f")
-    if isinstance(value, str):
-        return value
-    raise ValueError("Expected a text or integer document identifier")
-
-
-def _parse_detail_rows(
-    sheet: RawSheet, header_idx: int, columns: list[str], positions: dict[str, int], report: RunReport
-) -> tuple[list[list], list[int], list[int]]:
-    records, origins, blank_rows = [], [], []
-    width = len(columns)
-    for origin, cells in enumerate(sheet.rows[header_idx + 1:], header_idx + 2):
-        if not any(not is_blank(cell.value) for cell in cells):
-            blank_rows.append(origin)
-            continue
-        if any(not is_blank(cell.value) for cell in cells[width:]):
-            report.add("ERROR", "REVENUE_EXTRA_DATA", "Unexpected cells beyond AJ", origin)
-        row = [cell.value for cell in cells[:width]]
-        row.extend([None] * (width - len(row)))
-        for index, cell in enumerate(cells[:width]):
-            if cell.excel_type in {"f", "e"} or (isinstance(cell.value, Decimal) and not cell.value.is_finite()):
-                report.add(
-                    "ERROR",
-                    "REVENUE_INVALID_CELL",
-                    "Expected a value without a formula or error",
-                    origin,
-                    columns[index],
-                )
-        for index, value in enumerate(row):
-            if isinstance(value, str) and value == "":
-                row[index] = None
-        for column in (BILLING_DOC, SALES_DOC, DATE, *MEASURES):
-            index = positions[column]
-            try:
-                if column == DATE:
-                    row[index] = parse_unambiguous_date(row[index], DATE)
-                elif column in MEASURES:
-                    row[index] = parse_decimal(row[index])
-                else:
-                    row[index] = _normalize_doc_value(row[index])
-            except (ValueError, TypeError) as exc:
-                report.add("ERROR", "REVENUE_INVALID_FIELD", str(exc), origin, column)
-        records.append(row)
-        origins.append(origin)
-    return records, origins, blank_rows
-
-
-def _validate_hidden_columns(sheet: RawSheet, width: int, report: RunReport) -> None:
-    if not sheet.hidden_columns:
-        return
-    beyond = [span for span in sheet.hidden_columns if span[1] > width]
-    if beyond:
-        report.add(
-            "ERROR",
-            "REVENUE_EXTRA_DATA",
-            f"Unexpected hidden column(s) beyond column AJ: {beyond}",
-        )
-        return
-    report.add(
-        "INFO",
-        "REVENUE_HIDDEN_COLUMNS",
-        f"Source worksheet had hidden column range(s) {sheet.hidden_columns}; "
-        f"all {width} A–AJ columns are retained in CSV output",
-    )
-
-
-def _validate_vocabularies(
-    rows: list[list], origins: list[int], vocabulary: dict[str, list[str]], positions: dict[str, int],
-    report: RunReport, diagnostics: dict
-) -> None:
-    observed = {column: Counter() for column in vocabulary}
-    null_required = defaultdict(list)
+    records, origins, source_measures, csv_measures = [], [], [], []
     bad_values = defaultdict(list)
-    for origin, row in zip(origins, rows):
-        for column, expected in vocabulary.items():
-            value = row[positions[column]]
-            normalized = None if is_blank(value) else value
-            observed[column][normalized] += 1
-            if column in REQUIRED_NON_NULL and is_blank(value):
-                null_required[column].append(origin)
-            elif normalized not in expected:
-                bad_values[column, normalized].append(origin)
-    diagnostics["exact_values"] = {
-        column: {
-            "expected": expected,
-            "observed": [{"value": val, "count": count} for val, count in observed[column].items()],
-        }
-        for column, expected in vocabulary.items()
-    }
-    diagnostics["null_required"] = {col: rows_list for col, rows_list in null_required.items()}
-    for column, row_nums in null_required.items():
-        report.add(
-            "ERROR",
-            "REVENUE_NULL_REQUIRED",
-            f"{len(row_nums)} row(s) have NULL/blank values in {column}",
-            row_nums[0],
-            column,
-        )
-    for (column, value), row_nums in bad_values.items():
-        diagnostics["value_mismatches"].append({"column": column, "observed": value, "rows": row_nums})
-        report.add(
-            "INFO" if column in OPTIONAL else "ERROR",
-            "REVENUE_EXACT_VALUE",
-            f"{len(row_nums)} row(s) contain {value!r}. Expected {vocabulary[column]!r}",
-            row_nums[0],
-            column,
-        )
+    observed = {field: Counter() for field in spec["exact_values"]}
+    incomplete_keys = []
+    for origin, cells in enumerate(sheet.rows[1:], 2):
+        if not any(cell.value is not None or cell.excel_type in {"f", "e"} for cell in cells):
+            diagnostics["blank_rows"].append(origin)
+            continue
+        errors_before = report.errors
+        if any(cell.value is not None or cell.excel_type in {"f", "e"} for cell in cells[len(columns):]):
+            report.add("ERROR", "REVENUE_EXTRA_DATA", "Unexpected cells beyond AJ", origin)
+        try:
+            billed = _billing_date(cells[date_index].value if len(cells) > date_index else None)
+        except ValueError as exc:
+            report.add("ERROR", "REVENUE_INVALID_DATE", str(exc), origin, date_column)
+            continue
+        iso = billed.isoformat()
+        if iso[:7].replace("-", "") != month:
+            diagnostics["excluded_rows"].append({"row": origin, "billing_date": iso})
+            continue
 
+        record = dict.fromkeys(columns)
+        for field, cell in zip(columns, cells):
+            value = cell.value
+            if (cell.excel_type in {"f", "e"} or
+                    isinstance(value, Decimal) and not value.is_finite() or
+                    field != DATE and value is not None and not isinstance(value, (str, Decimal))):
+                report.add("ERROR", "REVENUE_INVALID_CELL",
+                           "Expected a cached value with a supported source type", origin, field)
+            record[field] = value
+        for field, choices in spec["exact_values"].items():
+            value = record[field]
+            observed[field][value] += 1
+            if value not in choices:
+                bad_values[field, value].append(origin)
 
-def _transform_scoped_rows(
-    scoped: list[tuple[int, list]], positions: dict[str, int], spec: dict, report: RunReport, diagnostics: dict
-) -> list[list]:
-    rewrites = spec["sales_document_rewrites"]
-    segment_target = spec["segment_value"]
-    rewrite_counts: Counter[tuple[str, str]] = Counter()
-    segment_populated = 0
-    prepared_rows: list[list] = []
-
-    for origin, source_row in scoped:
-        row = list(source_row)
-        billing_date = row[positions[DATE]]
-        month_dot = billing_date.strftime("%Y.%m")
-        sales_doc = row[positions[SALES_DOC]]
-        is_deferred = (
-            row[positions[PROFIT_CENTER]] == DEFERRED_LABEL
-            or row[positions[LOB]] == DEFERRED_LABEL
-        )
-        if sales_doc in rewrites:
-            if not is_deferred:
-                report.add(
-                    "ERROR",
-                    "REVENUE_DEFERRED_CONFLICT",
-                    f"Deferred Revenue label {sales_doc!r} appeared on a non-Deferred Revenue row",
-                    origin,
-                    SALES_DOC,
+        if record["Segment"] not in (None, "", "ZPE"):
+            report.add("ERROR", "REVENUE_SEGMENT_CONFLICT", "Expected empty Segment or ZPE", origin, "Segment")
+        audit = _deferred(record, billed, spec["deferred_markers"], origin, report)
+        if audit is not None:
+            diagnostics["deferred_rewrites"].append(audit)
+        try:
+            amounts = tuple(parse_decimal(record[field]) for field in MEASURES)
+        except (TypeError, ValueError) as exc:
+            report.add("ERROR", "REVENUE_INVALID_MEASURE", str(exc), origin)
+            continue
+        if report.errors > errors_before:
+            continue
+        serialized = (amounts[0], _round(amounts[1]), _round(amounts[2]))
+        for field, before, after in zip(MEASURES, amounts, serialized, strict=True):
+            if before != after:
+                diagnostics["rounding"]["changes"].append(
+                    {"row": origin, "column": field, "before": str(before), "after": str(after)}
                 )
-            updated = f"{rewrites[sales_doc]} {month_dot}"
-            row[positions[SALES_DOC]] = updated
-            rewrite_counts[(sales_doc, updated)] += 1
-        elif is_deferred:
-            report.add(
-                "ERROR",
-                "REVENUE_UNRECOGNIZED_DEFERRED_DOC",
-                f"Unrecognized Sales Document {sales_doc!r} on Deferred Revenue row",
-                origin,
-                SALES_DOC,
-            )
+        if any(record[key] in (None, "") for key in (BILLING, SALES, "Sales Document Item")):
+            incomplete_keys.append(origin)
+        record.update(zip(MEASURES, serialized, strict=True))
+        record.update({date_column: iso.replace("-", ""), "Segment": "ZPE"})
+        records.append({key: _serialize(value) for key, value in record.items()})
+        origins.append(origin)
+        source_measures.append(amounts)
+        csv_measures.append(serialized)
 
-        segment = row[positions[SEGMENT]]
-        if is_blank(segment):
-            row[positions[SEGMENT]] = segment_target
-            segment_populated += 1
-        elif segment != segment_target:
-            report.add(
-                "ERROR",
-                "REVENUE_UNEXPECTED_SEGMENT",
-                f"Unexpected Segment {segment!r}; expected blank or {segment_target!r}",
-                origin,
-                SEGMENT,
-            )
-
-        # Render Sale Quantity without scientific notation and revenues as exact 5-decimal strings.
-        qty_idx = positions["Sale Quantity"]
-        qty = row[qty_idx]
-        row[qty_idx] = format(Decimal(0) if qty == 0 else qty, "f")
-        for col in REVENUE_MEASURES:
-            idx = positions[col]
-            row[idx] = _format_5dp(row[idx])
-        prepared_rows.append(row)
-
-    diagnostics["deferred_revenue_rewrites"] = [
-        {"from": src, "to": dst, "rows": count}
-        for (src, dst), count in rewrite_counts.items()
-    ]
-    diagnostics["segment_populated"] = {"value": segment_target, "rows": segment_populated}
-    return prepared_rows
-
-
-def prepare_revenue(sheets: list[RawSheet], spec: dict, month: str | None, report: RunReport) -> Prepared:
-    """Validate ZPE Revenue A–AJ input, filter to target month, and prepare CSV rows."""
-    matches = [sheet for sheet in sheets if matches_revenue(sheet, spec)]
-    if len(matches) != 1:
-        found = [sheet.name for sheet in matches]
-        raise ValueError(f"Expected one worksheet with the exact A–AJ ZPE Revenue layout, found {found}")
-    sheet = matches[0]
-    header_idx = _header_row_index(sheet, spec)
-    assert header_idx is not None
-    report.source_sheet = sheet.name
-    report.rows_in = len(sheet.rows) - header_idx - 1
-
-    columns = list(spec["source_headers"])
-    positions = {column: index for index, column in enumerate(columns)}
-    structural_errors = report.errors
-    _validate_hidden_columns(sheet, len(columns), report)
-    records, origins, blank_rows = _parse_detail_rows(sheet, header_idx, columns, positions, report)
-
-    diagnostics: dict = {
-        "hidden_source_columns": sheet.hidden_columns,
-        "header_row": header_idx + 1,
-        "blank_rows": blank_rows,
-        "value_mismatches": [],
-        "saved_file": "not checked",
-    }
-
-    can_scope = report.errors == structural_errors and bool(records)
-    selected: str | None = month
-    scoped_pairs: list[tuple[int, list]] = []
-
-    if records and can_scope:
-        dates = [row[positions[DATE]] for row in records]
-        years = sorted({day.year for day in dates})
-        if month is None and len(years) > 1:
-            report.add("ERROR", "REVENUE_AMBIGUOUS_PERIOD", "Multiple years in source. Specify --month YYYYMM.")
-        elif month is None:
-            selected = max(dates).strftime("%Y%m")
-
-        diagnostics["date_span"] = [min(dates).isoformat(), max(dates).isoformat()]
-        diagnostics["source_file"] = _totals(records, positions)
-        diagnostics["by_year"] = {
-            str(year): _totals([r for r, day in zip(records, dates) if day.year == year], positions)
-            for year in years
-        }
-        diagnostics["target_month"] = selected
-        diagnostics["month_origin"] = "explicit" if month else "latest_source_date" if selected else None
-
-        if selected:
-            scoped_pairs = [
-                (origin, row)
-                for origin, row, day in zip(origins, records, dates)
-                if day.strftime("%Y%m") == selected
-            ]
-            if not scoped_pairs:
-                report.add(
-                    "ERROR",
-                    "REVENUE_EMPTY_MONTH",
-                    f"No rows found for Billing Doc Date month {selected}",
-                )
-            scoped_rows = [row for _, row in scoped_pairs]
-            scoped_origins = [origin for origin, _ in scoped_pairs]
-            diagnostics["month"] = _totals(scoped_rows, positions)
-            net_idx = positions["Net Revenue"]
-            diagnostics["monthly_net_revenue"] = {}
-            for column in (LOB, PROFIT_CENTER):
-                groups = defaultdict(list)
-                for row in scoped_rows:
-                    val = None if is_blank(row[positions[column]]) else row[positions[column]]
-                    groups[val].append(row[net_idx])
-                diagnostics["monthly_net_revenue"][column] = [
-                    {
-                        "value": value,
-                        "rows": len(amounts),
-                        "net_revenue": exact_decimal_sum(amounts),
-                    }
-                    for value, amounts in groups.items()
-                ]
-            _validate_vocabularies(scoped_rows, scoped_origins, spec["exact_values"], positions, report, diagnostics)
-            prepared_rows = _transform_scoped_rows(scoped_pairs, positions, spec, report, diagnostics)
-        else:
-            _validate_vocabularies(records, origins, spec["exact_values"], positions, report, diagnostics)
-            prepared_rows = []
-    else:
-        prepared_rows = []
-
-    dict_rows = [dict(zip(columns, row)) for row in prepared_rows]
-    return Prepared(
-        columns=columns,
-        rows=dict_rows,
-        sheet_name=spec["output"]["sheet"],
-        date_formats={DATE: DATE_FORMAT},
-        diagnostics=diagnostics,
-        source_rows=[origin for origin, _ in scoped_pairs],
-        number_formats=spec["output"]["number_formats"],
-        positional_rows=prepared_rows,
-    )
+    for (field, value), rows in bad_values.items():
+        diagnostics["value_mismatches"].append({"column": field, "observed": value, "rows": rows})
+        report.add("INFO" if field in OPTIONAL_VALUES else "ERROR", "REVENUE_EXACT_VALUE",
+                   f"{len(rows)} row(s) contain {value!r}. Expected {spec['exact_values'][field]!r}",
+                   rows[0], field)
+    diagnostics.update({
+        "exact_values": {
+            field: {"expected": choices, "observed": [
+                {"value": value, "rows": count} for value, count in observed[field].items()
+            ]} for field, choices in spec["exact_values"].items()
+        },
+        "duplicate_checks": {
+            "stage": {"status": "not checked", "unmapped_fields": ["ZBINVSEQ", "ZREVFLKID"],
+                      "rows_missing_document_or_item": incomplete_keys},
+            "full": {"status": "not checked", "unmapped_fields": ["ZBREVENID"]},
+        },
+        "source_totals": _scopes(source_measures),
+        "csv_totals": _scopes(csv_measures),
+        "eligible_groups": _group_controls(records, csv_measures),
+        "gross_scope_changes": [number for number, source, saved in
+                                zip(origins, source_measures, csv_measures, strict=True)
+                                if bool(source[1]) != bool(saved[1])],
+    })
+    return Prepared(columns, records, sheet.name, diagnostics=diagnostics, source_rows=origins)
 
 
 def verify_saved_revenue(path: Path, prepared: Prepared) -> None:
-    """Verify the saved ZPE Revenue CSV matches expected headers, YYYYMMDD dates, Segment, and 5-decimal format."""
-    with path.open("r", encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.reader(f, strict=True))
-    if not rows or rows[0] != prepared.columns:
-        raise ValueError("Saved ZPE Revenue CSV headers differ from expected A–AJ layout")
-    actual = rows[1:]
-    expected = prepared.positional_rows or []
-    if len(actual) != len(expected):
-        raise ValueError("Saved ZPE Revenue CSV row count differs from prepared rows")
-    positions = {column: idx for idx, column in enumerate(prepared.columns)}
-    date_idx = positions[DATE]
-    segment_idx = positions[SEGMENT]
-    revenue_indexes = {positions[col]: col for col in REVENUE_MEASURES}
-
-    for row_num, (saved_row, exp_row) in enumerate(zip(actual, expected), 2):
-        if len(saved_row) != len(prepared.columns):
-            raise ValueError(f"Saved ZPE Revenue CSV width differs at row {row_num}")
-        for col_idx, (column, saved_val, exp_val) in enumerate(zip(prepared.columns, saved_row, exp_row)):
-            if col_idx == date_idx:
-                expected_str = exp_val.strftime("%Y%m%d")
-                if not re.fullmatch(r"\d{8}", saved_val) or saved_val != expected_str:
-                    raise ValueError(f"Saved ZPE Revenue Billing Doc Date differs at row {row_num}")
-                continue
-            expected_str = "" if exp_val is None else str(exp_val)
-            if saved_val != expected_str:
-                raise ValueError(f"Saved ZPE Revenue CSV cell differs at row {row_num}, column {column!r}")
-            if col_idx in revenue_indexes and not FIVE_DP_RE.fullmatch(saved_val):
-                raise ValueError(
-                    f"Saved ZPE Revenue {revenue_indexes[col_idx]} is not formatted to 5 decimal places at row {row_num}"
-                )
-        if not saved_row[segment_idx]:
-            raise ValueError(f"Saved ZPE Revenue Segment is blank at row {row_num}")
-    prepared.diagnostics["saved_file"] = "matched"
+    """Verify exact serialized cells and recompute controls from the candidate."""
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        if next(reader, None) != prepared.columns:
+            raise ValueError("Saved Revenue CSV headers differ from the source layout")
+        records, amounts = [], []
+        for number, (row, expected) in enumerate(zip(reader, prepared.rows, strict=True), 2):
+            if row != [expected[column] for column in prepared.columns]:
+                raise ValueError(f"Saved Revenue CSV differs at row {number}")
+            record = dict(zip(prepared.columns, row, strict=True))
+            records.append(record)
+            amounts.append(tuple(Decimal(record[column]) for column in MEASURES))
+    if (_scopes(amounts) != prepared.diagnostics["csv_totals"]
+            or _group_controls(records, amounts) != prepared.diagnostics["eligible_groups"]):
+        raise ValueError("Saved Revenue CSV controls differ from the source projection")
+    prepared.diagnostics["saved_csv"] = "matched"

@@ -1134,3 +1134,22 @@ mirrored profiles and Ruff passed. The December 16 EXE used the full local tree.
   [EP-0031](../exec-plans/active/EP-0031-zpe-revenue.md), and
   [TD-036](../exec-plans/tech-debt-tracker.md) for downstream PBI CSV acceptance
   and sanitized golden fixture coverage.
+
+## 2026-12-23 Revenue PR #16 integration
+
+Require an explicit billing month and keep the source-row exclusions in
+the report. Use the received XLSX's saved formula values, validate the
+Billing Document and Sales Document markers together, and retain the
+zero-gross scope and staged CSV controls. Keep the PR's hidden-column audit
+and reject hidden ranges beyond AJ.
+
+PR #16 reported 472 September 2026 rows against a formula-free
+AI-ready export. That sample was unavailable for the merge recheck. On the
+received YTD workbook, the original PR rejected formula cells before selecting
+December and reported 158 errors. Both the scoped PR revision and integrated local checkout prepared 363
+rows with zero errors or warnings and matched the independently verified
+December CSV byte for byte. The source workbook hash matched before and after.
+
+Pytest passed 1,132 tests with 18 skipped. The focused Revenue, Orders and
+ANA suite passed 46 tests after extending the formula-cache precision case.
+The documentation and Ruff checks passed.

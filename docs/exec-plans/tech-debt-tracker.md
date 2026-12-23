@@ -119,7 +119,7 @@ does not close TD-019/021/022/023 or approve the inspected per-file filters/boun
 
 | ID | Priority/status | Scope and evidence | Closure test |
 |---|---|---|---|
-| TD-036 | P1 open | Owner unassigned. [ZPE Revenue](active/EP-0031-zpe-revenue.md) prepares monthly CSV output (`202609`: 472 rows, matching local workbook Net Revenue summary) and passes synthetic tests. PBI downstream CSV schema/BOM tolerance and sanitized golden fixture remain unconfirmed. | Confirm PBI receiving CSV ingestion (headers, `YYYYMMDD` text, 5-decimal strings, UTF-8 BOM) and add a sanitized real-layout golden fixture. |
+| TD-034 | P1 open | Owner unassigned. [Revenue](active/EP-0027-zpe-revenue.md) verifies matched A/C markers, five-decimal rounding and the December source projection. Plant and duplicate keys need receiving mappings. Some prior rows have date-formatted numeric zeros in F/G with unconfirmed CSV representation. The fiscal period and final gross field are unresolved. | Compare with an approved same-month CSV and receiving schema. Confirm F/G handling, fiscal period and duplicate mappings, then compare independent same-period counts and totals. |
 
 ## Updating a debt item
 

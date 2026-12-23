@@ -1,6 +1,7 @@
 """ZPE Orders A–AO projection and source-side reconciliation."""
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
 from decimal import Decimal
@@ -8,7 +9,8 @@ from pathlib import Path
 
 from ..io import read_book
 from ..models import Prepared, RawSheet, RunReport
-from ..transform import exact_decimal_sum, is_blank, parse_decimal, parse_unambiguous_date
+from ..transform import is_blank, parse_date, parse_decimal
+from .zpe import decimal_sum, matches_layout, ordered_headers
 
 DATE = "Order Input Date"
 SO_TYPE = "SO Type"
@@ -19,28 +21,19 @@ OPTIONAL = {"ZRegion", "Sales Group"}
 DATE_FORMAT = "m/d/yyyy"
 
 
-def _headers(sheet: RawSheet) -> list:
-    values = [cell.value for cell in sheet.rows[0]] if sheet.rows else []
-    while values and values[-1] is None:
-        values.pop()
-    return values
-
-
-def matches_orders(sheet: RawSheet, spec: dict) -> bool:
-    return _headers(sheet) == spec["source_headers"]
-
-
 def _date(value) -> date:
-    return parse_unambiguous_date(value, DATE)
-
-
-def _sum(values: list[Decimal]) -> str:
-    return exact_decimal_sum(values)
+    if isinstance(value, datetime) and (value.hour or value.minute or value.second or value.microsecond):
+        raise ValueError("Order Input Date contains a time")
+    if isinstance(value, date) or isinstance(value, str) and re.fullmatch(
+        r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8})", value
+    ):
+        return parse_date(value)
+    raise ValueError("Expected a native Excel date or unambiguous YYYY-MM-DD or YYYYMMDD text")
 
 
 def _totals(rows: list[list], positions: dict[str, int]) -> dict:
     return {"rows": len(rows), **{
-        metric: _sum([row[positions[column]] for row in rows])
+        metric: format(decimal_sum([row[positions[column]] for row in rows]), "f")
         for column, metric in zip(MEASURES, METRIC_NAMES)
     }}
 
@@ -91,7 +84,7 @@ def _duplicate_evidence(rows, origins, columns, positions, report) -> dict:
 
 def prepare_orders(sheets: list[RawSheet], spec: dict, month: str | None,
                    report: RunReport) -> Prepared:
-    matches = [sheet for sheet in sheets if matches_orders(sheet, spec)]
+    matches = [sheet for sheet in sheets if matches_layout(sheet, spec)]
     if len(matches) != 1:
         found = [sheet.name for sheet in matches]
         raise ValueError(f"Expected one worksheet with the exact A–AP Orders layout, found {found}")
@@ -198,7 +191,8 @@ def prepare_orders(sheets: list[RawSheet], spec: dict, month: str | None,
                 for row in scoped:
                     groups[row[positions[column]]].append(row[gross])
                 diagnostics["monthly_gross"][column] = [
-                    {"value": value, "rows": len(amounts), "gross_value": _sum(amounts)}
+                    {"value": value, "rows": len(amounts),
+                     "gross_value": format(decimal_sum(amounts), "f")}
                     for value, amounts in groups.items()
                 ]
     return Prepared(columns, [dict(zip(columns, row)) for row in records], spec["output"]["sheet"],
@@ -210,7 +204,7 @@ def prepare_orders(sheets: list[RawSheet], spec: dict, month: str | None,
 def verify_saved_orders(path: Path, prepared: Prepared) -> None:
     sheets = read_book(path, data_only=False, exact_xlsx=True).sheets
     if (len(sheets) != 1 or sheets[0].name != prepared.sheet_name
-            or _headers(sheets[0]) != prepared.columns or sheets[0].hidden_columns):
+            or ordered_headers(sheets[0]) != prepared.columns or sheets[0].hidden_columns):
         raise ValueError("Saved Orders workbook has unexpected sheets, headers or hidden columns")
     actual = sheets[0].rows[1:]
     expected = prepared.positional_rows

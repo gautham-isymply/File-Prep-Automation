@@ -1,41 +1,38 @@
-# EP-0031 ZPE Revenue monthly CSV preparation
+# EP-0031 ZPE Revenue PR integration
 
-Owner unassigned. Local implementation and workbook verification complete.
-See [TD-036](../tech-debt-tracker.md) for PBI CSV receiving acceptance.
+Owner unassigned. See [EP-0027](EP-0027-zpe-revenue.md) for the operating
+contract, verification steps and open acceptance under
+[TD-034](../tech-debt-tracker.md).
 
-## Operator outcome
+## Objective and scope
 
-Prepare a separate `.csv` load file (`ZPE Revenue Load.csv` or drop-scoped CSV)
-and a JSON quality report while leaving source workbooks/CSVs read-only:
+Integrate the monthly Revenue CSV from PR #16 with the received-workbook
+preparation and keep the already merged ANA and Orders workflows working.
+The [Revenue runbook](../../processes/zpe_revenue.md) describes the commands.
 
-```powershell
-uv run factoryprep prepare -p zpe_revenue -i ZPE_Revenue_AI_Ready.xlsx --month 202609 -o 'ZPE Revenue Load.csv'
-```
+## Decisions and evidence
 
-## Contract and decisions
+Require an explicit billing month and keep the source-row exclusions in
+the report. Use the received XLSX's saved formula values, validate the
+Billing Document and Sales Document markers together, and retain the
+zero-gross scope and staged CSV controls. Keep the PR's hidden-column audit
+and reject hidden ranges beyond AJ.
 
-- Filter `Billing Doc Date` to `--month YYYYMM` (or latest month when omitted on a
-  single-year file; block multi-year exports without `--month`).
-- Enforce non-NULL `Profit Center` and `Line of Business`, block unknown values in
-  `Profit Center`, `Line of Business`, `Sales Order Type` and `Company`, and emit
-  `INFO` review diagnostics for `ZBURegion/Territory` and `Sales Group`.
-- Audit hidden source columns within `A–AJ` as `INFO` and retain all 36 columns;
-  block unexpected headers, data beyond `AJ`, formulas and errors.
-- Rewrite Deferred Revenue `Sales Document` labels using each row's `YYYY.MM`
-  date, populate blank `Segment` with `'ZPE'`, format `Billing Doc Date` as
-  `YYYYMMDD`, and format `Gross Revenue` and `Net Revenue` to 5 decimal places
-  (`ROUND_HALF_UP`, `-` for negative, no thousands separators).
-- Re-read the staged temporary CSV before publication to verify exact cell text,
-  `YYYYMMDD` dates, populated `Segment`, and 5-decimal revenue formatting.
+PR #16 reported 472 September 2026 rows against a formula-free
+AI-ready export. That sample was unavailable for the merge recheck. On the
+received YTD workbook, the original PR rejected formula cells before selecting
+December and reported 158 errors. Both the scoped PR revision and integrated local checkout prepared 363
+rows with zero errors or warnings and matched the independently verified
+December CSV byte for byte. The source workbook hash matched before and after.
 
-## Milestones and evidence
+## Progress
 
-- [x] Inspect `ZPE_Revenue_AI_Ready.xlsx` and resolve filtering, 5-decimal CSV,
-  and table strictness semantics.
-- [x] Add mirrored `zpe_revenue` YAML, strict config validation, pipeline module,
-  detection/engine/CLI/post-prep wiring, and smoke coverage.
-- [x] Verify regression coverage in [ZPE Revenue tests](../../../tests/test_zpe_revenue.py)
-  and strict run against `ZPE_Revenue_AI_Ready.xlsx` (`--month 202609`, 1,262 -> 472 rows,
-  9 Deferred Revenue rewrites, 472 `Segment` values populated, zero errors/warnings).
-- [ ] Confirm downstream PBI receiving CSV schema/encoding and add a sanitized
-  golden fixture.
+- [x] Compare both implementations and settle the shared profile and pipeline.
+- [x] Compare the staged CSV to verified December output.
+- [ ] Confirm the receiving schema and obtain a sanitized golden workbook
+  and its approved output under TD-034.
+
+## Rollback
+
+Revert the integration in Git if the source projection regresses. The
+original PR and operator workbook remain available as historical evidence.

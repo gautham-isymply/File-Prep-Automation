@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 from datetime import date
 from pathlib import Path
@@ -39,7 +40,8 @@ def run(profile: str, source: Path, output: Path | None = None,
         overwrite: bool = False, protected_paths: list[Path] | None = None,
         input_resolution: dict | None = None, *, reno_picked: bool = False,
         reno_hours_review: ReviewRenoHours | None = None,
-        staged_sheets: list[Prepared] | None = None, month: str | None = None) -> RunReport:
+        staged_sheets: list[Prepared] | None = None, month: str | None = None,
+        fiscper: str | None = None) -> RunReport:
     """When staging, the caller owns publication of both workbook and reports."""
     if staged_sheets is not None and not validate_only:
         raise ValueError("Staging requires validate_only")
@@ -55,8 +57,16 @@ def run(profile: str, source: Path, output: Path | None = None,
     revenue = spec.get("processor") == "zpe_revenue"
     if month is not None:
         if not (orders or revenue):
-            raise ValueError("--month currently applies only to ZPE Orders and ZPE Revenue")
-        month = _reporting_month(month, "ZPE Revenue" if revenue else "ZPE Orders")
+            raise ValueError("--month applies to ZPE Orders and Revenue")
+        month = _reporting_month(month, profile)
+    if revenue and month is None:
+        raise ValueError("ZPE Revenue requires --month YYYYMM for the billing month")
+    if fiscper is not None:
+        if not revenue:
+            raise ValueError("--fiscper applies to ZPE Revenue")
+        if (not isinstance(fiscper, str) or not re.fullmatch(r"[0-9]{7}", fiscper)
+                or fiscper[:4] == "0000" or fiscper[4:] == "000"):
+            raise ValueError("--fiscper must be YYYYPPP with a nonzero fiscal year and period")
     if spec.get("processor") == "fagl":
         raise ValueError("FAGL requires prepare-fagl with a three-company manifest")
     if reno_picked and (profile != "reno" or sheet is None or week_ending is None):
@@ -105,13 +115,9 @@ def run(profile: str, source: Path, output: Path | None = None,
         if week_ending and week_ending.weekday() != 5:
             result.add("ERROR", "INVALID_WEEK_END", "Global week-ending must be a Saturday")
         source_hash = hashes[source]
-        is_excel = source.suffix.lower() in {".xlsx", ".xlsm"}
-        is_xlsx = source.suffix.lower() == ".xlsx"
         book = None if reno_picked else read_book(
-            source,
-            data_only=not (orders or (revenue and is_excel)),
-            sheet=sheet if (orders or revenue) else None,
-            exact_xlsx=orders or (revenue and is_xlsx),
+            source, data_only=not orders, sheet=sheet if orders or revenue else None,
+            exact_xlsx=orders or revenue,
         )
         if file_hash(source) != source_hash:
             raise ValueError("Source changed while being read; retry with a stable export")
@@ -147,7 +153,7 @@ def run(profile: str, source: Path, output: Path | None = None,
                 result.add("ERROR", "REVENUE_WEEK_UNSUPPORTED", "Use --month for ZPE Revenue")
             if overrides:
                 result.add("ERROR", "REVENUE_OVERRIDES_UNSUPPORTED", "ZPE Revenue does not apply overrides")
-            prepared = prepare_revenue(book.sheets, spec, month, result)
+            prepared = prepare_revenue(book.sheets, spec, month, fiscper, result)
         elif reno_picked:
             prepared = prepare_picked_reno(source, ctx, result, reno_hours_review)
         elif spec.get("processor") == "jz" and spec.get("source_mode") == "raw_cells":

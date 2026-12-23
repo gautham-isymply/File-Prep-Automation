@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import re
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, InvalidOperation
 from difflib import get_close_matches
 from typing import Any
 
@@ -72,28 +72,6 @@ def parse_decimal(value: Any) -> Decimal:
         return Decimal(raw)
     except InvalidOperation as exc:
         raise ValueError(f"invalid decimal number: {value!r}") from exc
-
-
-def parse_unambiguous_date(value: Any, label: str) -> date:
-    """Parse native dates (without time) or unambiguous YYYY-MM-DD / YYYYMMDD strings."""
-    if isinstance(value, datetime) and (value.hour or value.minute or value.second or value.microsecond):
-        raise ValueError(f"{label} contains a time")
-    if isinstance(value, date) or (isinstance(value, str) and re.fullmatch(
-        r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8})", value.strip()
-    )):
-        return parse_date(value)
-    raise ValueError("Expected a native Excel date or unambiguous YYYY-MM-DD or YYYYMMDD text")
-
-
-def exact_decimal_sum(values: list[Decimal]) -> str:
-    """Sum arbitrary-scale Decimals without losing precision."""
-    if not values:
-        return "0"
-    with localcontext() as context:
-        context.prec = max(1, max(value.adjusted() for value in values)
-                           - min(value.as_tuple().exponent for value in values)
-                           + len(str(len(values))) + 2)
-        return format(sum(values, Decimal(0)), "f")
 
 
 def parse_number(value: Any, decimal_separator: str = ".") -> float:

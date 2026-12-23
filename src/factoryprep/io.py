@@ -57,10 +57,11 @@ def sparse_xlsx_rows(sheet, *, max_row: int | None = None):
             yield index, row
 
 
-def _xlsx_metadata(sheet) -> tuple[dict[str, Decimal], list[tuple[int, int]]]:
+def _xlsx_metadata(sheet) -> tuple[dict[str, Decimal], list[tuple[int, int]], set[str]]:
     """Read stored numeric literals and column visibility from the worksheet XML."""
     numbers = {}
     hidden = []
+    uncached = set()
     try:
         with sheet._get_source() as stream:
             for _, element in iterparse(stream, events=("end",)):
@@ -69,6 +70,9 @@ def _xlsx_metadata(sheet) -> tuple[dict[str, Decimal], list[tuple[int, int]]]:
                     hidden.append((int(element.attrib["min"]), int(element.attrib["max"])))
                 elif tag == "c":
                     value = element.find("{*}v")
+                    if (sheet.parent.data_only and (value is None or value.text is None)
+                            and element.find("{*}f") is not None):
+                        uncached.add(element.attrib["r"])
                     if element.get("t", "n") == "n" and value is not None and value.text:
                         numbers[element.attrib["r"]] = Decimal(value.text)
                     element.clear()
@@ -76,7 +80,7 @@ def _xlsx_metadata(sheet) -> tuple[dict[str, Decimal], list[tuple[int, int]]]:
                     element.clear()
     except (InvalidOperation, ParseError) as exc:
         raise SourceError(f"Could not read exact values from sheet {sheet.title!r}") from exc
-    return numbers, hidden
+    return numbers, hidden, uncached
 
 
 def read_book(path: Path, *, data_only: bool = True,
@@ -99,9 +103,11 @@ def read_book(path: Path, *, data_only: bool = True,
                     raise SourceError(f"Worksheet {sh.title!r} ({sh.calculate_dimension()}) spans the "
                                       "full Excel grid. For a Reno timecard, "
                                       "use the desktop sheet picker.")
-                numbers, hidden = _xlsx_metadata(sh) if exact_xlsx else ({}, [])
+                numbers, hidden, uncached = _xlsx_metadata(sh) if exact_xlsx else ({}, [], set())
                 rows = [[CellValue(numbers[c.coordinate] if exact_xlsx and c.data_type == "n"
-                                   and c.value is not None else c.value, c.number_format, c.data_type,
+                                   and c.value is not None else c.value, c.number_format,
+                                   "f" if uncached and getattr(c, "coordinate", "") in uncached
+                                   else c.data_type,
                                    copy(c.fill) if c.fill and c.fill.patternType else None,
                                    _fill_rgb(c, workbook))
                          for c in row]

@@ -9,8 +9,7 @@ from pathlib import Path
 from .config import available_profiles, load_profile, profiles_directory
 from .io import read_book
 from .models import RawSheet
-from .pipelines.zpe_orders import matches_orders
-from .pipelines.zpe_revenue import matches_revenue
+from .pipelines.zpe import matches_layout
 from .safety import file_hash
 from .transform import norm
 
@@ -117,10 +116,8 @@ def detect_profile(path: Path, config_dir: Path | None = None,
 
 
 def _match_sheet(sheet: RawSheet, spec: dict) -> tuple[int, date | None] | None:
-    if spec.get("processor") == "zpe_orders":
-        return (len(spec["source_headers"]), None) if matches_orders(sheet, spec) else None
-    if spec.get("processor") == "zpe_revenue":
-        return (len(spec["source_headers"]), None) if matches_revenue(sheet, spec) else None
+    if spec.get("processor") in {"zpe_orders", "zpe_revenue"}:
+        return (len(spec["source_headers"]), None) if matches_layout(sheet, spec) else None
     if spec.get("processor") == "reno":
         from .pipelines.reno import reno_header_dates
 
